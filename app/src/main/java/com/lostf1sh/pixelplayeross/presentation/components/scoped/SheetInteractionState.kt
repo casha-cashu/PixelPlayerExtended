@@ -24,6 +24,9 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 internal data class SheetInteractionState(
     val playerShadowShape: Shape,
+    /** Clip the card with this and [playerTopClipShape]; together they equal [playerShadowShape]. */
+    val playerBottomClipShape: Shape,
+    val playerTopClipShape: Shape,
     val sheetVerticalDragGestureHandler: SheetVerticalDragGestureHandler,
     val canDragSheet: Boolean
 )
@@ -76,6 +79,12 @@ internal fun rememberSheetInteractionState(
                     !playerContentExpansionFraction.isRunning
             }
         )
+    }
+    val playerBottomClipShape = remember(playerShadowShape) {
+        PlayerCardClipShape(playerShadowShape, PlayerCardCorners.Bottom)
+    }
+    val playerTopClipShape = remember(playerShadowShape) {
+        PlayerCardClipShape(playerShadowShape, PlayerCardCorners.Top)
     }
 
     val collapsedYState = rememberUpdatedState(sheetCollapsedTargetY)
@@ -131,6 +140,8 @@ internal fun rememberSheetInteractionState(
 
     return SheetInteractionState(
         playerShadowShape = playerShadowShape,
+        playerBottomClipShape = playerBottomClipShape,
+        playerTopClipShape = playerTopClipShape,
         sheetVerticalDragGestureHandler = sheetVerticalDragGestureHandler,
         canDragSheet = showPlayerContentArea
     )
@@ -141,6 +152,15 @@ private class PlayerSheetDynamicShape(
     private val bottomRadiusProvider: () -> Dp,
     private val useSmoothShapeProvider: () -> Boolean
 ) : Shape {
+    // UnifiedPlayerSheetV2 uses this Shape for the shadow layer and the background of one Box, and
+    // both PlayerCardClipShapes derive from it. Caching the last Outline builds it once per frame.
+    private var cachedWidth = Float.NaN
+    private var cachedHeight = Float.NaN
+    private var cachedTopRadiusPx = Float.NaN
+    private var cachedBottomRadiusPx = Float.NaN
+    private var cachedSmooth = false
+    private var cachedLayoutDirection: LayoutDirection? = null
+    private var cachedOutline: Outline? = null
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
@@ -148,10 +168,24 @@ private class PlayerSheetDynamicShape(
     ): Outline {
         val topRadius = topRadiusProvider().nonNegative()
         val bottomRadius = bottomRadiusProvider().nonNegative()
-        if (topRadius <= 1.dp || bottomRadius <= 1.dp || !useSmoothShapeProvider()) {
-            val topRadiusPx = with(density) { topRadius.toPx() }
-            val bottomRadiusPx = with(density) { bottomRadius.toPx() }
-            return Outline.Rounded(
+        val topRadiusPx = with(density) { topRadius.toPx() }
+        val bottomRadiusPx = with(density) { bottomRadius.toPx() }
+        val useSmooth = topRadius > 1.dp && bottomRadius > 1.dp && useSmoothShapeProvider()
+
+        val existing = cachedOutline
+        if (existing != null &&
+            cachedWidth == size.width &&
+            cachedHeight == size.height &&
+            cachedTopRadiusPx == topRadiusPx &&
+            cachedBottomRadiusPx == bottomRadiusPx &&
+            cachedSmooth == useSmooth &&
+            cachedLayoutDirection == layoutDirection
+        ) {
+            return existing
+        }
+
+        val outline = if (!useSmooth) {
+            Outline.Rounded(
                 RoundRect(
                     rect = Rect(0f, 0f, size.width, size.height),
                     topLeft = CornerRadius(topRadiusPx, topRadiusPx),
@@ -160,10 +194,8 @@ private class PlayerSheetDynamicShape(
                     bottomLeft = CornerRadius(bottomRadiusPx, bottomRadiusPx)
                 )
             )
-        }
-
-        val shape =
-            AbsoluteSmoothCornerShape(
+        } else {
+            val shape = AbsoluteSmoothCornerShape(
                 cornerRadiusTL = topRadius,
                 smoothnessAsPercentBL = 60,
                 cornerRadiusTR = topRadius,
@@ -173,7 +205,17 @@ private class PlayerSheetDynamicShape(
                 cornerRadiusBL = bottomRadius,
                 smoothnessAsPercentTR = 60
             )
-        return shape.createOutline(size, layoutDirection, density)
+            shape.createOutline(size, layoutDirection, density)
+        }
+
+        cachedWidth = size.width
+        cachedHeight = size.height
+        cachedTopRadiusPx = topRadiusPx
+        cachedBottomRadiusPx = bottomRadiusPx
+        cachedSmooth = useSmooth
+        cachedLayoutDirection = layoutDirection
+        cachedOutline = outline
+        return outline
     }
 }
 

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -145,6 +146,8 @@ fun SongInfoBottomSheet(
     val resolvedArtists by songInfoViewModel.resolvedArtists.collectAsStateWithLifecycle()
     val offlineDownload by songInfoViewModel.offlineDownload.collectAsStateWithLifecycle()
     val musicBrainzState by songInfoViewModel.musicBrainzState.collectAsStateWithLifecycle()
+    val excludedSongIds by songInfoViewModel.excludedSongIds.collectAsStateWithLifecycle()
+    val isExcludedFromMix = song.id in excludedSongIds
     val isCloudSong = remember(song.contentUriString) { CloudOfflineRepository.isCloudSong(song) }
     val offlineFilePath = offlineDownload?.takeIf {
         it.sourceUri == song.contentUriString && it.status == OfflineDownloadStatus.COMPLETE
@@ -396,9 +399,8 @@ fun SongInfoBottomSheet(
                             val isEditable = remember(song) { songInfoViewModel.isSongEditable(song) }
                             if (isEditable) {
                                 FilledTonalIconButton(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .padding(vertical = 6.dp),
+                                    modifier = Modifier.size(48.dp),
+                                    shape = CircleShape,
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceBright,
                                         contentColor = MaterialTheme.colorScheme.onSurface
@@ -406,7 +408,6 @@ fun SongInfoBottomSheet(
                                     onClick = { showEditSheet = true },
                                 ) {
                                     Icon(
-                                        modifier = Modifier.padding(horizontal = 8.dp),
                                         imageVector = Icons.Rounded.Edit,
                                         contentDescription = stringResource(R.string.cd_edit_song_metadata)
                                     )
@@ -534,13 +535,13 @@ fun SongInfoBottomSheet(
                                             ) {
                                                 FilledTonalButton(
                                                     modifier = Modifier
-                                                        .weight(0.6f)
-                                                        .heightIn(min = 66.dp),
+                                                        .weight(0.5f)
+                                                        .heightIn(min = 58.dp),
                                                     colors = ButtonDefaults.filledTonalButtonColors(
                                                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                                     ),
-                                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                                     shape = CircleShape,
                                                     onClick = onAddToQueue
                                                 ) {
@@ -548,18 +549,22 @@ fun SongInfoBottomSheet(
                                                         Icons.AutoMirrored.Rounded.QueueMusic,
                                                         contentDescription = stringResource(R.string.cd_add_to_queue)
                                                     )
-                                                    Spacer(Modifier.width(14.dp))
-                                                    Text(stringResource(R.string.action_add_to_queue))
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        stringResource(R.string.action_add_to_queue_short),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                                 FilledTonalButton(
                                                     modifier = Modifier
-                                                        .weight(0.4f)
-                                                        .heightIn(min = 66.dp),
+                                                        .weight(0.5f)
+                                                        .heightIn(min = 58.dp),
                                                     colors = ButtonDefaults.filledTonalButtonColors(
                                                         containerColor = MaterialTheme.colorScheme.tertiary,
                                                         contentColor = MaterialTheme.colorScheme.onTertiary
                                                     ),
-                                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                                     shape = CircleShape,
                                                     onClick = onAddNextToQueue
                                                 ) {
@@ -567,8 +572,12 @@ fun SongInfoBottomSheet(
                                                         Icons.AutoMirrored.Filled.QueueMusic,
                                                         contentDescription = stringResource(R.string.cd_play_next_in_queue)
                                                     )
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(stringResource(R.string.action_queue_next))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        stringResource(R.string.action_queue_next),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
                                         }
@@ -584,11 +593,12 @@ fun SongInfoBottomSheet(
                                                 FilledTonalButton(
                                                     modifier = Modifier
                                                         .weight(0.5f)
-                                                        .heightIn(min = 66.dp),
+                                                        .heightIn(min = 58.dp),
                                                     colors = ButtonDefaults.filledTonalButtonColors(
                                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                                     ),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                                     shape = CircleShape,
                                                     onClick = onAddToPlayList
                                                 ) {
@@ -597,13 +607,17 @@ fun SongInfoBottomSheet(
                                                         contentDescription = stringResource(R.string.cd_add_to_playlist)
                                                     )
                                                     Spacer(Modifier.width(8.dp))
-                                                    Text(stringResource(R.string.shortcut_playlist_short))
+                                                    Text(
+                                                        stringResource(R.string.shortcut_playlist_short),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
 
                                                 FilledTonalButton(
                                                     modifier = Modifier
                                                         .weight(0.5f)
-                                                        .heightIn(min = 66.dp),
+                                                        .heightIn(min = 58.dp),
                                                     colors = if (isCloudSong) {
                                                         ButtonDefaults.filledTonalButtonColors(
                                                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -615,6 +629,7 @@ fun SongInfoBottomSheet(
                                                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                                                         )
                                                     },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                                     shape = CircleShape,
                                                     onClick = {
                                                         if (isCloudSong) {
@@ -666,18 +681,62 @@ fun SongInfoBottomSheet(
                                             }
                                         }
 
+                                        item {
+                                            FilledTonalButton(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp),
+                                                colors = if (isExcludedFromMix) {
+                                                    ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                                    )
+                                                } else {
+                                                    ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                shape = CircleShape,
+                                                onClick = { songInfoViewModel.toggleSongMixExclusion(song) }
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Block,
+                                                    contentDescription = stringResource(
+                                                        if (isExcludedFromMix) R.string.mix_include_song else R.string.mix_exclude_song
+                                                    )
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    stringResource(
+                                                        if (isExcludedFromMix) R.string.mix_include_song else R.string.mix_exclude_song
+                                                    ),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
                                         sourceUrl?.let { url ->
                                             item {
                                                 FilledTonalButton(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .heightIn(min = 66.dp),
+                                                        .heightIn(min = 56.dp),
+                                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                                    ),
                                                     shape = CircleShape,
                                                     onClick = { openSongSourceUrl(context, url) },
                                                 ) {
                                                     Icon(Icons.Rounded.Link, contentDescription = null)
                                                     Spacer(Modifier.width(8.dp))
-                                                    Text(stringResource(R.string.song_info_open_source))
+                                                    Text(
+                                                        stringResource(R.string.song_info_open_source),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
                                             }
                                         }
@@ -687,7 +746,7 @@ fun SongInfoBottomSheet(
                                                 RingtoneActionButton(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .heightIn(min = 66.dp),
+                                                        .heightIn(min = 56.dp),
                                                     showText = true,
                                                     onClick = { showTonePickerDialog = true },
                                                 )
@@ -698,7 +757,11 @@ fun SongInfoBottomSheet(
                                             FilledTonalButton(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .heightIn(min = 66.dp),
+                                                    .heightIn(min = 56.dp),
+                                                colors = ButtonDefaults.filledTonalButtonColors(
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                                ),
                                                 shape = CircleShape,
                                                 onClick = { songInfoViewModel.searchMusicBrainz(song) }
                                             ) {
@@ -707,7 +770,11 @@ fun SongInfoBottomSheet(
                                                     contentDescription = stringResource(R.string.musicbrainz_lookup)
                                                 )
                                                 Spacer(Modifier.width(10.dp))
-                                                Text(stringResource(R.string.musicbrainz_lookup))
+                                                Text(
+                                                    stringResource(R.string.musicbrainz_lookup),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                         }
 
@@ -844,6 +911,9 @@ fun SongInfoBottomSheet(
                                 stringResource(R.string.song_info_tab_options_badge),
                                 fontFamily = RoundedSans,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -869,7 +939,10 @@ fun SongInfoBottomSheet(
                             Text(
                                 stringResource(R.string.song_info_tab_info_badge),
                                 fontFamily = RoundedSans,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1262,7 +1335,10 @@ private fun RingtoneActionButton(
     if (showText) {
         FilledTonalButton(
             modifier = modifier,
-            colors = colors,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             contentPadding = PaddingValues(horizontal = if (compactText) 12.dp else 18.dp),
             shape = CircleShape,
             onClick = onClick,

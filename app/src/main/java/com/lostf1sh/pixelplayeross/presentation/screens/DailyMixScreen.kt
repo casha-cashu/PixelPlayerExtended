@@ -323,7 +323,7 @@ fun DailyMixScreen(
                         customShape = getSegmentedItemShape(index, dailyMixSongs.size),
                         isCurrentSong = currentSongId == song.id,
                         isPlaying = currentSongId == song.id && isPlaying,
-                        onClick = { playerViewModel.showAndPlaySong(song, dailyMixSongs, dailyMixTitle, isVoluntaryPlay = false) },
+                        onClick = { playerViewModel.onSongListTap(song, dailyMixSongs, dailyMixTitle, isVoluntaryPlay = false) },
                         onSwipeToQueue = swipeToQueue?.let { { it(song) } },
                         onMoreOptionsClick = {
                             playerViewModel.selectSongForInfo(song)
@@ -556,18 +556,13 @@ private fun ExpressiveDailyMixHeader(
 private fun rememberDailyMixTitleStyle(): TextStyle {
     return remember {
         TextStyle(
-            fontFamily = FontFamily(
-                Font(
-                    resId = R.font.gflex_variable,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.weight(436),
-                        FontVariation.width(102f),
-                        FontVariation.Setting("ROND", 100f),
-                        FontVariation.Setting("XTRA", 520f),
-                        FontVariation.Setting("YOPQ", 90f),
-                        FontVariation.Setting("YTLC", 505f)
-                    )
-                )
+            fontFamily = com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                weight = 436,
+                width = 102f,
+                rond = 100f,
+                xtra = 520f,
+                yopq = 90f,
+                ytlc = 505f
             ),
             fontWeight = FontWeight(760),
             fontSize = 44.sp,

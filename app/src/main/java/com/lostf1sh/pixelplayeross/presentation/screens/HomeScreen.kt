@@ -438,7 +438,7 @@ fun HomeScreen(
                                     song = yourMixSubtitle,
                                     isShuffleEnabled = isShuffleEnabled,
                                     onPlayShuffled = {
-                                        playerViewModel.shuffleAllSongs(queueName = yourMixQueueName)
+                                        playerViewModel.shuffleYourMix(yourMixSongs, yourMixQueueName)
                                     }
                                 )
                             }
@@ -456,9 +456,9 @@ fun HomeScreen(
                                     },
                                     onSongClick = { song ->
                                         if (usesFallbackHomeMix) {
-                                            playerViewModel.showAndPlaySongFromLibrary(song, queueName = yourMixQueueName)
+                                            playerViewModel.onSongListTapFromLibrary(song, queueName = yourMixQueueName)
                                         } else {
-                                            playerViewModel.showAndPlaySong(song, yourMixSongs, yourMixQueueName)
+                                            playerViewModel.onSongListTap(song, yourMixSongs, yourMixQueueName)
                                         }
                                     }
                                 )
@@ -474,7 +474,7 @@ fun HomeScreen(
                             song = yourMixSubtitle,
                             isShuffleEnabled = isShuffleEnabled,
                             onPlayShuffled = {
-                                playerViewModel.shuffleAllSongs(queueName = yourMixQueueName)
+                                playerViewModel.shuffleYourMix(yourMixSongs, yourMixQueueName)
                             }
                         )
                     }
@@ -509,9 +509,9 @@ fun HomeScreen(
                             },
                             onSongClick = { song ->
                                 if (usesFallbackHomeMix) {
-                                    playerViewModel.showAndPlaySongFromLibrary(song, queueName = yourMixQueueName)
+                                    playerViewModel.onSongListTapFromLibrary(song, queueName = yourMixQueueName)
                                 } else {
-                                    playerViewModel.showAndPlaySong(song, yourMixSongs, yourMixQueueName)
+                                    playerViewModel.onSongListTap(song, yourMixSongs, yourMixQueueName)
                                 }
                             }
                         )
@@ -543,7 +543,7 @@ fun HomeScreen(
                                 songs = remember(recentlyPlayedSongs) { recentlyPlayedSongs.toImmutableList() },
                                 onSongClick = { song ->
                                     if (recentlyPlayedQueue.isNotEmpty()) {
-                                        playerViewModel.playSongs(
+                                        playerViewModel.onSongListTapPlaySongs(
                                             songsToPlay = recentlyPlayedQueue,
                                             startSong = song,
                                             queueName = recentlyPlayedQueueName
@@ -615,7 +615,7 @@ fun HomeScreen(
                             RecentlyAddedSection(
                                 songs = homeMixPreviewSongs,
                                 onSongClick = { song ->
-                                    playerViewModel.showAndPlaySong(
+                                    playerViewModel.onSongListTap(
                                         song = song,
                                         contextSongs = homeMixPreviewSongs,
                                         queueName = recentlyAddedQueueName
@@ -684,7 +684,7 @@ fun HomeScreen(
                                 songs = remember(recentlyPlayedSongs) { recentlyPlayedSongs.toImmutableList() },
                                 onSongClick = { song ->
                                     if (recentlyPlayedQueue.isNotEmpty()) {
-                                        playerViewModel.playSongs(
+                                        playerViewModel.onSongListTapPlaySongs(
                                             songsToPlay = recentlyPlayedQueue,
                                             startSong = song,
                                             queueName = recentlyPlayedQueueName
@@ -712,7 +712,7 @@ fun HomeScreen(
                             RecentlyAddedSection(
                                 songs = homeMixPreviewSongs,
                                 onSongClick = { song ->
-                                    playerViewModel.showAndPlaySong(
+                                    playerViewModel.onSongListTap(
                                         song = song,
                                         contextSongs = homeMixPreviewSongs,
                                         queueName = recentlyAddedQueueName
@@ -1118,18 +1118,13 @@ fun SongListItemFavsWrapper(
 private fun rememberYourMixTitleStyle(): TextStyle {
     return remember {
         TextStyle(
-            fontFamily = FontFamily(
-                Font(
-                    resId = R.font.gflex_variable,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.weight(636),
-                        FontVariation.width(152f),
-                        FontVariation.Setting("ROND", 50f),
-                        FontVariation.Setting("XTRA", 520f),
-                        FontVariation.Setting("YOPQ", 90f),
-                        FontVariation.Setting("YTLC", 505f)
-                    )
-                )
+            fontFamily = com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                weight = 760,
+                width = 152f,
+                rond = 50f,
+                xtra = 520f,
+                yopq = 90f,
+                ytlc = 505f
             ),
             fontWeight = FontWeight(760),
             fontSize = 64.sp,

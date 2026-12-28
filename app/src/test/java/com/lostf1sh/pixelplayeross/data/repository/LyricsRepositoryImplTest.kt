@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import com.lostf1sh.pixelplayeross.data.database.LyricsEntity
 import com.lostf1sh.pixelplayeross.data.database.LyricsDao
+import com.lostf1sh.pixelplayeross.data.database.SongEntity
 import com.lostf1sh.pixelplayeross.data.database.GeminiLyricsDao
 import com.lostf1sh.pixelplayeross.data.database.GeminiLyricsCacheEntity
 import com.lostf1sh.pixelplayeross.data.model.GeminiLyricItem
@@ -13,6 +14,7 @@ import com.lostf1sh.pixelplayeross.data.model.LyricsSourcePreference
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.model.SyncedLine
 import com.lostf1sh.pixelplayeross.data.model.SyncedWord
+import com.lostf1sh.pixelplayeross.data.model.hasDisplayableTranslation
 import com.lostf1sh.pixelplayeross.data.network.lyrics.LrcLibApiService
 import com.lostf1sh.pixelplayeross.data.network.lyrics.LrcLibResponse
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
@@ -411,7 +413,7 @@ class LyricsRepositoryImplTest {
         val enriched = repository.enrichLyricsWithGemini(song, lyrics)
 
         assertThat(enriched).isEqualTo(lyrics)
-        coVerify(exactly = 0) { geminiClient.translateAndRomanize(any(), any(), any()) }
+        coVerify(exactly = 0) { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { geminiDao.getCache(any()) }
     }
 
@@ -420,7 +422,7 @@ class LyricsRepositoryImplTest {
         val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
         val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
         coEvery { geminiDao.getCache(any()) } returns null
-        coEvery { geminiClient.translateAndRomanize(any(), "test-key", any(), any()) } returns Result.success(
+        coEvery { geminiClient.translateAndRomanize(any(), "test-key", any(), any(), any(), any()) } returns Result.success(
             listOf(
                 GeminiLyricItem(
                     original = "日本語",
@@ -434,6 +436,7 @@ class LyricsRepositoryImplTest {
             geminiApiKey = "test-key"
         )
         val repository = createRepository(
+            context = englishContext(),
             userPreferencesRepository = userPrefs,
             geminiLyricsClient = geminiClient,
             geminiLyricsDao = geminiDao
@@ -445,7 +448,7 @@ class LyricsRepositoryImplTest {
 
         assertThat(enriched.synced?.first()?.romanization).isEqualTo("Nihongo")
         assertThat(enriched.synced?.first()?.translation).isEqualTo("Japanese language")
-        coVerify(exactly = 1) { geminiClient.translateAndRomanize(listOf("日本語"), "test-key", any(), any()) }
+        coVerify(exactly = 1) { geminiClient.translateAndRomanize(listOf("日本語"), "test-key", any(), any(), any(), any()) }
         coVerify(exactly = 1) { geminiDao.insertCache(any()) }
     }
 
@@ -468,6 +471,7 @@ class LyricsRepositoryImplTest {
             geminiApiKey = "test-key"
         )
         val repository = createRepository(
+            context = englishContext(),
             userPreferencesRepository = userPrefs,
             geminiLyricsClient = geminiClient,
             geminiLyricsDao = geminiDao
@@ -478,7 +482,7 @@ class LyricsRepositoryImplTest {
         val enriched = repository.enrichLyricsWithGemini(song, lyrics)
 
         assertThat(enriched.synced?.first()?.translation).isEqualTo("Bonjour")
-        coVerify(exactly = 0) { geminiClient.translateAndRomanize(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -486,7 +490,7 @@ class LyricsRepositoryImplTest {
         val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
         val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
         coEvery { geminiDao.getCache(any()) } returns null
-        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any()) } returns Result.failure(
+        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) } returns Result.failure(
             java.io.IOException("Network dropped")
         )
 
@@ -528,7 +532,7 @@ class LyricsRepositoryImplTest {
         val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
         val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
         coEvery { geminiDao.getCache(any()) } returns null
-        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any()) } returns Result.success(
+        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) } returns Result.success(
             listOf(GeminiLyricItem(original = "Hello", romanized = "Hello", translated = "Bonjour"))
         )
         val userPrefs = userPreferencesRepository(
@@ -786,6 +790,23 @@ class LyricsRepositoryImplTest {
         }
     }
 
+    private fun englishContext(filesDir: File = Files.createTempDirectory("pixelplayer-lyrics-test").toFile()): Context {
+        val localeList = mockk<android.os.LocaleList>(relaxed = true) {
+            every { isEmpty } returns false
+            every { get(0) } returns java.util.Locale.ENGLISH
+        }
+        val config = mockk<android.content.res.Configuration>(relaxed = true) {
+            every { locales } returns localeList
+        }
+        val res = mockk<android.content.res.Resources>(relaxed = true) {
+            every { configuration } returns config
+        }
+        return mockk<Context>(relaxed = true) {
+            every { this@mockk.filesDir } returns filesDir
+            every { resources } returns res
+        }
+    }
+
     private fun userPreferencesRepository(
         externalLyricsEnabled: Boolean = true,
         geminiLyricsEnabled: Boolean = false,
@@ -797,6 +818,8 @@ class LyricsRepositoryImplTest {
             every { this@mockk.geminiLyricsEnabledFlow } returns flowOf(geminiLyricsEnabled)
             every { this@mockk.geminiApiKeyFlow } returns flowOf(geminiApiKey)
             every { this@mockk.geminiModelFlow } returns flowOf(geminiModel)
+            every { this@mockk.enabledOnlineLyricsProvidersFlow } returns
+                flowOf(com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS)
         }
     }
 
@@ -885,7 +908,7 @@ class LyricsRepositoryImplTest {
             source = "manual"
         )
         coEvery { geminiDao.getCache(any()) } returns null
-        coEvery { geminiClient.translateAndRomanize(any(), "test-key", any(), any()) } returns Result.success(
+        coEvery { geminiClient.translateAndRomanize(any(), "test-key", any(), any(), any(), any()) } returns Result.success(
             listOf(GeminiLyricItem(original = "Hello world", romanized = "Hello world", translated = "Привет мир"))
         )
 
@@ -917,7 +940,7 @@ class LyricsRepositoryImplTest {
         assertThat(loadedAfterRestart).isNotNull()
         assertThat(loadedAfterRestart!!.synced!!.first().translation).isEqualTo("Привет мир")
         // Should not hit network again when auto-translate is off
-        coVerify(exactly = 1) { geminiClient.translateAndRomanize(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -938,9 +961,8 @@ class LyricsRepositoryImplTest {
             source = "manual"
         )
         coEvery { geminiDao.getCache(any()) } returns null
-        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any()) } returnsMany listOf(
-            Result.failure(java.io.IOException("Temporary 503")),
-            Result.success(listOf(GeminiLyricItem(original = "Hello", romanized = "Hello", translated = "Привет")))
+        coEvery { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) } returns Result.success(
+            listOf(GeminiLyricItem(original = "Hello", romanized = "Hello", translated = "Привет"))
         )
 
         val repository = createRepository(
@@ -952,12 +974,34 @@ class LyricsRepositoryImplTest {
         )
         val song = testSong("88", "Title", "Artist", duration = 180_000L)
 
+        val expectedLanguage = java.util.Locale.getDefault().displayLanguage.ifBlank { "English" }
+        // Even with auto-translate enabled, getLyrics must never call Gemini automatically.
         val firstLoad = repository.getLyrics(song, LyricsSourcePreference.API_FIRST)
         assertThat(firstLoad!!.synced!!.first().translation).isNull()
-        assertThat(repository.getCachedLyrics(song)).isNull()
+        coVerify(exactly = 0) { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) }
 
-        val secondLoad = repository.getLyrics(song, LyricsSourcePreference.API_FIRST)
-        assertThat(secondLoad!!.synced!!.first().translation).isEqualTo("Привет")
+        // Manual translation populates cache, and a fresh repository reuses it without calling Gemini again.
+        val manualResult = repository.enrichLyricsWithGeminiResult(song, firstLoad, targetLanguage = expectedLanguage)
+        assertThat(manualResult.isSuccess).isTrue()
+        assertThat(manualResult.getOrThrow().synced!!.first().translation).isEqualTo("Привет")
+
+        val freshRepo = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        coEvery { geminiDao.getCache(any()) } returns GeminiLyricsCacheEntity(
+            trackKey = "cached",
+            originalTextHash = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("Hello".toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) },
+            structuredJson = """[{"original":"Hello","romanized":"Hello","translated":"Привет"}]"""
+        )
+        val reloaded = freshRepo.getLyrics(song, LyricsSourcePreference.API_FIRST)
+        assertThat(reloaded!!.synced!!.first().translation).isEqualTo("Привет")
+        coVerify(exactly = 1) { geminiClient.translateAndRomanize(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -982,5 +1026,665 @@ class LyricsRepositoryImplTest {
 
         assertThat(loaded).isNotNull()
         assertThat(loaded!!.synced!!.map { it.line }).containsExactly("Hallelujah", "Everything").inOrder()
+    }
+
+    @Test
+    fun enrichLyricsWithGeminiResult_rejectsUntranslatedItemsWithoutCachingOrFlagging() = runTest {
+        val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val userPrefs = userPreferencesRepository(
+            externalLyricsEnabled = false,
+            geminiLyricsEnabled = false,
+            geminiApiKey = "test-key",
+            geminiModel = "gemini-helium"
+        )
+        coEvery { geminiDao.getCache(any()) } returns null
+        coEvery { geminiClient.translateAndRomanize(any(), "test-key", "Russian", any(), any(), any()) } returns Result.success(
+            listOf(
+                GeminiLyricItem(
+                    original = "Put your money where your mouth be",
+                    romanized = "Put your money where your mouth be",
+                    translated = "Put your money where your mouth be"
+                )
+            )
+        )
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("201", "jeans", "2hollis", duration = 150_000L)
+        val baseLyrics = Lyrics(synced = listOf(SyncedLine(1000, "Put your money where your mouth be")))
+
+        val result = repository.enrichLyricsWithGeminiResult(song, baseLyrics, targetLanguage = "Russian")
+
+        assertThat(result.isFailure).isTrue()
+        coVerify(exactly = 0) { geminiDao.insertCache(any()) }
+        coVerify(exactly = 0) { lyricsDao.insert(any()) }
+    }
+
+    @Test
+    fun enrichLyricsWithGeminiResult_forceRefreshBypassesPoisonedCacheAndKeepsDbClean() = runTest {
+        val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val userPrefs = userPreferencesRepository(
+            externalLyricsEnabled = false,
+            geminiLyricsEnabled = false,
+            geminiApiKey = "test-key",
+            geminiModel = "gemini-helium"
+        )
+        val textHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("Put your money where your mouth be".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        coEvery { geminiDao.getCache(any()) } returns GeminiLyricsCacheEntity(
+            trackKey = "gemini_poisoned",
+            originalTextHash = textHash,
+            structuredJson = """[{"original":"Put your money where your mouth be","romanized":"Put your money where your mouth be","translated":"Put your money where your mouth be"}]"""
+        )
+        coEvery { geminiClient.translateAndRomanize(any(), "test-key", "Russian", any(), any(), any()) } returns Result.success(
+            listOf(
+                GeminiLyricItem(
+                    original = "Put your money where your mouth be",
+                    romanized = "Put your money where your mouth be",
+                    translated = "Отвечай за свои слова"
+                )
+            )
+        )
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("202", "jeans", "2hollis", duration = 150_000L)
+        val baseLyrics = Lyrics(
+            synced = listOf(SyncedLine(1000, "Put your money where your mouth be")),
+            plain = listOf("Put your money where your mouth be")
+        )
+
+        val result = repository.enrichLyricsWithGeminiResult(
+            song = song,
+            lyrics = baseLyrics,
+            targetLanguage = "Russian",
+            forceRefresh = true
+        )
+
+        assertThat(result.isSuccess).isTrue()
+        val enriched = result.getOrThrow()
+        assertThat(enriched.isAiTranslated).isTrue()
+        assertThat(enriched.synced!!.single().translation).isEqualTo("Отвечай за свои слова")
+        assertThat(enriched.plain!!.single()).isEqualTo("Put your money where your mouth be\nОтвечай за свои слова")
+        coVerify(exactly = 1) { geminiClient.translateAndRomanize(any(), "test-key", "Russian", any(), any(), any()) }
+        coVerify(exactly = 1) { geminiDao.insertCache(any()) }
+        coVerify(exactly = 0) { lyricsDao.insert(any()) }
+    }
+
+    @Test
+    fun updateLyrics_syncsMusicDaoClearsStaleCachesAndOverridesSongLyrics() = runTest {
+        val filesDir = Files.createTempDirectory("pixelplayer-update-lyrics").toFile()
+        val lyricsDir = File(filesDir, "lyrics").apply { mkdirs() }
+        val staleJson = File(lyricsDir, "301.json").apply {
+            writeText("""{"plainLyrics":"Old cached","syncedLyrics":"[00:01.00]Old cached","providerName":"OldProvider"}""")
+        }
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val musicDao = mockk<com.lostf1sh.pixelplayeross.data.database.MusicDao>(relaxed = true)
+        coEvery { lyricsDao.getLyrics(301L) } returns LyricsEntity(
+            songId = 301L,
+            content = "[00:01.00]New picked lyrics",
+            isSynced = true,
+            source = "manual"
+        )
+        val repository = LyricsRepositoryImpl(
+            context = testContext(filesDir),
+            lrcLibApiService = mockk<LrcLibApiService>(relaxed = true),
+            lyricsDao = lyricsDao,
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = false),
+            geminiLyricsClient = mockk<GeminiLyricsClient>(relaxed = true),
+            geminiLyricsDao = geminiDao,
+            musicDao = musicDao
+        )
+
+        repository.updateLyrics(301L, "[00:01.00]New picked lyrics")
+
+        assertThat(staleJson.exists()).isTrue()
+        assertThat(staleJson.readText()).doesNotContain("Old cached")
+        assertThat(staleJson.readText()).contains("New picked lyrics")
+        coVerify(exactly = 1) { musicDao.updateLyrics(301L, "[00:01.00]New picked lyrics") }
+        coVerify(exactly = 1) { geminiDao.deleteCacheByPrefix(match { it.startsWith("gemini_") && it.endsWith("%") }) }
+
+        // Even when a fresh repository sees a SongEntity snapshot with old lyrics, lyricsDao manual entry wins.
+        val freshRepository = LyricsRepositoryImpl(
+            context = testContext(filesDir),
+            lrcLibApiService = mockk<LrcLibApiService>(relaxed = true),
+            lyricsDao = lyricsDao,
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = false),
+            geminiLyricsClient = mockk<GeminiLyricsClient>(relaxed = true),
+            geminiLyricsDao = geminiDao,
+            musicDao = musicDao
+        )
+        val staleSong = testSong("301", "Track", "Artist", duration = 180_000L)
+            .copy(lyrics = "[00:01.00]Stale embedded lyrics")
+        val loaded = freshRepository.getLyrics(staleSong, LyricsSourcePreference.API_FIRST, forceRefresh = false)
+        assertThat(loaded!!.synced!!.single().line).isEqualTo("New picked lyrics")
+    }
+
+    @Test
+    fun resetLyrics_resetsMusicDaoAlongsideLyricsDaoAndGeminiCache() = runTest {
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val musicDao = mockk<com.lostf1sh.pixelplayeross.data.database.MusicDao>(relaxed = true)
+        val repository = LyricsRepositoryImpl(
+            context = testContext(),
+            lrcLibApiService = mockk<LrcLibApiService>(relaxed = true),
+            lyricsDao = lyricsDao,
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = false),
+            geminiLyricsClient = mockk<GeminiLyricsClient>(relaxed = true),
+            geminiLyricsDao = geminiDao,
+            musicDao = musicDao
+        )
+
+        repository.resetLyrics(42L)
+
+        coVerify(exactly = 1) { lyricsDao.deleteLyrics(42L) }
+        coVerify(exactly = 1) { musicDao.resetLyrics(42L) }
+        coVerify(exactly = 1) { geminiDao.deleteCacheByPrefix(match { it.startsWith("gemini_") && it.endsWith("%") }) }
+    }
+
+    @Test
+    fun resetLyrics_preventsGetLyricsFromReloadingStaleSongLyricsUntilUpdated() = runTest {
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val musicDao = mockk<com.lostf1sh.pixelplayeross.data.database.MusicDao>(relaxed = true)
+        coEvery { lyricsDao.getLyrics(42L) } returns null
+        val repository = LyricsRepositoryImpl(
+            context = testContext(),
+            lrcLibApiService = mockk<LrcLibApiService>(relaxed = true),
+            lyricsDao = lyricsDao,
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = false),
+            musicDao = musicDao
+        )
+        val staleSong = testSong("42", "Track", "Artist", duration = 180_000L)
+            .copy(lyrics = "[00:01.00]Stale queue lyrics")
+
+        repository.resetLyrics(42L)
+        val afterReset = repository.getLyrics(staleSong, LyricsSourcePreference.API_FIRST, forceRefresh = false)
+        assertThat(afterReset).isNull()
+
+        coEvery { lyricsDao.getLyrics(42L) } returns LyricsEntity(
+            songId = 42L,
+            content = "[00:01.00]Fresh lyrics",
+            isSynced = true,
+            source = "manual"
+        )
+        repository.updateLyrics(42L, "[00:01.00]Fresh lyrics")
+        val afterUpdate = repository.getLyrics(staleSong, LyricsSourcePreference.API_FIRST, forceRefresh = false)
+        assertThat(afterUpdate!!.synced!!.single().line).isEqualTo("Fresh lyrics")
+    }
+
+    @Test
+    fun enrichLyricsWithGeminiResult_translatesBackingOnlyAndInlineBackgroundVocals() = runTest {
+        val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val userPrefs = userPreferencesRepository(
+            externalLyricsEnabled = false,
+            geminiLyricsEnabled = false,
+            geminiApiKey = "test-key",
+            geminiModel = "gemini-helium"
+        )
+        coEvery { geminiDao.getCache(any()) } returns null
+        coEvery {
+            geminiClient.translateAndRomanize(
+                lines = listOf("Main line", "(ooh)", "(yeah)"),
+                apiKey = "test-key",
+                targetLanguage = "Russian",
+                preferredModel = any(),
+                trackContext = any(),
+                sendAudio = any()
+            )
+        } returns Result.success(
+            listOf(
+                GeminiLyricItem(original = "Main line", romanized = null, translated = "Основная строка"),
+                GeminiLyricItem(original = "(ooh)", romanized = null, translated = "(уу)"),
+                GeminiLyricItem(original = "(yeah)", romanized = null, translated = "(да)")
+            )
+        )
+
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("501", "Track", "Artist", duration = 180_000L)
+        val baseLyrics = Lyrics(
+            synced = listOf(
+                SyncedLine(
+                    time = 1000,
+                    line = "Main line",
+                    background = com.lostf1sh.pixelplayeross.data.model.BackgroundVocals(text = "(ooh)")
+                ),
+                SyncedLine(
+                    time = 3000,
+                    line = "",
+                    background = com.lostf1sh.pixelplayeross.data.model.BackgroundVocals(text = "(yeah)")
+                )
+            )
+        )
+
+        val result = repository.enrichLyricsWithGeminiResult(song, baseLyrics, targetLanguage = "Russian")
+
+        assertThat(result.isSuccess).isTrue()
+        val enriched = result.getOrThrow()
+        assertThat(enriched.synced!![0].translation).isEqualTo("Основная строка")
+        assertThat(enriched.synced!![0].background?.translation).isEqualTo("(уу)")
+        assertThat(enriched.synced!![1].background?.translation).isEqualTo("(да)")
+        assertThat(enriched.synced!![1].translation).isEqualTo("(да)")
+    }
+
+    @Test
+    fun searchRemote_ordersEqualScoreProvidersDeterministically() = runTest {
+        val apiService = mockk<LrcLibApiService>(relaxed = true)
+        val externalClient = mockk<com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient>(relaxed = true)
+        val lrclibItem = LrcLibResponse(
+            id = 10,
+            name = "Song",
+            artistName = "Artist",
+            albumName = "Album",
+            duration = 180.0,
+            plainLyrics = null,
+            syncedLyrics = "[00:01.00]<00:01.00>One <00:02.00>two",
+            providerName = "LRCLIB"
+        )
+        val paxsenixItem = LrcLibResponse(
+            id = 20,
+            name = "Song",
+            artistName = "Artist",
+            albumName = "Album",
+            duration = 180.0,
+            plainLyrics = null,
+            syncedLyrics = "[00:01.00]<00:01.00>One <00:02.00>two",
+            providerName = "Apple Music · Paxsenix"
+        )
+        coEvery { apiService.searchLyrics(any(), any(), any(), any()) } returns arrayOf(lrclibItem)
+        coEvery { externalClient.searchForSong(any(), any(), any()) } returns listOf(paxsenixItem)
+
+        val repository = LyricsRepositoryImpl(
+            context = testContext(),
+            lrcLibApiService = apiService,
+            lyricsDao = mockk<LyricsDao>(relaxed = true),
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = true),
+            externalLyricsClient = externalClient
+        )
+        val song = testSong("601", "Song", "Artist", duration = 180_000L)
+
+        val results = repository.searchRemote(song).getOrThrow().second
+
+        assertThat(results.map { it.record.providerName }).containsExactly("Apple Music · Paxsenix", "LRCLIB").inOrder()
+    }
+
+    @Test
+    fun searchRemote_pickerSearchCacheKeepsResultsMonotonicAcrossFlakyProviderRetry() = runTest {
+        val apiService = mockk<LrcLibApiService>(relaxed = true)
+        val externalClient = mockk<com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient>(relaxed = true)
+        val lrclibItem = LrcLibResponse(
+            id = 10,
+            name = "Song",
+            artistName = "Artist",
+            albumName = "Album",
+            duration = 180.0,
+            plainLyrics = null,
+            syncedLyrics = "[00:01.00]<00:01.00>One <00:02.00>two",
+            providerName = "LRCLIB"
+        )
+        val paxsenixItem = LrcLibResponse(
+            id = 20,
+            name = "Song",
+            artistName = "Artist",
+            albumName = "Album",
+            duration = 180.0,
+            plainLyrics = null,
+            syncedLyrics = "[00:01.00]<00:01.00>One <00:02.00>two",
+            providerName = "Apple Music · Paxsenix"
+        )
+        coEvery { apiService.searchLyrics(any(), any(), any(), any()) } returns arrayOf(lrclibItem)
+        coEvery { externalClient.searchForSong(any(), any(), any()) } returnsMany listOf(
+            listOf(paxsenixItem),
+            emptyList()
+        )
+
+        val repository = LyricsRepositoryImpl(
+            context = testContext(),
+            lrcLibApiService = apiService,
+            lyricsDao = mockk<LyricsDao>(relaxed = true),
+            okHttpClient = mockk<OkHttpClient>(relaxed = true),
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = true),
+            externalLyricsClient = externalClient
+        )
+        val song = testSong("602", "Song", "Artist", duration = 180_000L)
+
+        val first = repository.searchRemote(song).getOrThrow().second
+        val second = repository.searchRemote(song).getOrThrow().second
+
+        assertThat(first.map { it.record.providerName }).containsExactly("Apple Music · Paxsenix", "LRCLIB").inOrder()
+        assertThat(second.map { it.record.providerName }).containsExactly("Apple Music · Paxsenix", "LRCLIB").inOrder()
+    }
+
+    @Test
+    fun enrichLyricsWithGeminiResult_forwardsTrackContextAndSendAudioPreference() = runTest {
+        val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val userPrefs = userPreferencesRepository(
+            externalLyricsEnabled = false,
+            geminiLyricsEnabled = false,
+            geminiApiKey = "test-key",
+            geminiModel = "gemini-helium"
+        )
+        every { userPrefs.geminiLyricsSendAudioFlow } returns flowOf(true)
+        coEvery { geminiDao.getCache(any()) } returns null
+        coEvery {
+            geminiClient.translateAndRomanize(
+                lines = listOf("Hello"),
+                apiKey = "test-key",
+                targetLanguage = "Russian",
+                preferredModel = any(),
+                trackContext = any(),
+                sendAudio = true
+            )
+        } returns Result.success(
+            listOf(GeminiLyricItem(original = "Hello", romanized = null, translated = "Привет"))
+        )
+
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = mockk<LyricsDao>(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("603", "Mirage", "Creepy Nuts", path = "/music/mirage.flac", duration = 180_000L)
+        val baseLyrics = Lyrics(synced = listOf(SyncedLine(1000, "Hello")))
+
+        val result = repository.enrichLyricsWithGeminiResult(song, baseLyrics, targetLanguage = "Russian")
+
+        assertThat(result.isSuccess).isTrue()
+        coVerify(exactly = 1) {
+            geminiClient.translateAndRomanize(
+                lines = listOf("Hello"),
+                apiKey = "test-key",
+                targetLanguage = "Russian",
+                preferredModel = any(),
+                trackContext = match {
+                    it.title == "Mirage" && it.artist == "Creepy Nuts" && it.audioFilePath == "/music/mirage.flac"
+                },
+                sendAudio = true
+            )
+        }
+    }
+
+    @Test
+    fun clearGeminiTranslation_removesOnlyTranslationAndClearsGeminiCaches() = runTest {
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("604", "jeans", "2hollis", duration = 181_000L)
+        val translated = Lyrics(
+            synced = listOf(
+                SyncedLine(
+                    time = 1000,
+                    line = "鏡よ鏡",
+                    romanization = "Kagami yo kagami",
+                    translation = "Зеркало, зеркало",
+                    background = com.lostf1sh.pixelplayeross.data.model.BackgroundVocals(
+                        text = "(listen)",
+                        translation = "(слушай)"
+                    )
+                )
+            ),
+            plain = listOf("鏡よ鏡\nKagami yo kagami\nЗеркало, зеркало\n(слушай)"),
+            areFromRemote = true,
+            remoteProvider = "LRCLIB",
+            isAiTranslated = true
+        )
+
+        val stripped = repository.clearGeminiTranslation(song, translated)
+
+        assertThat(stripped.isAiTranslated).isFalse()
+        assertThat(stripped.areFromRemote).isTrue()
+        assertThat(stripped.remoteProvider).isEqualTo("LRCLIB")
+        assertThat(stripped.synced).hasSize(1)
+        val line = stripped.synced!!.single()
+        assertThat(line.line).isEqualTo("鏡よ鏡")
+        assertThat(line.romanization).isEqualTo("Kagami yo kagami")
+        assertThat(line.translation).isNull()
+        assertThat(line.background?.text).isEqualTo("(listen)")
+        assertThat(line.background?.translation).isNull()
+        assertThat(stripped.plain).containsExactly("鏡よ鏡\nKagami yo kagami")
+        coVerify(atLeast = 1) { geminiDao.deleteCacheByPrefix(any()) }
+        coVerify(exactly = 0) { lyricsDao.deleteLyrics(any()) }
+    }
+
+    @Test
+    fun enrichLyricsWithGeminiResult_forceRefreshStripsStaleLineTranslationsBeforeApplyingNewResult() = runTest {
+        val geminiClient = mockk<GeminiLyricsClient>(relaxed = true)
+        val geminiDao = mockk<GeminiLyricsDao>(relaxed = true)
+        val userPrefs = userPreferencesRepository(
+            externalLyricsEnabled = false,
+            geminiLyricsEnabled = false,
+            geminiApiKey = "test-key",
+            geminiModel = "gemini-helium"
+        )
+        coEvery {
+            geminiClient.translateAndRomanize(
+                lines = listOf("Hello", "2hollis"),
+                apiKey = "test-key",
+                targetLanguage = "Russian",
+                preferredModel = any(),
+                trackContext = any(),
+                sendAudio = any(),
+                useGoogleSearch = any()
+            )
+        } returns Result.success(
+            listOf(
+                GeminiLyricItem(original = "Hello", romanized = null, translated = "Новый перевод"),
+                GeminiLyricItem(original = "2hollis", romanized = null, translated = "2hollis")
+            )
+        )
+
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = mockk<LyricsDao>(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            geminiLyricsClient = geminiClient,
+            geminiLyricsDao = geminiDao
+        )
+        val song = testSong("605", "jeans", "2hollis", duration = 181_000L)
+        val existingTranslated = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Hello", translation = "Старый перевод"),
+                SyncedLine(2000, "2hollis", translation = "Старый хвост")
+            ),
+            isAiTranslated = true
+        )
+
+        val result = repository.enrichLyricsWithGeminiResult(
+            song = song,
+            lyrics = existingTranslated,
+            targetLanguage = "Russian",
+            forceRefresh = true
+        )
+
+        assertThat(result.isSuccess).isTrue()
+        val updated = result.getOrThrow()
+        assertThat(updated.synced!![0].translation).isEqualTo("Новый перевод")
+        assertThat(updated.synced!![1].translation).isNull()
+        coVerify(atLeast = 1) { geminiDao.deleteCacheByPrefix(any()) }
+    }
+
+    @Test
+    fun hasDisplayableTranslation_ignoresSyncedRomanizationOnly() {
+        val romanizedOnly = Lyrics(
+            synced = listOf(
+                SyncedLine(
+                    time = 1000,
+                    line = "鏡よ鏡",
+                    romanization = "Kagami yo kagami",
+                    translation = null
+                )
+            ),
+            plain = listOf("鏡よ鏡\nKagami yo kagami"),
+            isAiTranslated = false
+        )
+        assertThat(romanizedOnly.hasDisplayableTranslation()).isFalse()
+
+        val withTranslation = romanizedOnly.copy(
+            synced = listOf(romanizedOnly.synced!!.single().copy(translation = "Зеркало, зеркало"))
+        )
+        assertThat(withTranslation.hasDisplayableTranslation()).isTrue()
+    }
+
+    @Test
+    fun updateLyrics_writesDiskCacheAndRecoversByMetaHashWhileHealingDao() = runTest {
+        val tempDir = Files.createTempDirectory("pixelplayer-lyrics-recovery").toFile()
+        try {
+            val savedEntity = SongEntity(
+                id = 1001L,
+                title = "poster boy",
+                artistName = "2hollis",
+                artistId = 1L,
+                albumName = "boy",
+                albumId = 1L,
+                contentUriString = "content://media/external/audio/media/1001",
+                albumArtUriString = null,
+                duration = 123_456L,
+                filePath = "/storage/emulated/0/Music/poster boy.flac",
+                parentDirectoryPath = "/storage/emulated/0/Music",
+                genre = null,
+                trackNumber = 1,
+                year = 2024
+            )
+            val lyricsDao = mockk<LyricsDao>(relaxed = true)
+            val musicDao = mockk<com.lostf1sh.pixelplayeross.data.database.MusicDao>(relaxed = true)
+            coEvery { musicDao.getSongByIdOnce(1001L) } returns savedEntity
+            coEvery { lyricsDao.getLyrics(any()) } returns null
+
+            val repository = LyricsRepositoryImpl(
+                context = testContext(tempDir),
+                lrcLibApiService = mockk(relaxed = true),
+                lyricsDao = lyricsDao,
+                okHttpClient = mockk(relaxed = true),
+                userPreferencesRepository = userPreferencesRepository(),
+                musicDao = musicDao
+            )
+
+            repository.updateLyrics(1001L, "[00:01.00]I am the poster boy")
+
+            // Simulate moved file + new MediaStore ID + cleared Room lyrics row
+            val movedSong = testSong(
+                id = "2002",
+                title = "poster boy",
+                artist = "2hollis",
+                duration = 123_900L, // same whole second (123s)
+                path = "/storage/emulated/0/Music/new/poster boy.flac"
+            )
+            val recovered = repository.getLyricsImmediate(movedSong, LyricsSourcePreference.EMBEDDED_FIRST)
+            assertThat(recovered).isNotNull()
+            assertThat(recovered!!.synced!!.first().line).isEqualTo("I am the poster boy")
+            coVerify(atLeast = 1) {
+                lyricsDao.insert(match { it.songId == 2002L && it.content.contains("poster boy") })
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun resetLyrics_clearsIdStableAndMetaDiskCachesSoLyricsDoNotResurrect() = runTest {
+        val tempDir = Files.createTempDirectory("pixelplayer-lyrics-reset").toFile()
+        try {
+            val savedEntity = SongEntity(
+                id = 3003L,
+                title = "poster boy",
+                artistName = "2hollis",
+                artistId = 1L,
+                albumName = "boy",
+                albumId = 1L,
+                contentUriString = "content://media/external/audio/media/3003",
+                albumArtUriString = null,
+                duration = 123_000L,
+                filePath = "/storage/emulated/0/Music/poster boy.flac",
+                parentDirectoryPath = "/storage/emulated/0/Music",
+                genre = null,
+                trackNumber = 1,
+                year = 2024
+            )
+            val lyricsDao = mockk<LyricsDao>(relaxed = true)
+            val musicDao = mockk<com.lostf1sh.pixelplayeross.data.database.MusicDao>(relaxed = true)
+            coEvery { musicDao.getSongByIdOnce(3003L) } returns savedEntity
+            coEvery { lyricsDao.getLyrics(any()) } returns null
+
+            val repository = LyricsRepositoryImpl(
+                context = testContext(tempDir),
+                lrcLibApiService = mockk(relaxed = true),
+                lyricsDao = lyricsDao,
+                okHttpClient = mockk(relaxed = true),
+                userPreferencesRepository = userPreferencesRepository(),
+                musicDao = musicDao
+            )
+
+            repository.updateLyrics(3003L, "[00:01.00]Should be deleted")
+            val lyricsDir = File(tempDir, "lyrics")
+            assertThat(lyricsDir.listFiles()?.any { it.name.startsWith("stable_") }).isTrue()
+            assertThat(lyricsDir.listFiles()?.any { it.name.startsWith("meta_") }).isTrue()
+
+            repository.resetLyrics(3003L)
+
+            assertThat(File(lyricsDir, "3003.json").exists()).isFalse()
+            assertThat(File(lyricsDir, "idx_3003").exists()).isFalse()
+            assertThat(lyricsDir.listFiles()?.any { it.name.startsWith("stable_") } ?: false).isFalse()
+            assertThat(lyricsDir.listFiles()?.any { it.name.startsWith("meta_") } ?: false).isFalse()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun getLyricsImmediate_cachesUntranslatedStoredLyricsInMemory() = runTest {
+        val lyricsDao = mockk<LyricsDao>(relaxed = true)
+        coEvery { lyricsDao.getLyrics(4004L) } returns LyricsEntity(
+            songId = 4004L,
+            content = "[00:01.00]Plain English line",
+            isSynced = true,
+            source = "remote"
+        )
+        val repository = createRepository(
+            context = testContext(),
+            lyricsDao = lyricsDao,
+            userPreferencesRepository = userPreferencesRepository(externalLyricsEnabled = false)
+        )
+        val song = testSong("4004", "Track", "Artist", duration = 180_000L)
+
+        val loaded = repository.getLyricsImmediate(song, LyricsSourcePreference.API_FIRST)
+        assertThat(loaded).isNotNull()
+        assertThat(loaded!!.synced!!.single().line).isEqualTo("Plain English line")
+
+        val cached = repository.getCachedLyrics(song)
+        assertThat(cached).isNotNull()
+        assertThat(cached!!.synced!!.single().line).isEqualTo("Plain English line")
     }
 }

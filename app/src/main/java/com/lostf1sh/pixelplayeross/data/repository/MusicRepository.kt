@@ -20,6 +20,9 @@ interface MusicRepository {
      */
     fun getAudioFiles(): Flow<List<Song>>
 
+    /** True when the filtered library has no songs; does not load the library. */
+    fun isLibraryEmpty(): Flow<Boolean>
+
     /**
      * Returns paginated songs for efficient display of large libraries.
      * @return Flow of PagingData<Song> for use with LazyPagingItems.
@@ -207,7 +210,9 @@ interface MusicRepository {
     fun getSongsForAlbum(albumId: Long): Flow<List<Song>>
 
     /**
-     * Returns the list of songs for a specific artist (NOT paginated, for the playback queue).
+     * Returns the list of songs for a specific artist (NOT paginated, for the playback queue):
+     * every song where the artist is a track artist or the album artist, regardless of the
+     * "Group by Album Artist" setting, which only affects the Artists tab.
      * @param artistId The artist ID.
      * @return Flow that emits a list of Song objects belonging to the artist.
      */
@@ -307,6 +312,12 @@ interface MusicRepository {
         forceRefresh: Boolean = false
     ): Lyrics?
 
+    suspend fun getLyricsImmediate(
+        song: Song,
+        sourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
+        forceRefresh: Boolean = false
+    ): Lyrics? = getLyrics(song, sourcePreference, forceRefresh)
+
     suspend fun getStoredLyrics(song: Song): Pair<Lyrics, String>?
 
     suspend fun getLyricsFromRemote(song: Song): Result<Pair<Lyrics, String>>
@@ -336,8 +347,11 @@ interface MusicRepository {
     suspend fun enrichLyricsWithGeminiResult(
         song: Song,
         lyrics: Lyrics,
-        targetLanguage: String = "English"
+        targetLanguage: String = "English",
+        forceRefresh: Boolean = false
     ): Result<Lyrics>
+
+    suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics
 
     fun getMusicFolders(
         storageFilter: com.lostf1sh.pixelplayeross.data.model.StorageFilter = com.lostf1sh.pixelplayeross.data.model.StorageFilter.ALL

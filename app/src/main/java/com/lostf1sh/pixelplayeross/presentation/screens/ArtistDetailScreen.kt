@@ -591,6 +591,7 @@ fun ArtistDetailScreen(
                                             )
                                             .padding(end = scrollbarInset),
                                         song = song,
+                                        trackNumber = song.trackNumber.takeIf { section.hasTrackNumbers },
                                         songIndex = songIndex,
                                         songCount = section.songs.size,
                                         isLastSection = isLastSection,
@@ -603,7 +604,7 @@ fun ArtistDetailScreen(
                                             selection.toggle(song.id)
                                         },
                                         onSongClick = {
-                                            playerViewModel.showAndPlaySong(song, section.songs)
+                                            playerViewModel.onSongListTap(song, section.songs)
                                         },
                                         onSwipeToQueue = swipeToQueue?.let { { it(song) } },
                                         onMoreOptionsClick = {
@@ -976,6 +977,7 @@ private fun CollapsibleAlbumSectionHeader(
 private fun ArtistAlbumSectionSongItem(
     modifier: Modifier = Modifier,
     song: Song,
+    trackNumber: Int?,
     songIndex: Int,
     songCount: Int,
     isLastSection: Boolean,
@@ -1030,6 +1032,7 @@ private fun ArtistAlbumSectionSongItem(
                 isSelectionMode = isSelectionMode,
                 onLongPress = onSelectSong,
                 showAlbumArt = false,
+                trackNumber = trackNumber,
                 customShape = songItemShape,
                 onSwipeToQueue = onSwipeToQueue,
                 onMoreOptionsClick = { onMoreOptionsClick() },

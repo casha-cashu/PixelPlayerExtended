@@ -68,8 +68,8 @@
     <string name="setcat_folder_album_art_permission_required">Full photo access is required to read album and artist images from your music folders.</string>
     <string name="setcat_folder_album_art_refreshing">Refreshing artwork…</string>
     <string name="setcat_online_services">Optional online services</string>
-    <string name="setcat_external_lyrics_title">Online lyrics from LRCLIB</string>
-    <string name="setcat_external_lyrics_subtitle">Allow searches and manual fetches from lrclib.net when lyrics are missing locally.</string>
+    <string name="setcat_external_lyrics_title">Online lyrics</string>
+    <string name="setcat_external_lyrics_subtitle">Allow automatic and manual searches across LRCLIB, Apple Music, Better Lyrics, LyricsPlus and more when lyrics are missing locally.</string>
     <string name="setcat_external_artist_images_title">Artist artwork from Deezer</string>
     <string name="setcat_external_artist_images_subtitle">Allow missing artist images to be fetched from Deezer and cached locally.</string>
     <string name="setcat_smart_mix_history_title">Smart Mix history</string>
@@ -77,6 +77,13 @@
     <string name="setcat_smart_mix_history_action">Clear history</string>
     <string name="setcat_smart_mix_history_cleared">Smart Mix history cleared</string>
     <string name="setcat_lyrics_management">Lyrics Management</string>
+    <string name="setcat_online_providers_title">Online lyrics sources</string>
+    <string name="provider_desc_lrclib">Open community database (line &amp; synced lyrics)</string>
+    <string name="provider_desc_better_lyrics">Fast word-by-word &amp; Apple-style TTML lyrics</string>
+    <string name="provider_desc_lyricsplus">Community multi-source word &amp; syllable sync</string>
+    <string name="provider_desc_binimum">Mirror catalog for synced &amp; plain lyrics</string>
+    <string name="provider_desc_lrcmux">Synced &amp; enhanced LRC aggregator</string>
+    <string name="provider_desc_paxsenix">Apple Music word-synced TTML catalog</string>
     <string name="setcat_lyrics_source_priority_label">Lyrics Source Priority</string>
     <string name="setcat_lyrics_source_priority_desc">Choose which source to try first when fetching lyrics.</string>
     <string name="setcat_lyrics_embedded_first">Embedded First</string>
@@ -194,12 +201,25 @@
     <string name="setcat_gain_mode_track">Track</string>
     <string name="setcat_gain_mode_album">Album</string>
     <string name="setcat_headphones">Headphones</string>
+    <string name="setcat_bluetooth_autoplay_title">Bluetooth auto play</string>
+    <string name="setcat_bluetooth_autoplay_subtitle">Starts playing music when a Bluetooth audio device connects.</string>
+    <string name="setcat_bluetooth_autoplay_source_title">Bluetooth auto play action</string>
+    <string name="setcat_bluetooth_autoplay_source_dialog_title">What to play on connect</string>
+    <string name="setcat_bluetooth_autoplay_source_last">Resume last queue</string>
+    <string name="setcat_bluetooth_autoplay_source_shuffle">Shuffle all songs</string>
+    <string name="setcat_bluetooth_autoplay_source_missing">Playlist unavailable (resumes last queue)</string>
+    <string name="setcat_qs_tile_section">Quick Settings tile</string>
+    <string name="setcat_qs_tile_source_title">What the Play music tile starts</string>
+    <string name="setcat_qs_tile_hint">Add the "Play music" tile from the Quick Settings edit menu. Tap it to play, tap again to pause.</string>
     <string name="setcat_headphones_resume_title">Resume when headphones reconnect</string>
     <string name="setcat_headphones_resume_subtitle">If playback paused because headphones were removed, resume automatically when they connect again.</string>
     <string name="setcat_queue_transitions">Queue and Transitions</string>
     <string name="setcat_crossfade_label">Crossfade</string>
     <string name="setcat_crossfade_desc">Enable smooth transition between songs.</string>
     <string name="setcat_crossfade_duration">Crossfade Duration</string>
+    <string name="setcat_play_pause_fade_duration">Play/pause fade duration</string>
+    <string name="setcat_play_pause_fade_duration_desc">Fade the volume in and out when playing or pausing. Set to Disabled for an instant cut.</string>
+    <string name="setcat_play_pause_fade_duration_value">%1$d ms</string>
     <string name="setcat_smart_crossfade_title">Smart crossfade</string>
     <string name="setcat_smart_crossfade_subtitle">Match the crossfade length to the songs\' tempo when their BPM tags are compatible.</string>
     <string name="setcat_audio_output_mode_title">Audio output mode</string>
@@ -270,7 +290,7 @@
     <string name="setcat_trigger_crash_title">Trigger Test Crash</string>
     <string name="setcat_trigger_crash_subtitle">Simulate a crash to test the crash reporting system.</string>
     <string name="setcat_application">Application</string>
-    <string name="setcat_about_pixelplayer_title">About PixelPlayerOSS</string>
+    <string name="setcat_about_pixelplayer_title">About PixelPlayer Extended</string>
     <string name="setcat_about_pixelplayer_subtitle">App version, credits, and more.</string>
 
     <string name="backup_summary_none">No sections selected.</string>
@@ -325,7 +345,7 @@
     <string name="dialog_regenerate_stats_title">Regenerate Stats?</string>
     <string name="dialog_regenerate_stats_body">This will clear the statistics cache and force a recalculation from the database history.</string>
     <string name="toast_stats_regeneration_started">Stats regeneration started</string>
-    <string name="backup_file_name_format" translatable="false">PixelPlayerOSS_Backup_%1$d.pxpl</string>
+    <string name="backup_file_name_format" translatable="false">PixelPlayerExtended_Backup_%1$d.pxpl</string>
 
     <string name="setcat_regenerate_daily_mix_action">Regenerate Daily Mix</string>
     <string name="setcat_regenerate_stats_action">Regenerate Stats</string>
@@ -361,10 +381,10 @@
     <string name="updates_installed_version">Installed: %1$s</string>
     <string name="updates_channel_stable">Stable</string>
     <string name="updates_channel_alpha">Alpha</string>
-    <string name="updates_channel_stable_source">Stable · F-Droid</string>
+    <string name="updates_channel_stable_source">Stable · GitHub</string>
     <string name="updates_channel_alpha_source">Alpha · GitHub</string>
     <string name="updates_channel_title">Release channel</string>
-    <string name="updates_channel_stable_description">Tested releases built and signed by F-Droid.</string>
+    <string name="updates_channel_stable_description">Tested stable releases published on GitHub Releases.</string>
     <string name="updates_channel_alpha_description">A build for every merged change, published on GitHub. Expect rough edges.</string>
     <string name="updates_auto_check_title">Check automatically</string>
     <string name="updates_auto_check_subtitle">Look for updates once a day and notify you when one is available.</string>
@@ -376,7 +396,7 @@
     <string name="updates_status_reinstall_signature">Version %1$s can\'t be installed over this build: it is signed with a different key or uses a different package name (for example, a debug build).</string>
     <string name="updates_status_downloading">Downloading %1$s…</string>
     <string name="updates_status_downloading_progress">Downloading %1$s… %2$d%%</string>
-    <string name="updates_status_permission">Allow PixelPlayerOSS to install apps to finish updating to %1$s.</string>
+    <string name="updates_status_permission">Allow PixelPlayer Extended to install apps to finish updating to %1$s.</string>
     <string name="updates_status_confirm">Confirm the installation of %1$s in the system prompt.</string>
     <string name="updates_status_installing">Installing %1$s…</string>
     <string name="updates_error_check">Couldn\'t reach the update server. Check your connection and try again.</string>
@@ -395,9 +415,9 @@
     <string name="updates_action_switch">How to switch</string>
     <string name="updates_action_dismiss">Dismiss</string>
     <string name="updates_switch_dialog_title">Reinstall required</string>
-    <string name="updates_switch_dialog_body">Stable builds come from F-Droid and alpha builds from GitHub. They are signed with different keys, so Android can\'t update one with the other. Uninstalling deletes the app\'s data, so back up first.</string>
+    <string name="updates_switch_dialog_body">This release is signed with a different key than the installed build, so Android can\'t update in place. Uninstalling deletes the app\'s data, so back up first.</string>
     <string name="updates_switch_step_backup">1. Create a backup and save the file outside the app.</string>
-    <string name="updates_switch_step_download_stable">2. Install F-Droid if you don\'t have it, and open PixelPlayerOSS there.</string>
+    <string name="updates_switch_step_download_stable">2. Download the %1$s APK from GitHub Releases.</string>
     <string name="updates_switch_step_download_alpha">2. Download the %1$s APK.</string>
     <string name="updates_switch_step_uninstall">3. Uninstall this app, install the new build, and restore your backup.</string>
     <string name="updates_switch_action_backup">Back up</string>
@@ -407,7 +427,9 @@
     <string name="updates_switch_action_close">Close</string>
     <string name="updates_notification_channel">App updates</string>
     <string name="updates_notification_title">Update available</string>
-    <string name="updates_notification_text">PixelPlayerOSS %1$s is ready to install.</string>
-    <string name="updates_notification_confirm_title">Finish updating PixelPlayerOSS</string>
+    <string name="updates_notification_text">PixelPlayer Extended %1$s is ready to install.</string>
+    <string name="updates_notification_confirm_title">Finish updating PixelPlayer Extended</string>
     <string name="updates_notification_confirm_text">Tap to confirm the installation.</string>
+    <string name="setting_player_cover_background_title">Blurred cover background</string>
+    <string name="setting_player_cover_background_subtitle">Show the song\'s cover, blurred, behind the player instead of a plain color.</string>
 </resources>

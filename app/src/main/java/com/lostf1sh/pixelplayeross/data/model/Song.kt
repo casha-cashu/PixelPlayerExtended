@@ -29,6 +29,7 @@ data class Song(
     val isFavorite: Boolean = false,
     val trackNumber: Int = 0,
     val discNumber: Int? = null,
+    val isExplicit: Boolean = false,
     val year: Int = 0,
     val dateAdded: Long = 0,
     val dateModified: Long = 0,

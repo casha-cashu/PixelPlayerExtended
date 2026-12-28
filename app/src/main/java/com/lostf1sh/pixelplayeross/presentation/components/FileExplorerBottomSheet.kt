@@ -274,12 +274,10 @@ fun FileExplorerContent(
             "Loading folders…"
         }
     }
-    val loadingHint = remember(isPriming, isReady) {
-        if (isPriming || !isReady) {
-            "This can take a moment while PixelPlayerOSS scans the available subfolders."
-        } else {
-            null
-        }
+    val loadingHint = if (isPriming || !isReady) {
+        stringResource(R.string.file_explorer_scanning_subfolders)
+    } else {
+        null
     }
 
     Scaffold(

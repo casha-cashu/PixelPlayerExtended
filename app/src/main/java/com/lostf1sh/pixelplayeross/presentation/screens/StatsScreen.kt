@@ -112,15 +112,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -174,6 +171,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
+import com.lostf1sh.pixelplayeross.presentation.components.rememberCollapsibleTopBarState
 
 private const val PULL_TO_REFRESH_MIN_DURATION_MS = 3500L
 private const val HEAVY_ROTATION_LIMIT = 5
@@ -200,57 +198,15 @@ fun StatsScreen(
     val minTopBarHeight = 62.dp + statusBarHeight
     val maxTopBarHeight = 176.dp
 
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
+    val topBarState = rememberCollapsibleTopBarState(
+        lazyListState = lazyListState,
+        minHeight = minTopBarHeight,
+        maxHeight = maxTopBarHeight
+    )
+    val collapseFraction = topBarState.collapseFraction
+    val nestedScrollConnection = topBarState.nestedScrollConnection
 
-    val topBarHeight = remember { Animatable(maxTopBarHeightPx) }
-    var collapseFraction by remember { mutableStateOf(0f) }
-
-    LaunchedEffect(topBarHeight.value) {
-        collapseFraction = 1f - ((topBarHeight.value - minTopBarHeightPx) / (maxTopBarHeightPx - minTopBarHeightPx)).coerceIn(0f, 1f)
-    }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val scrollingDown = delta < 0
-
-                if (!scrollingDown && (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0)) {
-                    return Offset.Zero
-                }
-
-                val previousHeight = topBarHeight.value
-                val newHeight = (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val consumed = newHeight - previousHeight
-
-                if (consumed.roundToInt() != 0) {
-                    coroutineScope.launch {
-                        topBarHeight.snapTo(newHeight)
-                    }
-                }
-
-                val canConsume = !(scrollingDown && newHeight == minTopBarHeightPx)
-                return if (canConsume) Offset(0f, consumed) else Offset.Zero
-            }
-        }
-    }
-
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            val shouldExpand = topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-            val canExpand = lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
-            val target = if (shouldExpand && canExpand) maxTopBarHeightPx else minTopBarHeightPx
-
-            if (topBarHeight.value != target) {
-                coroutineScope.launch {
-                    topBarHeight.animateTo(target, spring(stiffness = Spring.StiffnessMedium))
-                }
-            }
-        }
-    }
-
-    val currentTopBarHeightDp = with(density) { topBarHeight.value.toDp() }
+    val currentTopBarHeightDp = with(density) { topBarState.heightPx.toDp() }
     val tabsHeight = 62.dp
     val showRangeTabIndicator = false
     val tabIndicatorExtraSpacing = if (showRangeTabIndicator) 8.dp else 0.dp
@@ -322,7 +278,7 @@ fun StatsScreen(
                 RotationDimension.Tracks -> {
                     val queue = statsViewModel.resolveSongs(playedSongIds.ifEmpty { listOf(entry.key) })
                     val song = queue.firstOrNull { it.id == entry.key } ?: return@launch
-                    playerViewModel.showAndPlaySong(song, queue, queueName = heavyRotationQueueName)
+                    playerViewModel.onSongListTap(song, queue, queueName = heavyRotationQueueName)
                 }
 
                 RotationDimension.Artists -> statsViewModel.resolveArtistId(entry.title)?.let { artistId ->
@@ -496,16 +452,10 @@ fun StatsScreen(
 @Composable
 private fun rememberStatsFlexFont(weight: Int, width: Float, rond: Float = 100f): FontFamily =
     rememberDisplayFont(weight, width, rond) {
-        FontFamily(
-            Font(
-                resId = R.font.gflex_variable,
-                weight = FontWeight(weight),
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(weight),
-                    FontVariation.width(width.coerceIn(25f, 151f)),
-                    FontVariation.Setting("ROND", rond)
-                )
-            )
+        com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+            weight = weight,
+            width = width.coerceIn(25f, 151f),
+            rond = rond
         )
     }
 
@@ -1131,13 +1081,8 @@ private data class TimelineChartSpec(
 private fun rememberStatsSectionTitleStyle(): TextStyle {
     return remember {
         androidx.compose.ui.text.TextStyle(
-            fontFamily = FontFamily(
-                Font(
-                    resId = R.font.gflex_variable,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.weight(570)
-                    )
-                )
+            fontFamily = com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                weight = 570
             ),
             fontWeight = FontWeight(570),
             fontSize = 24.sp,
@@ -1157,13 +1102,8 @@ private fun rememberStatsAxisLabelStyle(range: StatsTimeRange): TextStyle {
     }
     return remember(range, fontSize) {
         TextStyle(
-            fontFamily = FontFamily(
-                Font(
-                    resId = R.font.gflex_variable,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.weight(520)
-                    )
-                )
+            fontFamily = com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                weight = 520
             ),
             fontWeight = FontWeight(520),
             fontSize = fontSize,

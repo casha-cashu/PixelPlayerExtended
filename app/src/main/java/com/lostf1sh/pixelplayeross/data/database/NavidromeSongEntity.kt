@@ -55,6 +55,7 @@ data class NavidromeSongEntity(
     val duration: Long,
     @ColumnInfo(name = "track_number") val trackNumber: Int,
     @ColumnInfo(name = "disc_number") val discNumber: Int,
+    @ColumnInfo(name = "is_explicit", defaultValue = "0") val isExplicit: Boolean = false,
     val year: Int,
     val genre: String?,
     val bitRate: Int?,
@@ -86,6 +87,7 @@ fun NavidromeSongEntity.toSong(): Song {
         year = year,
         trackNumber = trackNumber,
         discNumber = CloudMusicUtils.normalizeDiscNumber(discNumber),
+        isExplicit = isExplicit,
         dateAdded = dateAdded,
         isFavorite = false,
         navidromeId = navidromeId
@@ -113,6 +115,7 @@ fun NavidromeSong.toEntity(
         duration = duration,
         trackNumber = trackNumber,
         discNumber = discNumber,
+        isExplicit = isExplicit,
         year = year,
         genre = genre,
         bitRate = bitRate,

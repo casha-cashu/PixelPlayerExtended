@@ -65,6 +65,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.preferences.sanitizeNavBarCornerRadius
+import com.lostf1sh.pixelplayeross.presentation.components.player.rememberPlayerCoverBackdrop
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.PlayerAlbumNavigationEffect
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.PlayerArtistNavigationEffect
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.PlayerSheetPredictiveBackHandler
@@ -166,6 +167,9 @@ fun UnifiedPlayerSheetV2(
             }
         }
     }
+
+    // "Ask me" song tap sheet, shown above any list when a tap is pending.
+    SongTapAskSheet(playerViewModel)
 
     val infrequentPlayerStateReference = playerViewModel.stablePlayerState.collectAsStateWithLifecycle()
     val infrequentPlayerState = infrequentPlayerStateReference.value
@@ -581,6 +585,15 @@ fun UnifiedPlayerSheetV2(
     val miniReadyAlpha = sheetThemeState.miniReadyAlpha
     val miniAppearScale = sheetThemeState.miniAppearScale
     val playerAreaBackground = sheetThemeState.playerAreaBackground
+    val playerCoverBackground by playerViewModel.playerCoverBackground.collectAsStateWithLifecycle()
+    val coverBackdrop = if (playerCoverBackground) {
+        rememberPlayerCoverBackdrop(
+            artworkUri = infrequentPlayerState.currentSong?.albumArtUriString,
+            containerColor = sheetThemeState.targetPlayerAreaBackground
+        )
+    } else {
+        null
+    }
     val isDragging = sheetBackAndDragState.isDragging
     val visualCardShadowElevation by remember(showQueueSheet, miniReadyAlpha, isDragging) {
         derivedStateOf {
@@ -706,7 +719,11 @@ fun UnifiedPlayerSheetV2(
                                 color = playerAreaBackground,
                                 shape = sheetInteractionState.playerShadowShape
                             )
-                            .clip(sheetInteractionState.playerShadowShape)
+                            // The top clip goes last: Compose takes the touch and accessibility
+                            // bounds of the modifiers below from the innermost clip, and only the
+                            // bottom clip reaches above the card.
+                            .clip(sheetInteractionState.playerBottomClipShape)
+                            .clip(sheetInteractionState.playerTopClipShape)
                             .miniPlayerHorizontalGesture(
                                 enabled = currentSheetContentState == PlayerSheetState.COLLAPSED,
                                 skipMode = miniPlayerSwipeToSkip,
@@ -770,6 +787,7 @@ fun UnifiedPlayerSheetV2(
                                 isPreparingPlayback = isPreparingPlayback,
                                 playerContentExpansionFraction = playerContentExpansionFraction,
                                 albumColorScheme = albumColorScheme,
+                                coverBackdrop = coverBackdrop,
                                 bottomSheetOpenFractionProvider = queueVisualOpenFractionProvider,
                                 isQueueOccludingPlayer = isQueueOccludingPlayer,
                                 fullPlayerVisualState = fullPlayerVisualState,
@@ -789,7 +807,8 @@ fun UnifiedPlayerSheetV2(
                                 onQueueDragStart = sheetActionHandlers.beginQueueDrag,
                                 onQueueDrag = sheetActionHandlers.dragQueueBy,
                                 onQueueRelease = sheetActionHandlers.endQueueDrag,
-                                onSongInfoClick = { song -> sheetActionHandlers.onSelectedSongForInfoChange(song) }
+                                onSongInfoClick = { song -> sheetActionHandlers.onSelectedSongForInfoChange(song) },
+                                onEqualizerClick = sheetActionHandlers.onNavigateToEqualizer
                             )
                         }
                     }

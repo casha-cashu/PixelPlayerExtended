@@ -146,7 +146,7 @@
     <string name="song_info_tab_details">Детали</string>
     <string name="song_info_tab_info_badge">ИНФО</string>
     <string name="song_info_tab_options">Параметры</string>
-    <string name="song_info_tab_options_badge">ПАРАМЕТРЫ</string>
+    <string name="song_info_tab_options_badge">ОПЦИИ</string>
     <string name="song_info_tone_alarm_label">звук будильника</string>
     <string name="song_info_tone_alarm_subtitle">Будильники</string>
     <string name="song_info_tone_alarm_title">Звук будильника</string>
@@ -168,8 +168,8 @@
     <string name="widget_tap_to_open">Нажмите, чтобы открыть</string>
     <string name="widget_tap_to_play">Нажмите для воспроизведения</string>
     <string name="widget_wavy_progress_bar_desc">Индикатор прогресса, %1$d%%</string>
-    <string name="song_info_tone_picker_body">Выберите, куда PixelPlayerOSS должен установить этот звук.</string>
-    <string name="song_info_ringtone_permission_prompt">Включите «Изменение системных настроек», затем вернитесь в PixelPlayerOSS, чтобы завершить установку автоматически.</string>
+    <string name="song_info_tone_picker_body">Выберите, куда PixelPlayer Extended должен установить этот звук.</string>
+    <string name="song_info_ringtone_permission_prompt">Включите «Изменение системных настроек», затем вернитесь в PixelPlayer Extended, чтобы завершить установку автоматически.</string>
     <string name="edit_song_custom_metadata_heading">Дополнительные метаданные</string>
     <string name="edit_song_custom_metadata_description">Укажите оценку от 0 до 5 или добавьте текстовые поля, например MOOD, COMMENT, YEAR или BPM.</string>
     <string name="edit_song_rating">Оценка (0–5)</string>
@@ -180,4 +180,10 @@
     <string name="edit_song_remove_custom_field">Удалить поле</string>
     <string name="edit_song_custom_metadata_formats">Оценку и пользовательские поля можно записывать в файлы MP3, WAV, AIFF, FLAC, OGG, Opus, M4A, M4B и MP4.</string>
     <string name="edit_song_custom_metadata_invalid">Проверьте дополнительные поля метаданных.</string>
+    <string name="equalizer_flat_hint">Плоский профиль — звук не изменится, пока вы не сдвинете полосу или не выберете пресет.</string>
+    <string name="edit_song_export_cover_art">Экспортировать обложку</string>
+    <string name="edit_song_cover_art_exported">Обложка экспортирована</string>
+    <string name="edit_song_cover_art_export_failed">Не удалось экспортировать обложку</string>
+    <string name="edit_song_no_cover_art_to_export">Нет обложки для экспорта</string>
+    <string name="file_explorer_scanning_subfolders">Это может занять немного времени, пока PixelPlayer Extended сканирует доступные подпапки.</string>
 </resources>

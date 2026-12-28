@@ -257,7 +257,7 @@ fun RecentlyPlayedScreen(
                                 isCurrentSong = currentSongId == item.song.id,
                                 isPlaying = currentSongId == item.song.id && isPlaying,
                                 onClick = {
-                                    playerViewModel.playSongs(
+                                    playerViewModel.onSongListTapPlaySongs(
                                         songsToPlay = queueSongs,
                                         startSong = item.song,
                                         queueName = queueRecentlyPlayed
@@ -445,19 +445,14 @@ private fun ExpressiveRecentlyPlayedHeader(
 private fun rememberRecentlyPlayedTitleStyle(): TextStyle {
     return remember {
         TextStyle(
-            fontFamily = FontFamily(
-                Font(
-                    resId = R.font.gflex_variable,
-                    variationSettings = FontVariation.Settings(
-                        FontVariation.weight(560),
-                        FontVariation.width(122f),
-                        FontVariation.grade(40),
-                        FontVariation.Setting("ROND", 100f),
-                        FontVariation.Setting("XTRA", 520f),
-                        FontVariation.Setting("YOPQ", 90f),
-                        FontVariation.Setting("YTLC", 505f)
-                    )
-                )
+            fontFamily = com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                weight = 560,
+                width = 122f,
+                grade = 40,
+                rond = 100f,
+                xtra = 520f,
+                yopq = 90f,
+                ytlc = 505f
             ),
             fontWeight = FontWeight(560),
             fontSize = 34.sp,

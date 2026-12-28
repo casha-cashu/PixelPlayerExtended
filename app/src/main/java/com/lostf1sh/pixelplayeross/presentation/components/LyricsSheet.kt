@@ -6,6 +6,7 @@ import android.os.Build
 import android.widget.Toast
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
+import com.lostf1sh.pixelplayeross.data.model.hasRealWordTimings
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.utils.ScreenAwakeCoordinator
 import androidx.activity.compose.BackHandler
@@ -110,6 +111,7 @@ import androidx.compose.ui.unit.sp
 
 import com.lostf1sh.pixelplayeross.data.model.SyncedLine
 import com.lostf1sh.pixelplayeross.data.model.SyncedWord
+import com.lostf1sh.pixelplayeross.data.model.hasDisplayableTranslation
 import com.lostf1sh.pixelplayeross.data.repository.LyricsSearchResult
 import com.lostf1sh.pixelplayeross.presentation.screens.TabAnimation
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.FetchLyricsDialog
@@ -287,6 +289,9 @@ fun LyricsSheet(
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onTranslateViaAi: () -> Unit = {},
+    onRegenerateTranslation: () -> Unit = {},
+    onDeleteTranslation: () -> Unit = {},
+    isVisible: Boolean = true,
     modifier: Modifier = Modifier,
     swipeThreshold: Dp = 100.dp,
     highlightZoneFraction: Float = 0.08f,
@@ -332,7 +337,7 @@ fun LyricsSheet(
     val currentSong by remember(stablePlayerState) { derivedStateOf { stablePlayerState.currentSong } }
 
     val hasTranslatedLyrics = remember(lyrics) {
-        lyrics?.synced?.any { !it.translation.isNullOrBlank() } == true
+        lyrics?.hasDisplayableTranslation() == true
     }
 
     val hasRomanizedLyrics = remember(lyrics) {
@@ -498,7 +503,8 @@ fun LyricsSheet(
     }
 
     var showFetchLyricsDialog by remember { mutableStateOf(false) }
-    var wasResetTriggered by remember { mutableStateOf(false) }
+    var manualFetchRequested by remember(currentSong?.id) { mutableStateOf(false) }
+    var resetTriggeredForSongId by remember { mutableStateOf<String?>(null) }
     var showSaveLyricsDialog by remember { mutableStateOf(false) }
     var showSyncControls by remember { mutableStateOf(false) }
     var previewSeekPositionMs by remember(currentSong?.id) { mutableStateOf<Long?>(null) }
@@ -578,14 +584,35 @@ fun LyricsSheet(
         immersiveMode = false
     }
 
-    LaunchedEffect(currentSong, lyrics, isLoadingLyrics) {
-        if (currentSong != null && lyrics == null && !isLoadingLyrics) {
-            if (!wasResetTriggered) {
+    LaunchedEffect(isVisible, currentSong?.id, lyrics, isLoadingLyrics, lyricsSearchUiState) {
+        if (!isVisible) {
+            showFetchLyricsDialog = false
+            manualFetchRequested = false
+            return@LaunchedEffect
+        }
+        if (showFetchLyricsDialog && lyricsSearchUiState is LyricsSearchUiState.Success) {
+            showFetchLyricsDialog = false
+            manualFetchRequested = false
+            onDismissLyricsSearch()
+            return@LaunchedEffect
+        }
+        val activeSongId = currentSong?.id
+        if (lyrics != null) {
+            if (!manualFetchRequested) {
+                if (showFetchLyricsDialog) {
+                    onDismissLyricsSearch()
+                }
+                showFetchLyricsDialog = false
+            }
+            resetTriggeredForSongId = null
+        } else if (activeSongId != null && !isLoadingLyrics) {
+            if (resetTriggeredForSongId != null && resetTriggeredForSongId != activeSongId) {
+                resetTriggeredForSongId = null
+            }
+            if (resetTriggeredForSongId != activeSongId && !showFetchLyricsDialog) {
+                onDismissLyricsSearch()
                 showFetchLyricsDialog = true
             }
-        } else if (lyrics != null || isLoadingLyrics) {
-            showFetchLyricsDialog = false
-            wasResetTriggered = false
         }
     }
 
@@ -598,11 +625,18 @@ fun LyricsSheet(
             FetchLyricsDialog(
                 uiState = lyricsSearchUiState,
                 currentSong = currentSong,
-                onConfirm = onSearchLyrics,
-                onPickResult = onPickResult,
+                defaultForcePickResults = manualFetchRequested,
+                onConfirm = { forcePick -> onSearchLyrics(forcePick || manualFetchRequested) },
+                onPickResult = { result ->
+                    showFetchLyricsDialog = false
+                    manualFetchRequested = false
+                    onPickResult(result)
+                    onDismissLyricsSearch()
+                },
                 onManualSearch = onManualSearch,
                 onDismiss = {
                     showFetchLyricsDialog = false
+                    manualFetchRequested = false
                     onDismissLyricsSearch()
                     if (lyrics == null && !isLoadingLyrics) {
                         onBackClick()
@@ -885,11 +919,14 @@ fun LyricsSheet(
                                 duetLayoutEnabled = lyricsDuetLayoutEnabled,
                                 showBackgroundVocals = showLyricsBackgroundVocals,
                                 footer = {
-                                    if (lyrics?.areFromRemote == true) {
+                                    val remoteLyrics = lyrics?.takeIf { it.areFromRemote }
+                                    if (remoteLyrics != null) {
                                         item(key = "provider_text") {
+                                            val providerName = com.lostf1sh.pixelplayeross.utils.resolveLyricsProviderName(remoteLyrics.remoteProvider)
                                             ProviderText(
                                                 providerText = context.resources.getString(R.string.lyrics_provided_by),
-                                                uri = context.resources.getString(R.string.lrclib_uri),
+                                                uri = com.lostf1sh.pixelplayeross.utils.resolveLyricsProviderUri(providerName),
+                                                providerName = providerName,
                                                 textAlign = TextAlign.Center,
                                                 accentColor = lyricHighlightColor,
                                                 modifier = Modifier
@@ -924,7 +961,7 @@ fun LyricsSheet(
                                         style = scaledTextStyle,
                                         romanization = plainLyricsRomanization?.getOrNull(index),
                                         lyricsAlignment = lyricsAlignment,
-                                        showTranslation = if (hasTranslatedLyrics) showLyricsTranslation else true,
+                                        showTranslation = showLyricsTranslation,
                                         showRomanization = if (hasRomanizedLyrics) showLyricsRomanization else true,
                                         modifier = Modifier.fillMaxWidth(),
                                         onLongClick = {
@@ -1112,8 +1149,16 @@ fun LyricsSheet(
                         )
                     },
                     onTranslateViaAi = onTranslateViaAi,
+                    onRegenerateTranslation = onRegenerateTranslation,
+                    onDeleteTranslation = onDeleteTranslation,
+                    onSearchOtherLyrics = {
+                        onDismissLyricsSearch()
+                        manualFetchRequested = true
+                        showFetchLyricsDialog = true
+                    },
                     onResetImportedLyrics = {
-                        wasResetTriggered = true
+                        resetTriggeredForSongId = currentSong?.id
+                        showFetchLyricsDialog = false
                         resetLyricsForCurrentSong()
                     },
                     onToggleSyncControls = {
@@ -1314,7 +1359,7 @@ fun SyncedLyricsList(
     // recomposes the list or its lines, only a line change or a new word being sung does.
     val sampledPlaybackPosition = playbackPositionFlow.collectAsStateWithLifecycle()
     val hasWordTimings = remember(lines) {
-        lines.any { !it.words.isNullOrEmpty() || !it.background?.words.isNullOrEmpty() }
+        lines.hasRealWordTimings()
     }
     val interpolatedPosition = rememberInterpolatedPlaybackPosition(
         sampledPosition = sampledPlaybackPosition,
@@ -1489,6 +1534,7 @@ fun SyncedLyricsList(
                             showTranslation = showTranslation,
                             showRomanization = showRomanization,
                             showBackgroundVocals = showBackgroundVocals,
+                            allowWordTimings = hasWordTimings,
                             wordHighlightStyle = effectiveHighlightStyle,
                             accentColor = accentColor,
                             style = textStyle,
@@ -1540,6 +1586,7 @@ fun LyricLineRow(
     showTranslation: Boolean = true,
     showRomanization: Boolean = true,
     showBackgroundVocals: Boolean = true,
+    allowWordTimings: Boolean = true,
     wordHighlightStyle: LyricsWordHighlightStyle = LyricsWordHighlightStyle.DEFAULT,
     accentColor: Color,
     style: TextStyle,
@@ -1549,9 +1596,13 @@ fun LyricLineRow(
     onClick: () -> Unit
 ) {
     val sanitizedLine = remember(line.line) { sanitizeLyricLineText(line.line) }
-    val wordClusters = remember(line.words) { buildLyricClusters(line.words) }
+    val wordClusters = remember(line.words, allowWordTimings) {
+        if (allowWordTimings) buildLyricClusters(line.words) else null
+    }
     val background = line.background?.takeIf { showBackgroundVocals }
-    val backgroundClusters = remember(background) { buildLyricClusters(background?.words) }
+    val backgroundClusters = remember(background, allowWordTimings) {
+        if (allowWordTimings) buildLyricClusters(background?.words) else null
+    }
     val backgroundText = remember(background) { background?.text?.let(::sanitizeLyricLineText).orEmpty() }
     val lineStartTime = line.time.toLong()
     val isCurrentLine by remember(lineStartTime, lineEndTimeMs, positionProvider) {
@@ -1761,6 +1812,19 @@ fun LyricLineRow(
             )
         }
 
+        if (showTranslation && sanitizedLine.isNotBlank() && !translationText.isNullOrBlank()) {
+            Text(
+                text = translationText,
+                style = secondaryStyle,
+                color = translationColor,
+                textAlign = textAlign,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+            )
+        }
+
         if (!backgroundClusters.isNullOrEmpty()) {
             SyncedWordFlow(
                 clusters = backgroundClusters,
@@ -1787,9 +1851,11 @@ fun LyricLineRow(
             )
         }
 
-        if (showTranslation && !translationText.isNullOrBlank()) {
+        val backgroundTranslationText = line.background?.translation?.takeIf { it.isNotBlank() }
+            ?: if (sanitizedLine.isBlank()) translationText else null
+        if (showTranslation && !backgroundTranslationText.isNullOrBlank()) {
             Text(
-                text = translationText,
+                text = backgroundTranslationText,
                 style = secondaryStyle,
                 color = translationColor,
                 textAlign = textAlign,
@@ -1989,8 +2055,27 @@ internal fun sanitizeSyncedWords(words: List<SyncedWord>): List<SyncedWord> =
 
 internal data class SyncedWordCluster(
     val startIndex: Int,
-    val words: List<SyncedWord>
+    val words: List<SyncedWord>,
+    val hasLeadingSpace: Boolean = true
 )
+
+internal fun Char.isCjkOrKana(): Boolean {
+    val block = Character.UnicodeBlock.of(this)
+    return block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS ||
+        block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A ||
+        block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B ||
+        block == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS ||
+        block == Character.UnicodeBlock.HIRAGANA ||
+        block == Character.UnicodeBlock.KATAKANA ||
+        block == Character.UnicodeBlock.KATAKANA_PHONETIC_EXTENSIONS ||
+        block == Character.UnicodeBlock.BOPOMOFO
+}
+
+internal fun Char.isClosingOrTrailingPunctuation(): Boolean =
+    this in ".,!?;:)]}»”’、。！？；：・…〜～—–-%"
+
+internal fun Char.isOpeningPunctuation(): Boolean =
+    this in "([{«“‘「『（【《〈"
 
 internal fun clusterSyncedWords(words: List<SyncedWord>): List<SyncedWordCluster> {
     if (words.isEmpty()) return emptyList()
@@ -1998,21 +2083,50 @@ internal fun clusterSyncedWords(words: List<SyncedWord>): List<SyncedWordCluster
     val clusters = mutableListOf<SyncedWordCluster>()
     var currentWords = mutableListOf<SyncedWord>()
     var currentStartIndex = 0
+    var currentHasLeadingSpace = false
 
     words.forEachIndexed { index, word ->
-        if (word.startsNewWord && currentWords.isNotEmpty()) {
-            clusters += SyncedWordCluster(startIndex = currentStartIndex, words = currentWords.toList())
+        val prevLastChar = currentWords.lastOrNull()?.word?.lastOrNull()
+        val nextFirstChar = word.word.firstOrNull()
+        val suppressSpace = (prevLastChar != null && prevLastChar.isOpeningPunctuation()) ||
+            (nextFirstChar != null && nextFirstChar.isClosingOrTrailingPunctuation())
+        val splitAfterSpace = word.startsNewWord && currentWords.isNotEmpty()
+        val splitAdjacentCjk = !word.startsNewWord &&
+            currentWords.isNotEmpty() &&
+            prevLastChar != null &&
+            nextFirstChar != null &&
+            prevLastChar.isCjkOrKana() &&
+            nextFirstChar.isCjkOrKana()
+        val splitCjkLatinBoundary = !word.startsNewWord &&
+            currentWords.isNotEmpty() &&
+            prevLastChar != null &&
+            nextFirstChar != null &&
+            (prevLastChar.isCjkOrKana() != nextFirstChar.isCjkOrKana()) &&
+            (prevLastChar.isLetterOrDigit() && nextFirstChar.isLetterOrDigit())
+
+        if (splitAfterSpace || splitAdjacentCjk || splitCjkLatinBoundary) {
+            clusters += SyncedWordCluster(
+                startIndex = currentStartIndex,
+                words = currentWords.toList(),
+                hasLeadingSpace = currentHasLeadingSpace
+            )
             currentWords = mutableListOf()
             currentStartIndex = index
+            currentHasLeadingSpace = splitAfterSpace && !suppressSpace
         } else if (currentWords.isEmpty()) {
             currentStartIndex = index
+            currentHasLeadingSpace = false
         }
 
         currentWords += word
     }
 
     if (currentWords.isNotEmpty()) {
-        clusters += SyncedWordCluster(startIndex = currentStartIndex, words = currentWords.toList())
+        clusters += SyncedWordCluster(
+            startIndex = currentStartIndex,
+            words = currentWords.toList(),
+            hasLeadingSpace = currentHasLeadingSpace
+        )
     }
 
     return clusters

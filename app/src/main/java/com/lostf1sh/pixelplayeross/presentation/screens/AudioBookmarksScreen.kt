@@ -943,20 +943,14 @@ private fun rememberBookmarkFlexFont(
     rond: Float
 ): FontFamily =
     rememberDisplayFont(weight, width, slant, rond) {
-        FontFamily(
-            Font(
-                resId = R.font.gflex_variable,
-                weight = FontWeight(weight),
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(weight),
-                    FontVariation.width(width),
-                    FontVariation.slant(slant),
-                    FontVariation.Setting("ROND", rond),
-                    FontVariation.Setting("XTRA", 520f),
-                    FontVariation.Setting("YOPQ", 90f),
-                    FontVariation.Setting("YTLC", 505f)
-                )
-            )
+        com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+            weight = weight,
+            width = width,
+            slant = slant,
+            rond = rond,
+            xtra = 520f,
+            yopq = 90f,
+            ytlc = 505f
         )
     }
 

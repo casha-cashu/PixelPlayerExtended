@@ -1,7 +1,9 @@
 package com.lostf1sh.pixelplayeross.presentation.components
 
+import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import com.lostf1sh.pixelplayeross.data.model.SyncedLine
 import com.lostf1sh.pixelplayeross.data.model.SyncedWord
+import com.lostf1sh.pixelplayeross.data.model.hasSubstantialTranslation
 import com.lostf1sh.pixelplayeross.utils.LyricsUtils
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -199,10 +201,13 @@ class LyricsWordHighlightTest {
     }
 
     @Test
-    fun wordEmphasis_popsAtTheStartAndSettlesQuickly() {
-        assertEquals(1.08f, resolveWordEmphasisScale(1_000, 1_000, 3_000, motionEnabled = true), 0.001f)
-        assertEquals(1f, resolveWordEmphasisScale(1_300, 1_000, 3_000, motionEnabled = true), 0f)
-        assertEquals(1f, resolveWordEmphasisScale(1_000, 1_000, 3_000, motionEnabled = false), 0f)
+    fun wordEmphasis_breathesSmoothlyWithoutPercussiveJump() {
+        assertEquals(1f, resolveWordEmphasisScale(1_000, 1_000, 3_000, motionEnabled = true), 0.001f)
+        // Continues breathing across the whole word (e.g. halfway through a 2-second word at 2_000ms)
+        val midWord = resolveWordEmphasisScale(2_000, 1_000, 3_000, motionEnabled = true)
+        assertTrue(midWord in 1.035f..1.046f)
+        assertEquals(1f, resolveWordEmphasisScale(3_000, 1_000, 3_000, motionEnabled = true), 0.001f)
+        assertEquals(1f, resolveWordEmphasisScale(2_000, 1_000, 3_000, motionEnabled = false), 0f)
     }
 
     @Test
@@ -224,5 +229,196 @@ class LyricsWordHighlightTest {
         assertFalse(hasMultipleVoices(listOf(SyncedLine(0, "a", voice = 1), SyncedLine(1, "b", voice = 1))))
         assertFalse(hasMultipleVoices(listOf(SyncedLine(0, "a"), SyncedLine(1, "b", voice = 2))))
         assertTrue(hasMultipleVoices(listOf(SyncedLine(0, "a", voice = 1), SyncedLine(1, "b"), SyncedLine(2, "c", voice = 2))))
+    }
+
+    @Test
+    fun horizontalShift_staysZeroInsideSafeGapAndOnlyShiftsExcessOverhang() {
+        val noShiftInsideGap = resolveClusterHorizontalShiftPx(
+            index = 0,
+            activeIndex = 1,
+            activeWidthPx = 100,
+            activeScale = 1.045f,
+            safeHalfGapPx = 6f,
+            lyricsAlignment = "center",
+            hasLeftNeighborOnRow = true,
+            hasRightNeighborOnRow = true
+        )
+        assertEquals(0f, noShiftInsideGap, 0.01f)
+
+        val leftExcessShift = resolveClusterHorizontalShiftPx(
+            index = 0,
+            activeIndex = 1,
+            activeWidthPx = 400,
+            activeScale = 1.05f,
+            safeHalfGapPx = 4f,
+            lyricsAlignment = "center",
+            hasLeftNeighborOnRow = true,
+            hasRightNeighborOnRow = true
+        )
+        val rightExcessShift = resolveClusterHorizontalShiftPx(
+            index = 2,
+            activeIndex = 1,
+            activeWidthPx = 400,
+            activeScale = 1.05f,
+            safeHalfGapPx = 4f,
+            lyricsAlignment = "center",
+            hasLeftNeighborOnRow = true,
+            hasRightNeighborOnRow = true
+        )
+
+        assertEquals(-6f, leftExcessShift, 0.01f)
+        assertEquals(6f, rightExcessShift, 0.01f)
+    }
+
+    @Test
+    fun horizontalShift_keepsFirstLeftAlignedWordClearOfLeftEdge() {
+        val activeShift = resolveClusterHorizontalShiftPx(
+            index = 0,
+            activeIndex = 0,
+            activeWidthPx = 400,
+            activeScale = 1.05f,
+            safeHalfGapPx = 4f,
+            lyricsAlignment = "left",
+            hasLeftNeighborOnRow = false,
+            hasRightNeighborOnRow = true
+        )
+        val nextShift = resolveClusterHorizontalShiftPx(
+            index = 1,
+            activeIndex = 0,
+            activeWidthPx = 400,
+            activeScale = 1.05f,
+            safeHalfGapPx = 4f,
+            lyricsAlignment = "left",
+            hasLeftNeighborOnRow = false,
+            hasRightNeighborOnRow = true
+        )
+
+        assertEquals(3f, activeShift, 0.01f)
+        assertEquals(9f, nextShift, 0.01f)
+    }
+
+    @Test
+    fun buildLyricClusters_splitsAdjacentTimedCjkCharactersWithoutSpaces() {
+        val words = LyricsUtils.parseLyrics(
+            "[00:10.00]<00:10.00>私<00:10.40>の<00:10.80>心"
+        ).synced!!.single().words
+
+        val clusters = requireNotNull(buildLyricClusters(words))
+        assertEquals(listOf("私", "の", "心"), clusters.map { it.text })
+        assertEquals(listOf(false, false, false), clusters.map { it.hasLeadingSpace })
+    }
+
+    @Test
+    fun clusterSyncedWords_suppressesSpacesAroundPunctuationAndSplitsCjkLatinBoundaries() {
+        val mixed = listOf(
+            SyncedWord(1000, "灯った", startsNewWord = true),
+            SyncedWord(1300, "midnight", startsNewWord = false)
+        )
+        val mixedClusters = clusterSyncedWords(mixed)
+        assertEquals(listOf("灯った", "midnight"), mixedClusters.map { it.words.joinToString("") { w -> w.word } })
+        assertEquals(listOf(false, false), mixedClusters.map { it.hasLeadingSpace })
+
+        val punct = listOf(
+            SyncedWord(1000, "(", startsNewWord = true),
+            SyncedWord(1100, "hi", startsNewWord = true),
+            SyncedWord(1300, ",", startsNewWord = true),
+            SyncedWord(1400, "you", startsNewWord = true),
+            SyncedWord(1600, ")", startsNewWord = true)
+        )
+        val punctClusters = clusterSyncedWords(punct)
+        assertEquals(
+            listOf(false, false, false, true, false),
+            punctClusters.map { it.hasLeadingSpace }
+        )
+    }
+
+    @Test
+    fun hasSubstantialTranslation_countsBackingOnlyLinesAndBackgroundTranslations() {
+        val backingTranslated = Lyrics(
+            synced = listOf(
+                SyncedLine(
+                    time = 1000,
+                    line = "",
+                    background = com.lostf1sh.pixelplayeross.data.model.BackgroundVocals(
+                        text = "(yeah)",
+                        translation = "(да)"
+                    )
+                ),
+                SyncedLine(
+                    time = 2000,
+                    line = "Hello",
+                    translation = "Привет",
+                    background = com.lostf1sh.pixelplayeross.data.model.BackgroundVocals(
+                        text = "(ooh)",
+                        translation = "(уу)"
+                    )
+                )
+            ),
+            isAiTranslated = true
+        )
+        assertTrue(backingTranslated.hasSubstantialTranslation("ru"))
+    }
+
+    @Test
+    fun hasSubstantialTranslation_ignoresSingleOverlappingPairedLine() {
+        val partiallyPaired = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Line 1"),
+                SyncedLine(2000, "Line 2", translation = "Overlay vocal line"),
+                SyncedLine(3000, "Line 3"),
+                SyncedLine(4000, "Line 4"),
+                SyncedLine(5000, "Line 5")
+            )
+        )
+        assertFalse(partiallyPaired.hasSubstantialTranslation("ru"))
+
+        val allEnglishBackingVocals = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Wait", translation = "(Wait for me)"),
+                SyncedLine(2000, "Run", translation = "(Run away)"),
+                SyncedLine(3000, "Now", translation = "(Right now)")
+            )
+        )
+        assertFalse(allEnglishBackingVocals.hasSubstantialTranslation("ru"))
+
+        val fullyTranslated = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Line 1", translation = "Строка 1"),
+                SyncedLine(2000, "Line 2", translation = "Строка 2"),
+                SyncedLine(3000, "Line 3", translation = "Строка 3"),
+                SyncedLine(4000, "Line 4")
+            )
+        )
+        assertTrue(fullyTranslated.hasSubstantialTranslation("ru"))
+    }
+
+    @Test
+    fun hasSubstantialTranslation_requiresActualTargetScriptTranslationEvenWhenAiFlagSet() {
+        val emptyAiFlag = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Put your money where your mouth be"),
+                SyncedLine(2000, "Aye, aye, aye, aye")
+            ),
+            isAiTranslated = true
+        )
+        assertFalse(emptyAiFlag.hasSubstantialTranslation("ru"))
+
+        val untranslatedEnglishAiFlag = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Put your money where your mouth be", translation = "Put your money where your mouth be"),
+                SyncedLine(2000, "Aye, aye, aye, aye", translation = "English unchanged line")
+            ),
+            isAiTranslated = true
+        )
+        assertFalse(untranslatedEnglishAiFlag.hasSubstantialTranslation("ru"))
+
+        val translatedRussianAiFlag = Lyrics(
+            synced = listOf(
+                SyncedLine(1000, "Put your money where your mouth be", translation = "Отвечай за свои слова"),
+                SyncedLine(2000, "Aye, aye, aye, aye")
+            ),
+            isAiTranslated = true
+        )
+        assertTrue(translatedRussianAiFlag.hasSubstantialTranslation("ru"))
     }
 }

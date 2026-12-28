@@ -164,7 +164,7 @@
     <string name="presentation_batch_g_artist_group_by_album_artist">Group by Album Artist</string>
     <string name="presentation_batch_g_artist_group_by_album_artist_sub">Group the Artists tab and albums by album artist, so featured and compilation artists don\'t clutter the list</string>
     <string name="presentation_batch_g_artist_info_title">About Multi-Artist Parsing</string>
-    <string name="presentation_batch_g_artist_info_body">PixelPlayerOSS splits artist tags using character delimiters (/, ;, &amp;) and word delimiters (feat., ft., vs., x). Word delimiters are matched case-insensitively.
+    <string name="presentation_batch_g_artist_info_body">PixelPlayer Extended splits artist tags using character delimiters (/, ;, &amp;) and word delimiters (feat., ft., vs., x). Word delimiters are matched case-insensitively.
 
 "Extract Artists from Title" detects patterns like (feat. Artist) in song titles.
 
@@ -257,9 +257,9 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_presets_cd_pin">Pin</string>
     <string name="presentation_batch_g_presets_cd_rename">Rename</string>
     <string name="presentation_batch_g_presets_cd_delete">Delete</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_title">Welcome to PixelPlayerOSS %1$s</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body">You\'re using a beta build that may contain bugs, crashes, or experimental features. Help us improve by reporting issues.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">You\'re running the stable release build. Check the changelog to see what\'s new, and report anything that misbehaves.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_title">PixelPlayer Extended %1$s</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body">Debug build of PixelPlayer Extended — an independent fork with Gemini AI lyrics, multi-provider word sync, and custom Material 3 Expressive polish.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Stable build of PixelPlayer Extended — an independent fork with Gemini AI lyrics, multi-provider word sync, and custom Material 3 Expressive polish.</string>
     <string name="presentation_batch_g_beta_sheet_expect_title">What to expect</string>
     <string name="presentation_batch_g_beta_sheet_expect_1">Bugs, crashes, or incomplete features may occur unexpectedly.</string>
     <string name="presentation_batch_g_beta_sheet_expect_2">Some features may change or be removed without notice.</string>
@@ -274,7 +274,7 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_beta_sheet_report_summary">A quick checklist before opening a new issue.</string>
     <string name="presentation_batch_g_beta_sheet_before_title">Before opening an issue</string>
     <string name="presentation_batch_g_beta_sheet_before_1">Search existing open and closed issues to avoid duplicates.</string>
-    <string name="presentation_batch_g_beta_sheet_before_2">Update to the latest PixelPlayerOSS version and confirm the problem still happens.</string>
+    <string name="presentation_batch_g_beta_sheet_before_2">Update to the latest PixelPlayer Extended version and confirm the problem still happens.</string>
     <string name="presentation_batch_g_beta_sheet_before_3">Restart the app and confirm the problem persists.</string>
     <string name="presentation_batch_g_beta_sheet_before_4">Try to reproduce it and write down the exact steps.</string>
     <string name="presentation_batch_g_beta_sheet_issue_type_title">Which issue type?</string>
@@ -292,7 +292,7 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_beta_sheet_bug_screenshot">Screenshot / video: if available.</string>
     <string name="presentation_batch_g_beta_sheet_bug_logs">Logs / stack trace: if available.</string>
     <string name="presentation_batch_g_beta_sheet_env_title">Environment</string>
-    <string name="presentation_batch_g_beta_sheet_env_version">PixelPlayerOSS version:</string>
+    <string name="presentation_batch_g_beta_sheet_env_version">PixelPlayer Extended version:</string>
     <string name="presentation_batch_g_beta_sheet_env_source">Install source: GitHub Release, debug build, nightly build, etc.</string>
     <string name="presentation_batch_g_beta_sheet_env_android">Android version:</string>
     <string name="presentation_batch_g_beta_sheet_env_device">Device model:</string>
@@ -326,7 +326,7 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_album_sel_selected">selected</string>
     <string name="presentation_batch_g_album_sel_queue_hint">Queue + play respects your selection order.</string>
     <string name="presentation_batch_g_album_sel_limit">Limit: %1$d albums per selection.</string>
-    <string name="presentation_batch_g_app_name" translatable="false">PixelPlayerOSS</string>
+    <string name="presentation_batch_g_app_name" translatable="false">PixelPlayer Extended</string>
     <string name="presentation_batch_g_app_tagline">Music Player</string>
     <string name="sidebar_edit_shortcuts">Edit shortcuts</string>
     <string name="sidebar_shortcuts_dialog_title">Sidebar shortcuts</string>
@@ -502,5 +502,26 @@ Backslash (\) can be used to escape character delimiters.</string>
         <item>More reliable cloud playback: cancelled Navidrome/Jellyfin requests are no longer misreported as network errors when skipping tracks quickly.</item>
         <item>Backup, restore, and setup events can no longer be lost during screen rotation.</item>
         <item>Spring cleaning: dead code removed, deprecated APIs migrated, and dependencies updated.</item>
+    </string-array>
+    <string name="extended_info_highlights_title">What makes Extended different</string>
+    <string name="extended_info_highlights_summary">Key additions built on top of PixelPlayer.</string>
+    <string name="extended_info_highlight_1">Gemini AI lyrics translation &amp; romanization with selectable model, reasoning level, optional track audio, and Google Search.</string>
+    <string name="extended_info_highlight_2">6 parallel lyrics providers (LRCLIB, BetterLyrics, NetEase, KuGou, etc.) with word-by-word sync and local caching.</string>
+    <string name="extended_info_highlight_3">Robust lyrics persistence across tag edits, sync, track switches, and file moves (Room + disk + RAM cache).</string>
+    <string name="extended_info_highlight_4">Hybrid rounded display typography with full Cyrillic &amp; CJK support, blurred player art background, and cached color palettes.</string>
+    <string name="extended_info_highlight_5">Upstream improvements included: album track numbers, Explicit badges, headset cold-start playback fix, and incremental sync.</string>
+    <string-array name="presentation_batch_g_changelog_ext100_whats_new">
+        <item>Gemini AI translation &amp; romanization with model picker, selectable reasoning depth (Minimal to High), optional audio context, and web search.</item>
+        <item>Multi-provider word-synced lyrics (LRCLIB, BetterLyrics, NetEase, KuGou, etc.) with manual query editing and per-track translation controls.</item>
+        <item>Blurred album art player background, album track numbers, Explicit badges, and Material 3 icon export.</item>
+    </string-array>
+    <string-array name="presentation_batch_g_changelog_ext100_improvements">
+        <item>Hybrid rounded font (Google Sans Flex + Nunito Cyrillic + crisp CJK fallback) across display headers, UI, and lyrics.</item>
+        <item>Cached dynamic color palettes, faster 60 fps animations, and CPU-mask-free player clipping.</item>
+        <item>Polished 360dp layouts for Home top bar, Library header &amp; list spacing, and Song Info action sheet.</item>
+    </string-array>
+    <string-array name="presentation_batch_g_changelog_ext100_under_the_hood">
+        <item>Incremental library sync skipping unchanged files and install-time Baseline Profile optimization.</item>
+        <item>Reliable headset Play/Pause cold start from background and safe Room database migrations preserving cached lyrics.</item>
     </string-array>
 </resources>

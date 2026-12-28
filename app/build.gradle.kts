@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -12,6 +13,13 @@ plugins {
 
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
+    if (propFile.exists()) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+
+val localProperties = Properties().apply {
+    val propFile = rootProject.file("local.properties")
     if (propFile.exists()) {
         propFile.inputStream().use { load(it) }
     }
@@ -49,6 +57,10 @@ android {
     }
 
     androidResources {
+        // Android maps a font straight from the APK only if it is stored. A compressed one is
+        // inflated on the main thread before the first frame.
+        noCompress += "ttf"
+
         // Keep only the languages we actually ship. Without this the app picks up
         // every locale our AndroidX dependencies carry, which bloats the APK and
         // makes the system language picker offer languages we have no strings for.
@@ -78,7 +90,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.lostf1sh.pixelplayeross"
+        applicationId = "com.cashacashu.pixelplayer.extended"
         minSdk = 30
         targetSdk = 37
         versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toInt() ?: 1
@@ -161,6 +173,60 @@ android {
         abi.enableSplit = true
         density.enableSplit = true
         language.enableSplit = true
+    }
+}
+
+/**
+ * Adds the baseline profile as `assets/art-profile/baseline.prof`. ART on Android 15 and later compiles
+ * the app with it during installation, whatever installs the APK. AGP only packages `assets/dexopt/`,
+ * an older format that ProfileInstaller handles after the first launch. The format ART reads is in the
+ * dex metadata files that AGP writes next to the APK, so the profile is taken from there.
+ */
+@CacheableTask
+abstract class EmbedArtProfileTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val compiledArtProfile: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun embed() {
+        val header = byteArrayOf(
+            'p'.code.toByte(), 'r'.code.toByte(), 'o'.code.toByte(), 0,
+            '0'.code.toByte(), '1'.code.toByte(), '5'.code.toByte(), 0
+        )
+        val profile = compiledArtProfile.asFileTree.files
+            .filter { it.extension == "dm" }
+            .map { dexMetadata ->
+                ZipFile(dexMetadata).use { it.getInputStream(it.getEntry("primary.prof")).readBytes() }
+            }
+            .singleOrNull { it.copyOf(header.size).contentEquals(header) }
+            ?: throw GradleException("Expected one dex metadata file with an ART profile of version 015")
+
+        assetsDirectory.file("art-profile/baseline.prof").get().asFile.apply {
+            parentFile.mkdirs()
+            writeBytes(profile)
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        // ART does not compile debuggable apps, and a profile recorded from a build that already
+        // embeds one would keep all of its old rules.
+        if (variant.debuggable || variant.buildType == "nonMinifiedRelease") return@onVariants
+
+        val variantName = variant.name.replaceFirstChar(Char::uppercase)
+        val embedArtProfile = tasks.register<EmbedArtProfileTask>("embed${variantName}ArtProfile") {
+            // A live collection, because AGP registers its task after this callback.
+            compiledArtProfile.from(tasks.named { it == "compile${variantName}ArtProfile" })
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            embedArtProfile,
+            EmbedArtProfileTask::assetsDirectory
+        )
     }
 }
 

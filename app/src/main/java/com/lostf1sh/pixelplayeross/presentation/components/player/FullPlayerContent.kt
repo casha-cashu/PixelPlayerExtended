@@ -118,6 +118,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.AudioBookmarksViewModel
@@ -138,6 +139,7 @@ import com.lostf1sh.pixelplayeross.presentation.components.AutoScrollingTextOnDe
 import com.lostf1sh.pixelplayeross.presentation.components.LocalMaterialTheme
 import com.lostf1sh.pixelplayeross.presentation.components.LyricsSheet
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.rememberSmoothProgress
+import com.lostf1sh.pixelplayeross.presentation.components.subcomps.ExplicitBadge
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.FetchLyricsDialog
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.LyricsSearchUiState
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerSheetState
@@ -244,7 +246,8 @@ fun FullPlayerContent(
     onShuffleToggle: () -> Unit,
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
-    onSongInfoClick: (Song) -> Unit = {}
+    onSongInfoClick: (Song) -> Unit = {},
+    onEqualizerClick: () -> Unit = {}
 ) {
     var retainedSong by remember { mutableStateOf(currentSong) }
     LaunchedEffect(currentSong?.id) {
@@ -282,6 +285,20 @@ fun FullPlayerContent(
         queueGestureBottomExclusion.toPx()
     }
 
+    val isLandscape =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
+    val isMediumOrExpandedWidth =
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isCompactHeight =
+        !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+    val canFitTwoPanes = screenWidthDp >= 660.dp
+
+    val isFoldableTwoPane = isMediumOrExpandedWidth && !isCompactHeight && canFitTwoPanes
+    val isCompactLandscape = isLandscape && isCompactHeight
+    val useTwoPaneLayout = isFoldableTwoPane || isCompactLandscape
+
     var showFetchLyricsDialog by rememberSaveable { mutableStateOf(false) }
     var totalDrag by remember { mutableStateOf(0f) }
 
@@ -312,7 +329,10 @@ fun FullPlayerContent(
 
                         playerViewModel.importLyricsFromFile(currentSongId, validatedImport)
                         showFetchLyricsDialog = false
-                        showLyricsSheet = true
+                        if (!isFoldableTwoPane) {
+                            showLyricsSheet = true
+                        }
+                        playerViewModel.resetLyricsSearchState()
                     } catch (e: Exception) {
                         Timber.e(e, "Error reading imported lyrics file")
                         playerViewModel.sendToast("Error reading file.")
@@ -338,22 +358,6 @@ fun FullPlayerContent(
     val placeholderColor = playerOnBaseColor.copy(alpha = 0.1f)
     val placeholderOnColor = playerOnBaseColor.copy(alpha = 0.2f)
 
-    val isLandscape =
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
-    val isMediumOrExpandedWidth =
-        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val isCompactHeight =
-        !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
-    val canFitTwoPanes = screenWidthDp >= 660.dp
-
-    val isFoldableTwoPane = isMediumOrExpandedWidth && !isCompactHeight && canFitTwoPanes
-    val isCompactLandscape = isLandscape && isCompactHeight
-    val useTwoPaneLayout = isFoldableTwoPane || isCompactLandscape
-
-
-
     val onLyricsClick = {
         if (isFoldableTwoPane) {
             foldableRightPane = if (foldableRightPane == FoldableRightPane.LYRICS) {
@@ -364,6 +368,7 @@ fun FullPlayerContent(
         } else {
             val lyrics = lyricsProvider()
             if (lyrics?.synced.isNullOrEmpty() && lyrics?.plain.isNullOrEmpty()) {
+                playerViewModel.resetLyricsSearchState()
                 showFetchLyricsDialog = true
             } else {
                 showLyricsSheet = true
@@ -384,7 +389,12 @@ fun FullPlayerContent(
                     playerViewModel.fetchLyricsForCurrentSong(forcePick)
                 },
                 onPickResult = { result ->
+                    showFetchLyricsDialog = false
                     playerViewModel.acceptLyricsSearchResultForCurrentSong(result)
+                    if (!isFoldableTwoPane) {
+                        showLyricsSheet = true
+                    }
+                    playerViewModel.resetLyricsSearchState()
                 },
                 onManualSearch = { title, artist ->
                     playerViewModel.searchLyricsManually(title, artist)
@@ -424,20 +434,13 @@ fun FullPlayerContent(
         }
     }
 
-    LaunchedEffect(lyricsSearchUiState) {
-        when (val state = lyricsSearchUiState) {
-            is LyricsSearchUiState.Success -> {
-                if (showFetchLyricsDialog) {
-                    showFetchLyricsDialog = false
-                    if (!isFoldableTwoPane) {
-                        showLyricsSheet = true
-                    }
-                    playerViewModel.resetLyricsSearchState()
-                }
+    LaunchedEffect(lyricsSearchUiState, showFetchLyricsDialog) {
+        if (showFetchLyricsDialog && lyricsSearchUiState is LyricsSearchUiState.Success) {
+            showFetchLyricsDialog = false
+            if (!isFoldableTwoPane) {
+                showLyricsSheet = true
             }
-            is LyricsSearchUiState.Error -> {
-            }
-            else -> Unit
+            playerViewModel.resetLyricsSearchState()
         }
     }
 
@@ -849,6 +852,20 @@ fun FullPlayerContent(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
+                                    .background(playerOnAccentColor.copy(alpha = 0.7f))
+                                    .clickable(onClick = onEqualizerClick),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.GraphicEq,
+                                    contentDescription = stringResource(R.string.settings_category_equalizer_title),
+                                    tint = playerAccentColor
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
                                     .background(
                                         if (isFoldableTwoPane && foldableRightPane == FoldableRightPane.QUEUE) {
                                             playerAccentColor.copy(alpha = 0.9f)
@@ -954,10 +971,16 @@ fun FullPlayerContent(
                                         onSeekTo = { playerViewModel.seekTo(it) },
                                         onExpand = { showLyricsSheet = true },
                                         onClose = { foldableRightPane = null },
-                                        onSearchLyrics = { showFetchLyricsDialog = true },
+                                        onSearchLyrics = {
+                                            playerViewModel.resetLyricsSearchState()
+                                            showFetchLyricsDialog = true
+                                        },
                                         onImportLyrics = { filePickerLauncher.launch(com.lostf1sh.pixelplayeross.utils.LyricsImportSecurity.pickerMimeTypes()) },
                                         onResetLyrics = { playerViewModel.resetLyricsForCurrentSong() },
                                         onSaveLyricsToFile = playerViewModel::saveLyricsToFile,
+                                        onTranslateViaAi = { playerViewModel.translateLyricsViaAi(forceRegenerate = false) },
+                                        onRegenerateTranslation = { playerViewModel.translateLyricsViaAi(forceRegenerate = true) },
+                                        onDeleteTranslation = { playerViewModel.clearLyricsTranslation() },
                                         isShuffleEnabled = isShuffleEnabled,
                                         repeatMode = repeatMode,
                                         isFavoriteProvider = isFavoriteProvider,
@@ -1007,6 +1030,7 @@ fun FullPlayerContent(
             stablePlayerStateFlow = playerViewModel.stablePlayerState,
             playbackPositionFlow = playerViewModel.currentPlaybackPosition,
             lyricsSearchUiState = lyricsSearchUiState,
+            isVisible = showLyricsSheet,
             resetLyricsForCurrentSong = {
                 showLyricsSheet = false
                 playerViewModel.resetLyricsForCurrentSong()
@@ -1038,7 +1062,9 @@ fun FullPlayerContent(
             onShuffleToggle = onShuffleToggle,
             onRepeatToggle = onRepeatToggle,
             onFavoriteToggle = onFavoriteToggle,
-            onTranslateViaAi = { playerViewModel.translateLyricsViaAi() }
+            onTranslateViaAi = { playerViewModel.translateLyricsViaAi(forceRegenerate = false) },
+            onRegenerateTranslation = { playerViewModel.translateLyricsViaAi(forceRegenerate = true) },
+            onDeleteTranslation = { playerViewModel.clearLyricsTranslation() }
         )
     }
 
@@ -1691,6 +1717,7 @@ private fun SongMetadataDisplaySection(
             PlayerSongInfo(
                 title = currentSong.title,
                 artist = currentSong.displayArtist,
+                isExplicit = currentSong.isExplicit,
                 artistId = currentSong.artistId,
                 artists = currentSongArtists,
                 expansionFractionProvider = expansionFractionProvider,
@@ -2322,6 +2349,7 @@ private data class DelayedContentFrame(
 private fun PlayerSongInfo(
     title: String,
     artist: String,
+    isExplicit: Boolean,
     artistId: Long,
     artists: ImmutableList<Artist>,
     expansionFractionProvider: () -> Float,
@@ -2372,11 +2400,8 @@ private fun PlayerSongInfo(
 
 
 
-        AutoScrollingTextOnDemand(
-            text = artist,
-            style = artistStyle,
-            gradientEdgeColor = gradientEdgeColor,
-            expansionFractionProvider = expansionFractionProvider,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
@@ -2393,21 +2418,31 @@ private fun PlayerSongInfo(
                             }
                         }
                     },
-
-                onLongClick = {
-                    if (isNavigatingToArtist) return@combinedClickable
-                    coroutineScope.launch {
-                        isNavigatingToArtist = true
-                        try {
-                            playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId)
-                        } finally {
-                            isNavigatingToArtist = false
+                    onLongClick = {
+                        if (isNavigatingToArtist) return@combinedClickable
+                        coroutineScope.launch {
+                            isNavigatingToArtist = true
+                            try {
+                                playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId)
+                            } finally {
+                                isNavigatingToArtist = false
+                            }
                         }
                     }
-                }
-            ),
-            canScroll = isPlayingProvider()
-        )
+                )
+        ) {
+            if (isExplicit) {
+                ExplicitBadge(tint = artistTextColor)
+            }
+            AutoScrollingTextOnDemand(
+                text = artist,
+                style = artistStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                modifier = Modifier.weight(1f),
+                canScroll = isPlayingProvider()
+            )
+        }
     }
 }
 

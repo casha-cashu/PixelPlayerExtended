@@ -42,6 +42,11 @@
 -keep class com.lostf1sh.pixelplayeross.data.database.TransitionRuleEntity { *; }
 -keep class com.lostf1sh.pixelplayeross.data.database.AudioBookmarkEntity { *; }
 
+# Gson creates this without a constructor, so R8 believes no instance exists. Gson's own rules keep
+# the @SerializedName fields only; R8 removed the unannotated cache field, turned the methods that
+# read it into "throw null", and every online lyrics search failed.
+-keepclassmembers class com.lostf1sh.pixelplayeross.data.network.lyrics.LrcLibResponse { <fields>; }
+
 -keep class io.ktor.server.engine.** { *; }
 -keep class io.ktor.server.cio.** { *; }
 -dontwarn io.ktor.**

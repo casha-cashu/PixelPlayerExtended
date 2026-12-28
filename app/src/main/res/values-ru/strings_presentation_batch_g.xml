@@ -176,8 +176,8 @@
     <string name="presentation_batch_g_beta_sheet_title_example_2">Поиск: список истории не отображается при пустом запросе</string>
     <string name="presentation_batch_g_beta_sheet_title_example_3">Функция: добавить сортировку плейлиста «Недавно добавленные»</string>
     <string name="presentation_batch_g_beta_sheet_title_examples_title">Примеры хороших заголовков</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body">Вы используете бета-версию, которая может содержать ошибки, сбои или экспериментальные функции. Помогите нам улучшить приложение, сообщая о проблемах.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Вы используете стабильную сборку. Загляните в список изменений, чтобы узнать о новом, и сообщайте о любых неполадках.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body">Отладочная сборка PixelPlayer Extended — самостоятельного форка с ИИ-переводом Gemini, пословной синхронизацией текстов из 6 источников и доработанным интерфейсом Material 3 Expressive.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Стабильная сборка PixelPlayer Extended — самостоятельного форка с ИИ-переводом Gemini, пословной синхронизацией текстов из 6 источников и доработанным интерфейсом Material 3 Expressive.</string>
     <string name="presentation_batch_g_brick_cd_close">Закрыть</string>
     <string name="presentation_batch_g_brick_drag_paddle">Перетаскивайте платформу</string>
     <string name="presentation_batch_g_brick_game_over">ИГРА ОКОНЧЕНА</string>
@@ -363,14 +363,14 @@
     <string name="presentation_batch_g_topbar_build_stable">Стабильная</string>
     <string name="presentation_batch_g_topbar_cd_changelog">Список изменений</string>
     <string name="presentation_batch_g_yes">Да</string>
-    <string name="presentation_batch_g_artist_info_body">PixelPlayerOSS разделяет теги исполнителей по символам-разделителям (/, ;, &amp;) и по словам-разделителям (feat., ft., vs., x). Слова-разделители сопоставляются без учёта регистра.
+    <string name="presentation_batch_g_artist_info_body">PixelPlayer Extended разделяет теги исполнителей по символам-разделителям (/, ;, &amp;) и по словам-разделителям (feat., ft., vs., x). Слова-разделители сопоставляются без учёта регистра.
 
 «Извлекать исполнителей из названия» находит шаблоны вида (feat. Artist) в названиях треков.
 
 Обратную косую черту (\) можно использовать для экранирования символов-разделителей.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_title">Добро пожаловать в PixelPlayerOSS %1$s</string>
-    <string name="presentation_batch_g_beta_sheet_before_2">Обновитесь до последней версии PixelPlayerOSS и убедитесь, что проблема сохраняется.</string>
-    <string name="presentation_batch_g_beta_sheet_env_version">Версия PixelPlayerOSS:</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_title">PixelPlayer Extended %1$s</string>
+    <string name="presentation_batch_g_beta_sheet_before_2">Обновитесь до последней версии PixelPlayer Extended и убедитесь, что проблема сохраняется.</string>
+    <string name="presentation_batch_g_beta_sheet_env_version">Версия PixelPlayer Extended:</string>
     <string-array name="presentation_batch_g_changelog_060_whats_new">
         <item>«Недавно прослушанные» и восстановление сохранённой очереди помогают быстро вернуться к прослушиванию.</item>
         <item>Теперь доступны резервное копирование и восстановление v3, а также инструменты управления аккаунтами.</item>
@@ -498,5 +498,27 @@
         <item>Более надёжное облачное воспроизведение: отменённые запросы Navidrome/Jellyfin больше не принимаются за сетевые ошибки при быстром переключении треков.</item>
         <item>События резервного копирования, восстановления и настройки больше не могут потеряться при повороте экрана.</item>
         <item>Весенняя уборка: удалён мёртвый код, выполнен переход с устаревших API и обновлены зависимости.</item>
+    </string-array>
+    <string name="selection_select_between">Выбрать все треки между выделенными</string>
+    <string name="extended_info_highlights_title">Чем отличается Extended</string>
+    <string name="extended_info_highlights_summary">Главные возможности этого форка.</string>
+    <string name="extended_info_highlight_1">ИИ-перевод и транслитерация через Gemini с выбором модели, уровня ризонинга, отправкой аудио трека и веб-поиском.</string>
+    <string name="extended_info_highlight_2">6 провайдеров текстов песен (LRCLIB, BetterLyrics, NetEase, KuGou и др.) с пословной синхронизацией и локальным кэшем.</string>
+    <string name="extended_info_highlight_3">Надёжное сохранение текстов при редактировании тегов, пересканировании, смене трека и переносе файлов (Room + диск + RAM-кэш).</string>
+    <string name="extended_info_highlight_4">Гибридный округлый шрифт с кириллицей и иероглифами, размытый фон обложки в плеере и кэш цветовых палитр.</string>
+    <string name="extended_info_highlight_5">Актуальные улучшения апстрима: номера треков в альбомах, метки Explicit, запуск с кнопки гарнитуры и быстрая синхронизация.</string>
+    <string-array name="presentation_batch_g_changelog_ext100_whats_new">
+        <item>ИИ-перевод и транслитерация через Gemini с выбором модели, уровня размышлений (от минимального до высокого), отправкой аудио и веб-поиском.</item>
+        <item>Поиск и пословная синхронизация текстов из 6 источников (LRCLIB, BetterLyrics, NetEase, KuGou и др.) с ручным редактированием запроса и управлением переводом.</item>
+        <item>Размытый фон обложки в плеере, номера треков в альбомах, метки Explicit и экспорт иконки Material 3.</item>
+    </string-array>
+    <string-array name="presentation_batch_g_changelog_ext100_improvements">
+        <item>Гибридный округлый шрифт (Google Sans Flex + Nunito для кириллицы + чёткий фолбэк для CJK) в заголовках, интерфейсе и текстах песен.</item>
+        <item>Кэширование цветовых палитр, плавные 60fps-анимации и оптимизированная отрисовка плеера.</item>
+        <item>Адаптация под узкие экраны (360dp): верхняя панель на главной, заголовок и отступы в медиатеке, меню трека.</item>
+    </string-array>
+    <string-array name="presentation_batch_g_changelog_ext100_under_the_hood">
+        <item>Инкрементальное сканирование медиатеки (пропуск неизменённых треков) и обновлённый Baseline Profile.</item>
+        <item>Надёжный запуск воспроизведения с кнопки гарнитуры из фона и безопасные миграции базы без потери кэша текстов.</item>
     </string-array>
 </resources>

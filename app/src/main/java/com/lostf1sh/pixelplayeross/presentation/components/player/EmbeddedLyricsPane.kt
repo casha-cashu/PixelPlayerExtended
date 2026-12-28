@@ -103,6 +103,7 @@ import com.lostf1sh.pixelplayeross.presentation.utils.ScreenAwakeCoordinator
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.model.SyncedLine
+import com.lostf1sh.pixelplayeross.data.model.hasDisplayableTranslation
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_DUET_LAYOUT_ENABLED
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_FONT_SIZE_SP
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_SHOW_LYRICS_BACKGROUND_VOCALS
@@ -149,6 +150,9 @@ fun EmbeddedLyricsPane(
     onImportLyrics: (() -> Unit)? = null,
     onResetLyrics: (() -> Unit)? = null,
     onSaveLyricsToFile: ((Song, Lyrics, Boolean) -> Unit)? = null,
+    onTranslateViaAi: (() -> Unit)? = null,
+    onRegenerateTranslation: (() -> Unit)? = null,
+    onDeleteTranslation: (() -> Unit)? = null,
     isShuffleEnabled: Boolean = false,
     repeatMode: Int = 0,
     isFavoriteProvider: () -> Boolean = { false },
@@ -176,7 +180,7 @@ fun EmbeddedLyricsPane(
     val hasAnyLyrics = hasSyncedLyrics || hasPlainLyrics
 
     val hasTranslatedLyrics = remember(lyrics) {
-        lyrics?.synced?.any { !it.translation.isNullOrBlank() } == true
+        lyrics?.hasDisplayableTranslation() == true
     }
 
     val hasRomanizedLyrics = remember(lyrics) {
@@ -659,9 +663,11 @@ fun EmbeddedLyricsPane(
                                         footer = {
                                             if (lyrics.areFromRemote) {
                                                 item(key = "provider_text") {
+                                                    val providerName = com.lostf1sh.pixelplayeross.utils.resolveLyricsProviderName(lyrics.remoteProvider)
                                                     ProviderText(
                                                         providerText = context.resources.getString(R.string.lyrics_provided_by),
-                                                        uri = context.resources.getString(R.string.lrclib_uri),
+                                                        uri = com.lostf1sh.pixelplayeross.utils.resolveLyricsProviderUri(providerName),
+                                                        providerName = providerName,
                                                         textAlign = TextAlign.Center,
                                                         accentColor = lyricHighlightColor,
                                                         modifier = Modifier
@@ -691,7 +697,7 @@ fun EmbeddedLyricsPane(
                                                 style = sizedLyricsTextStyle,
                                                 romanization = plainLyricsRomanization?.getOrNull(index),
                                                 lyricsAlignment = lyricsAlignment,
-                                                showTranslation = if (hasTranslatedLyrics) showLyricsTranslation else true,
+                                                showTranslation = showLyricsTranslation,
                                                 showRomanization = if (hasRomanizedLyrics) showLyricsRomanization else true,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 onLongClick = {
@@ -767,6 +773,9 @@ fun EmbeddedLyricsPane(
                         )
                     )
                 },
+                onTranslateViaAi = { onTranslateViaAi?.invoke() },
+                onRegenerateTranslation = onRegenerateTranslation,
+                onDeleteTranslation = onDeleteTranslation,
                 onResetImportedLyrics = {
                     onResetLyrics?.invoke()
                 },

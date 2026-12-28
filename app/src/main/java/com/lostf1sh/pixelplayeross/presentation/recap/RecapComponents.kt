@@ -148,16 +148,10 @@ internal fun ImmutableList<RecapPalette>.forPage(page: Int): RecapPalette = this
 @Composable
 internal fun rememberRecapFlexFont(weight: Int, width: Float = 100f, rond: Float = 100f): FontFamily =
     rememberDisplayFont(weight, width, rond) {
-        FontFamily(
-            Font(
-                resId = R.font.gflex_variable,
-                weight = FontWeight(weight),
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(weight),
-                    FontVariation.width(width.coerceIn(25f, 151f)),
-                    FontVariation.Setting("ROND", rond)
-                )
-            )
+        com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+            weight = weight,
+            width = width.coerceIn(25f, 151f),
+            rond = rond
         )
     }
 

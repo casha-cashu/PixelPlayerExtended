@@ -23,6 +23,16 @@ interface LyricsRepository {
         sourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
         forceRefresh: Boolean = false
     ): Lyrics?
+
+    /**
+     * Loads lyrics as fast as possible using only locally cached AI translations without blocking
+     * on a network Gemini call. Callers can enrich in the background afterwards.
+     */
+    suspend fun getLyricsImmediate(
+        song: Song,
+        sourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
+        forceRefresh: Boolean = false
+    ): Lyrics? = getLyrics(song, sourcePreference, forceRefresh)
     
     /**
      * Fetch lyrics from remote API and save to database.
@@ -93,6 +103,13 @@ interface LyricsRepository {
     suspend fun enrichLyricsWithGeminiResult(
         song: Song,
         lyrics: Lyrics,
-        targetLanguage: String = "English"
+        targetLanguage: String = "English",
+        forceRefresh: Boolean = false
     ): Result<Lyrics>
+
+    /**
+     * Deletes cached Gemini translations for [song] while keeping original lyrics intact,
+     * and returns [currentLyrics] with translations stripped.
+     */
+    suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics
 }

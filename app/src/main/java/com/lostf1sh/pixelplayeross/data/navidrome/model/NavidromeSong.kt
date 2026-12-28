@@ -51,7 +51,8 @@ data class NavidromeSong(
     val path: String = "",
     val size: Long? = null,
     val playCount: Int = 0,
-    val created: Long = 0L
+    val created: Long = 0L,
+    val isExplicit: Boolean = false
 ) : Parcelable {
     companion object {
         fun empty() = NavidromeSong(

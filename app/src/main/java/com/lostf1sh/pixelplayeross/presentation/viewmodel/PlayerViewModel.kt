@@ -43,8 +43,13 @@ import com.lostf1sh.pixelplayeross.data.model.Album
 import com.lostf1sh.pixelplayeross.data.model.Artist
 import com.lostf1sh.pixelplayeross.data.model.FolderSource
 import com.lostf1sh.pixelplayeross.data.model.Genre
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import com.lostf1sh.pixelplayeross.data.model.LyricsSourcePreference
+import com.lostf1sh.pixelplayeross.data.model.hasDisplayableTranslation
+import com.lostf1sh.pixelplayeross.data.model.hasSubstantialTranslation
+import com.lostf1sh.pixelplayeross.data.preferences.dataStore
 import com.lostf1sh.pixelplayeross.data.model.SearchFilterType
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.model.SortOption
@@ -60,6 +65,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.AlbumArtQuality
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreference
 import com.lostf1sh.pixelplayeross.data.preferences.restartsAtPosition
+import com.lostf1sh.pixelplayeross.data.preferences.SongTapAction
 import com.lostf1sh.pixelplayeross.data.preferences.SwipeToQueueAction
 import com.lostf1sh.pixelplayeross.data.repository.LyricsSearchResult
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
@@ -106,6 +112,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -324,6 +331,14 @@ class PlayerViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = AlbumArtPaletteStyle.default
         )
+
+    val playerCoverBackground: StateFlow<Boolean> = themePreferencesRepository
+        .playerCoverBackgroundFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
     /**
      * High-frequency playback position should not force global UI recomposition.
      * Keep a dedicated position flow for real-time UI elements (seek bars, lyrics timing).
@@ -464,6 +479,20 @@ class PlayerViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = SwipeToQueueAction.OFF
         )
+
+    // Eagerly: the tap decision reads this value synchronously, with no UI subscriber guaranteed.
+    val songTapAction: StateFlow<SongTapAction> = userPreferencesRepository.songTapActionFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SongTapAction.DEFAULT
+        )
+
+    /** A list tap waiting for the user to pick Play now / Play next / Add to queue (ASK setting). */
+    data class PendingSongTap(val song: Song, val playNow: () -> Unit)
+
+    private val _pendingSongTap = MutableStateFlow<PendingSongTap?>(null)
+    val pendingSongTap: StateFlow<PendingSongTap?> = _pendingSongTap.asStateFlow()
 
     val navBarCompactMode: StateFlow<Boolean> = userPreferencesRepository.navBarCompactModeFlow
         .stateIn(
@@ -995,19 +1024,20 @@ class PlayerViewModel @Inject constructor(
             lyricsStateHolder.songUpdates.collect { update: Pair<com.lostf1sh.pixelplayeross.data.model.Song, com.lostf1sh.pixelplayeross.data.model.Lyrics?> ->
                 val song = update.first
                 val lyrics = update.second
+                val isReset = song.title.isEmpty() && lyrics == null
                 if (playbackStateHolder.stablePlayerState.value.currentSong?.id == song.id) {
                     val currentSong = playbackStateHolder.stablePlayerState.value.currentSong
                     val safeSong = if (song.title.isEmpty() && currentSong != null) {
-                        currentSong.copy(lyrics = "")
+                        currentSong.copy(lyrics = null)
                     } else {
                         song
                     }
-                    updateSongInStates(safeSong, lyrics)
+                    updateSongInStates(safeSong, lyrics, clearLyrics = isReset)
                 }
                 if (_selectedSongForInfo.value?.id == song.id) {
                     val currentSelected = _selectedSongForInfo.value
                     if (song.title.isEmpty() && currentSelected != null) {
-                        _selectedSongForInfo.value = currentSelected.copy(lyrics = "")
+                        _selectedSongForInfo.value = currentSelected.copy(lyrics = null)
                     } else {
                         _selectedSongForInfo.value = song
                     }
@@ -1424,6 +1454,16 @@ class PlayerViewModel @Inject constructor(
 
 
 
+    /** Your Mix shuffle plays the shown mix, never excluded songs from the library. */
+    fun shuffleYourMix(songs: List<Song>, queueName: String) {
+        viewModelScope.launch {
+            val eligible = dailyMixStateHolder.eligibleMixSongs(songs)
+            if (eligible.isNotEmpty()) {
+                playSongsShuffled(eligible, queueName, startAtZero = true)
+            }
+        }
+    }
+
     fun shuffleAllSongs(queueName: String = context.getString(R.string.queue_name_all_songs_shuffled)) {
         Timber.tag("ShuffleDebug").d("shuffleAllSongs called.")
         
@@ -1789,6 +1829,13 @@ class PlayerViewModel @Inject constructor(
 
             loadPersistedDailyMix()
             loadSearchHistory()
+
+            // The library follows the excluded folders at once; the mixes must not wait for the
+            // sync that comes later, which may also fail.
+            userPreferencesRepository.directoryRulesVersionFlow
+                .drop(1)
+                .onEach { checkAndUpdateDailyMixIfNeeded() }
+                .launchIn(viewModelScope)
 
             viewModelScope.launch {
                 isSyncingStateFlow.collect { isSyncing ->
@@ -2531,12 +2578,18 @@ class PlayerViewModel @Inject constructor(
 
     private fun refreshPlaybackAudioMetadata(player: Player, tracks: Tracks = player.currentTracks) {
         runCatching {
+            val state = player.playbackState
+            if (state == Player.STATE_BUFFERING || state == Player.STATE_IDLE) {
+                return@runCatching
+            }
+
             val mediaId = player.currentMediaItem?.mediaId
             if (mediaId == null) {
                 resetPlaybackAudioMetadata()
                 return@runCatching
             }
 
+            val currentSong = playbackStateHolder.stablePlayerState.value.currentSong?.takeIf { it.id == mediaId }
             val selectedAudioFormat = tracks.groups
                 .asSequence()
                 .filter { it.type == C.TRACK_TYPE_AUDIO }
@@ -2548,18 +2601,37 @@ class PlayerViewModel @Inject constructor(
                 }
                 .firstOrNull()
 
+            val rawReportedMime = selectedAudioFormat?.sampleMimeType ?: selectedAudioFormat?.containerMimeType
+            val compatibleFormat = selectedAudioFormat?.takeIf {
+                isAudioMimeCompatibleWithSong(rawReportedMime, currentSong)
+            }
             val current = _playbackAudioMetadata.value.takeIf { it.mediaId == mediaId }
+            val newMime = compatibleFormat?.sampleMimeType
+                ?: compatibleFormat?.containerMimeType
+                ?: current?.mimeType?.takeIf { isAudioMimeCompatibleWithSong(it, currentSong) }
+            val mimeChanged = current?.mimeType != null && newMime != null && !current.mimeType.equals(newMime, ignoreCase = true)
+            val canInheritCurrent = current != null && !mimeChanged && isAudioMimeCompatibleWithSong(current.mimeType, currentSong)
+
+            val isFlac = newMime?.contains("flac", ignoreCase = true) == true ||
+                currentSong?.mimeType?.contains("flac", ignoreCase = true) == true ||
+                currentSong?.path?.endsWith(".flac", ignoreCase = true) == true
+
+            val inherited = if (canInheritCurrent) current else null
+
+            val resolvedBitrate = compatibleFormat?.bitrate?.takeIf { it > 0 }
+                ?: inherited?.bitrate
+                ?: (if (isFlac) currentSong?.bitrate?.takeIf { it > 0 } else null)
+
             val metadata = PlaybackAudioMetadata(
                 mediaId = mediaId,
-                mimeType = selectedAudioFormat?.sampleMimeType
-                    ?: selectedAudioFormat?.containerMimeType
-                    ?: current?.mimeType,
-                bitrate = selectedAudioFormat?.bitrate?.takeIf { it > 0 }
-                    ?: current?.bitrate,
-                sampleRate = selectedAudioFormat?.sampleRate?.takeIf { it > 0 }
-                    ?: current?.sampleRate,
-                channelCount = selectedAudioFormat?.channelCount?.takeIf { it > 0 } ?: current?.channelCount,
-                bitDepth = selectedAudioFormat?.pcmEncoding?.let(::extractBitDepthFromPcmEncoding) ?: current?.bitDepth
+                mimeType = newMime,
+                bitrate = resolvedBitrate,
+                sampleRate = compatibleFormat?.sampleRate?.takeIf { it > 0 }
+                    ?: inherited?.sampleRate,
+                channelCount = compatibleFormat?.channelCount?.takeIf { it > 0 }
+                    ?: inherited?.channelCount,
+                bitDepth = compatibleFormat?.pcmEncoding?.let(::extractBitDepthFromPcmEncoding)
+                    ?: inherited?.bitDepth
             )
 
             _playbackAudioMetadata.value = metadata
@@ -2582,6 +2654,7 @@ class PlayerViewModel @Inject constructor(
 
         if (metadataProbeMediaId == mediaId && metadataProbeJob?.isActive == true) return
 
+        val currentSongSnapshot = playbackStateHolder.stablePlayerState.value.currentSong?.takeIf { it.id == mediaId }
         metadataProbeJob?.cancel()
         metadataProbeMediaId = mediaId
         metadataProbeJob = viewModelScope.launch(dispatchers.io) {
@@ -2593,7 +2666,7 @@ class PlayerViewModel @Inject constructor(
                         .extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
                         ?.takeIf { it.isNotBlank() }
                         ?: context.contentResolver.getType(uri)
-                    val bitrate = retriever
+                    var bitrate = retriever
                         .extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
                         ?.toIntOrNull()
                         ?.takeIf { it > 0 }
@@ -2602,6 +2675,26 @@ class PlayerViewModel @Inject constructor(
                             ?.toIntOrNull()
                             ?.takeIf { it > 0 }
                     } else null
+                    val durationMs = retriever
+                        .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        ?.toLongOrNull()
+                        ?.takeIf { it > 0L }
+                        ?: currentSongSnapshot?.duration?.takeIf { it > 0L }
+                    if (bitrate == null) {
+                        val songPath = currentSongSnapshot?.path
+                        if (!songPath.isNullOrBlank()) {
+                            val file = java.io.File(songPath)
+                            if (file.exists() && file.canRead()) {
+                                bitrate = runCatching {
+                                    com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader.read(file)?.bitrate
+                                }.getOrNull()
+                                    ?.takeIf { it > 0 }
+                                    ?: durationMs?.takeIf { it > 0L }?.let { dur ->
+                                        ((file.length() * 8L * 1000L) / dur).toInt().takeIf { it > 0 }
+                                    }
+                            }
+                        }
+                    }
                     PlaybackAudioMetadata(
                         mediaId = mediaId,
                         mimeType = mimeType,
@@ -2852,7 +2945,9 @@ class PlayerViewModel @Inject constructor(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                refreshPlaybackAudioMetadata(playerCtrl)
+                if (playbackState == Player.STATE_READY) {
+                    refreshPlaybackAudioMetadata(playerCtrl)
+                }
                 syncDisplayedMediaItemIfChanged(playerCtrl)
 
                 bufferingDebounceJob?.cancel()
@@ -3393,6 +3488,100 @@ class PlayerViewModel @Inject constructor(
                 sendToast(context.getString(R.string.toast_playing_next))
             }
         }
+    }
+
+    /**
+     * Entry point for tapping a song in a list. When another song is loaded
+     * (playing or paused) the Song tap action setting decides; otherwise, and
+     * when tapping the current song, [playNow] runs exactly as before.
+     * Play all/Shuffle, the song menu Play button and the player queue do not
+     * come through here and stay unchanged.
+     */
+    private fun handleSongListTap(song: Song, playNow: () -> Unit) {
+        val currentSong = stablePlayerState.value.currentSong
+        // A finished or idle queue still reports its last song as current, but
+        // there is no session left to protect: play the tap as before.
+        val playbackState = mediaController?.playbackState
+        val hasSession = playbackState != null &&
+            playbackState != Player.STATE_ENDED &&
+            playbackState != Player.STATE_IDLE
+        if (currentSong == null || currentSong.id == song.id || !hasSession) {
+            playNow()
+            return
+        }
+        when (songTapAction.value) {
+            SongTapAction.PLAY_NOW -> playNow()
+            SongTapAction.PLAY_NEXT -> {
+                addSongNextToQueue(song)
+                sendToast(context.getString(R.string.toast_playing_next))
+            }
+            SongTapAction.ADD_TO_QUEUE -> {
+                addSongToQueue(song)
+                sendToast(context.getString(R.string.toast_added_to_queue))
+            }
+            SongTapAction.ASK -> _pendingSongTap.value = PendingSongTap(song, playNow)
+        }
+    }
+
+    fun onSongListTap(
+        song: Song,
+        contextSongs: List<Song>,
+        queueName: String = "Current Context",
+        isVoluntaryPlay: Boolean = true,
+        playlistId: String? = null
+    ) {
+        handleSongListTap(song) {
+            showAndPlaySong(song, contextSongs, queueName, isVoluntaryPlay, playlistId = playlistId)
+        }
+    }
+
+    /** Library list tap: decides before the full queue is built asynchronously. */
+    fun onSongListTapFromLibrary(
+        song: Song,
+        queueName: String = context.getString(R.string.tab_library),
+        isVoluntaryPlay: Boolean = true
+    ) {
+        handleSongListTap(song) { showAndPlaySongFromLibrary(song, queueName, isVoluntaryPlay) }
+    }
+
+    /** Favorites list tap: decides before the full queue is built asynchronously. */
+    fun onSongListTapFromFavorites(
+        song: Song,
+        queueName: String = context.getString(R.string.queue_name_liked_songs),
+        isVoluntaryPlay: Boolean = true
+    ) {
+        handleSongListTap(song) { showAndPlaySongFromFavorites(song, queueName, isVoluntaryPlay) }
+    }
+
+    /** List tap on surfaces that call [playSongs] directly (Playlist, Recently Played, Home). */
+    fun onSongListTapPlaySongs(
+        songsToPlay: List<Song>,
+        startSong: Song,
+        queueName: String = "None",
+        playlistId: String? = null
+    ) {
+        handleSongListTap(startSong) { playSongs(songsToPlay, startSong, queueName, playlistId) }
+    }
+
+    fun resolvePendingSongTap(action: SongTapAction) {
+        val pending = _pendingSongTap.value ?: return
+        _pendingSongTap.value = null
+        when (action) {
+            SongTapAction.PLAY_NOW -> pending.playNow()
+            SongTapAction.PLAY_NEXT -> {
+                addSongNextToQueue(pending.song)
+                sendToast(context.getString(R.string.toast_playing_next))
+            }
+            SongTapAction.ADD_TO_QUEUE -> {
+                addSongToQueue(pending.song)
+                sendToast(context.getString(R.string.toast_added_to_queue))
+            }
+            SongTapAction.ASK -> Unit
+        }
+    }
+
+    fun dismissPendingSongTap() {
+        _pendingSongTap.value = null
     }
 
     fun addSongToQueue(song: Song) {
@@ -4475,9 +4664,7 @@ class PlayerViewModel @Inject constructor(
     private fun loadLyricsForCurrentSong() {
         val currentSong = playbackStateHolder.stablePlayerState.value.currentSong ?: return
         lyricsLoadJob?.cancel()
-        lyricsLoadJob = viewModelScope.launch(dispatchers.io) {
-            lyricsStateHolder.loadLyricsForSong(currentSong, lyricsSourcePreference.value)
-        }
+        lyricsStateHolder.loadLyricsForSong(currentSong, lyricsSourcePreference.value)
     }
 
     fun saveBatchMetadata(
@@ -5023,7 +5210,8 @@ class PlayerViewModel @Inject constructor(
     private fun updateSongInStates(
         updatedSong: Song,
         newLyrics: Lyrics? = null,
-        isLoadingLyrics: Boolean? = null
+        isLoadingLyrics: Boolean? = null,
+        clearLyrics: Boolean = false
     ) {
         val currentQueue = _playerUiState.value.currentPlaybackQueue
         val updatedQueue = currentQueue.replaceSong(updatedSong)
@@ -5033,7 +5221,11 @@ class PlayerViewModel @Inject constructor(
         }
 
         playbackStateHolder.updateStablePlayerState { state ->
-            val finalLyrics = newLyrics ?: state.lyrics
+            val finalLyrics = when {
+                clearLyrics -> null
+                newLyrics != null -> newLyrics
+                else -> state.lyrics
+            }
             state.copy(
                 currentSong = updatedSong,
                 lyrics = if (state.currentSong?.id == updatedSong.id) finalLyrics else state.lyrics,
@@ -5064,18 +5256,58 @@ class PlayerViewModel @Inject constructor(
 
     fun acceptLyricsSearchResultForCurrentSong(result: LyricsSearchResult) {
         val currentSong = stablePlayerState.value.currentSong ?: return
+        val remoteLyrics = result.lyrics.copy(
+            areFromRemote = true,
+            remoteProvider = com.lostf1sh.pixelplayeross.utils.resolveLyricsProviderName(result.record.providerName)
+        )
+        val optimisticSong = currentSong.withPersistedLyrics(result.rawLyrics, refreshedAlbumArtUri = null)
+        // Update playback state synchronously so LyricsSheet sees non-null lyrics immediately
+        // when opening and never re-opens its own FetchLyricsDialog due to an async SharedFlow lag.
+        updateSongInStates(optimisticSong, remoteLyrics, isLoadingLyrics = false)
         lyricsStateHolder.acceptLyricsSearchResult(result, currentSong)
     }
 
     fun resetLyricsForCurrentSong() {
-        val songId = stablePlayerState.value.currentSong?.id?.toLongOrNull() ?: return
+        val currentSong = stablePlayerState.value.currentSong ?: return
+        val songIdStr = currentSong.id
+        val songId = songIdStr.toLongOrNull() ?: return
+        playbackStateHolder.updateStablePlayerState { state ->
+            state.copy(
+                lyrics = null,
+                isLoadingLyrics = false,
+                currentSong = if (state.currentSong?.id == songIdStr) state.currentSong.copy(lyrics = null) else state.currentSong
+            )
+        }
+        _playerUiState.update { uiState ->
+            uiState.copy(
+                currentPlaybackQueue = uiState.currentPlaybackQueue.map { song ->
+                    if (song.id == songIdStr) song.copy(lyrics = null) else song
+                }.toPlaybackQueue()
+            )
+        }
+        _selectedSongForInfo.update { selected ->
+            if (selected?.id == songIdStr) selected.copy(lyrics = null) else selected
+        }
         lyricsStateHolder.resetLyrics(songId)
-        playbackStateHolder.updateStablePlayerState { state -> state.copy(lyrics = null) }
     }
 
     fun resetAllLyrics() {
+        playbackStateHolder.updateStablePlayerState { state ->
+            state.copy(
+                lyrics = null,
+                isLoadingLyrics = false,
+                currentSong = state.currentSong?.copy(lyrics = null)
+            )
+        }
+        _playerUiState.update { uiState ->
+            uiState.copy(
+                currentPlaybackQueue = uiState.currentPlaybackQueue.map { song ->
+                    song.copy(lyrics = null)
+                }.toPlaybackQueue()
+            )
+        }
+        _selectedSongForInfo.update { selected -> selected?.copy(lyrics = null) }
         lyricsStateHolder.resetAllLyrics()
-        playbackStateHolder.updateStablePlayerState { state -> state.copy(lyrics = null) }
     }
 
     /**
@@ -5085,6 +5317,16 @@ class PlayerViewModel @Inject constructor(
      */
     fun importLyricsFromFile(songId: Long, validatedImport: ValidatedLyricsImport) {
         val currentSong = stablePlayerState.value.currentSong
+        if (currentSong != null && currentSong.id.toLongOrNull() == songId) {
+            val validLyrics = validatedImport.parsedLyrics.takeIf {
+                !it.synced.isNullOrEmpty() || !it.plain.isNullOrEmpty()
+            }
+            val optimisticSong = currentSong.withPersistedLyrics(
+                validatedImport.sanitizedContent,
+                refreshedAlbumArtUri = null
+            )
+            updateSongInStates(optimisticSong, validLyrics, isLoadingLyrics = false)
+        }
         lyricsStateHolder.importLyricsFromFile(songId, validatedImport, currentSong)
     }
 
@@ -5099,7 +5341,7 @@ class PlayerViewModel @Inject constructor(
 
     private val inFlightTranslationSongIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    fun translateLyricsViaAi() {
+    fun translateLyricsViaAi(forceRegenerate: Boolean = false) {
         val currentSong = stablePlayerState.value.currentSong ?: run {
             Timber.tag("PlayerViewModel").w("Gemini translate: currentSong is null")
             return
@@ -5111,10 +5353,28 @@ class PlayerViewModel @Inject constructor(
             }
             return
         }
-        val hasExistingTranslation = currentLyrics.synced?.any { !it.translation.isNullOrBlank() } == true
-        if (hasExistingTranslation) {
+        val locale = context.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
+            ?: java.util.Locale.getDefault()
+        val targetLang = locale.getDisplayLanguage(java.util.Locale.ENGLISH).takeIf { it.isNotBlank() }
+            ?: locale.displayLanguage.takeIf { it.isNotBlank() }
+            ?: "English"
+        val targetLangCode = locale.language.takeIf { it.isNotBlank() }
+        val hasGenuineAiTranslation = currentLyrics.isAiTranslated &&
+            currentLyrics.hasSubstantialTranslation(targetLangCode)
+        if (!forceRegenerate && hasGenuineAiTranslation) {
             viewModelScope.launch {
-                _toastEvents.emit(context.getString(R.string.lyrics_translate_already_translated))
+                val translationPrefKey = booleanPreferencesKey("show_lyrics_translation")
+                val isShown = runCatching {
+                    context.dataStore.data.first()[translationPrefKey] ?: true
+                }.getOrDefault(true)
+                if (!isShown) {
+                    runCatching {
+                        context.dataStore.edit { prefs -> prefs[translationPrefKey] = true }
+                    }
+                    _toastEvents.emit(context.getString(R.string.lyrics_translate_success))
+                } else {
+                    _toastEvents.emit(context.getString(R.string.lyrics_translate_already_translated))
+                }
             }
             return
         }
@@ -5134,24 +5394,40 @@ class PlayerViewModel @Inject constructor(
                     return@launch
                 }
 
-                Timber.tag("PlayerViewModel").i("Starting Gemini lyrics translation for: %s (id=%s)", currentSong.title, requestedSongId)
-                _toastEvents.emit(context.getString(R.string.lyrics_translate_progress))
-
-                val locale = context.resources.configuration.locales.get(0) ?: java.util.Locale.getDefault()
-                val targetLang = locale.displayLanguage.takeIf { it.isNotBlank() } ?: "English"
+                Timber.tag("PlayerViewModel").i(
+                    "Starting Gemini lyrics translation for: %s (id=%s, regenerate=%s)",
+                    currentSong.title,
+                    requestedSongId,
+                    forceRegenerate
+                )
+                val progressRes = if (forceRegenerate) {
+                    R.string.lyrics_translate_regenerating
+                } else {
+                    R.string.lyrics_translate_progress
+                }
+                _toastEvents.emit(context.getString(progressRes))
 
                 val result = musicRepository.enrichLyricsWithGeminiResult(
                     song = currentSong,
                     lyrics = currentLyrics,
-                    targetLanguage = targetLang
+                    targetLanguage = targetLang,
+                    forceRefresh = true
                 )
 
                 if (result.isSuccess) {
                     val enriched = result.getOrThrow()
-                    val hasTranslationOrRomanization = enriched.synced?.any { !it.translation.isNullOrBlank() || !it.romanization.isNullOrBlank() } == true ||
-                        enriched.plain?.any { it.contains("\n") } == true
+                    val hasTranslationOrRomanization = enriched.hasSubstantialTranslation(targetLangCode) ||
+                        enriched.synced?.any {
+                            !it.translation.isNullOrBlank() ||
+                                !it.romanization.isNullOrBlank() ||
+                                !it.background?.translation.isNullOrBlank()
+                        } == true ||
+                        enriched.plain?.any { '\n' in it } == true
                     if (hasTranslationOrRomanization) {
-                        musicRepository.cacheLyrics(currentSong, enriched)
+                        val translationPrefKey = booleanPreferencesKey("show_lyrics_translation")
+                        runCatching {
+                            context.dataStore.edit { prefs -> prefs[translationPrefKey] = true }
+                        }
                         val activeSongId = stablePlayerState.value.currentSong?.id
                         if (activeSongId == requestedSongId) {
                             playbackStateHolder.updateStablePlayerState { it.copy(lyrics = enriched) }
@@ -5178,6 +5454,21 @@ class PlayerViewModel @Inject constructor(
             } finally {
                 inFlightTranslationSongIds.remove(requestedSongId)
             }
+        }
+    }
+
+    fun clearLyricsTranslation() {
+        val currentSong = stablePlayerState.value.currentSong ?: return
+        val currentLyrics = stablePlayerState.value.lyrics ?: return
+        if (!currentLyrics.hasDisplayableTranslation()) return
+
+        val requestedSongId = currentSong.id
+        viewModelScope.launch {
+            val stripped = musicRepository.clearGeminiTranslation(currentSong, currentLyrics)
+            if (stablePlayerState.value.currentSong?.id == requestedSongId) {
+                playbackStateHolder.updateStablePlayerState { it.copy(lyrics = stripped) }
+            }
+            _toastEvents.emit(context.getString(R.string.lyrics_translation_deleted))
         }
     }
 
@@ -5403,4 +5694,35 @@ internal fun parsePersistedLyrics(rawLyrics: String?): Lyrics? {
     return parsedLyrics.takeIf {
         !it.synced.isNullOrEmpty() || !it.plain.isNullOrEmpty()
     }
+}
+
+internal fun isAudioMimeCompatibleWithSong(reportedMimeType: String?, song: Song?): Boolean {
+    val reported = reportedMimeType?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it.isNotEmpty() }
+        ?: return false
+    if (song == null) return true
+
+    fun canonicalFamily(value: String): String? = when {
+        value.contains("flac") -> "flac"
+        value.contains("mpeg") || value.contains("mp3") -> "mp3"
+        value.contains("mp4") || value.contains("m4a") || value.contains("aac") -> "mp4"
+        value.contains("opus") -> "opus"
+        value.contains("vorbis") || value.contains("ogg") || value.contains("oga") -> "ogg"
+        value.contains("wav") || value.contains("wave") || value.contains("pcm") -> "wav"
+        value.contains("alac") -> "alac"
+        value.contains("wma") -> "wma"
+        else -> null
+    }
+
+    val reportedFamily = canonicalFamily(reported) ?: return true
+    val songMimeFamily = song.mimeType?.trim()?.lowercase(java.util.Locale.ROOT)?.let(::canonicalFamily)
+    val songExtFamily = song.path.substringAfterLast('.', missingDelimiterValue = "")
+        .lowercase(java.util.Locale.ROOT)
+        .takeIf { it.isNotEmpty() }
+        ?.let(::canonicalFamily)
+
+    val expectedFamily = songExtFamily ?: songMimeFamily ?: return true
+    if (expectedFamily == "mp4" && reportedFamily == "alac") return true
+    if (expectedFamily == "alac" && reportedFamily == "mp4") return true
+    if (expectedFamily == "ogg" && reportedFamily == "opus") return true
+    return reportedFamily == expectedFamily
 }

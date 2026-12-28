@@ -186,19 +186,13 @@ private fun rememberRoundedFlexFontFamily(
 ): FontFamily {
     val sanitizedWidthAxis = widthAxis.coerceIn(1f, DefaultTopBarTitleWidthAxis).roundToInt().toFloat()
     return rememberDisplayFont(fontWeight, sanitizedWidthAxis) {
-        FontFamily(
-            Font(
-                resId = R.font.gflex_variable,
-                weight = fontWeight,
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(fontWeight.weight),
-                    FontVariation.width(sanitizedWidthAxis),
-                    FontVariation.Setting("ROND", TopBarTitleRoundedAxis),
-                    FontVariation.Setting("XTRA", TopBarTitleXtraAxis),
-                    FontVariation.Setting("YOPQ", TopBarTitleYopqAxis),
-                    FontVariation.Setting("YTLC", TopBarTitleYtlcAxis)
-                )
-            )
+        com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+            weight = fontWeight.weight,
+            width = sanitizedWidthAxis,
+            rond = TopBarTitleRoundedAxis,
+            xtra = TopBarTitleXtraAxis,
+            yopq = TopBarTitleYopqAxis,
+            ytlc = TopBarTitleYtlcAxis
         )
     }
 }

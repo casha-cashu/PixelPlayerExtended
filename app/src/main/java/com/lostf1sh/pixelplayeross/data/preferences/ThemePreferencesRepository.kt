@@ -24,6 +24,7 @@ class ThemePreferencesRepository @Inject constructor(
         val THEME_PRESET = stringPreferencesKey("theme_preset")
         val USE_SYSTEM_FONT = booleanPreferencesKey("use_system_font")
         val INTERFACE_SCALE = intPreferencesKey("interface_scale_percent")
+        val PLAYER_COVER_BACKGROUND = booleanPreferencesKey("player_cover_background")
     }
 
     val appThemeModeFlow: Flow<String> = dataStore.data.map { preferences ->
@@ -36,6 +37,10 @@ class ThemePreferencesRepository @Inject constructor(
 
     val globalNowPlayingThemeEnabledFlow: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[Keys.GLOBAL_NOW_PLAYING_THEME_ENABLED] ?: false
+    }
+
+    val playerCoverBackgroundFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[Keys.PLAYER_COVER_BACKGROUND] ?: false
     }
 
     val themePresetFlow: Flow<String> = dataStore.data.map { preferences ->
@@ -70,6 +75,11 @@ class ThemePreferencesRepository @Inject constructor(
     suspend fun setGlobalNowPlayingThemeEnabled(enabled: Boolean) =
         dataStore.edit { preferences ->
             preferences[Keys.GLOBAL_NOW_PLAYING_THEME_ENABLED] = enabled
+        }
+
+    suspend fun setPlayerCoverBackground(enabled: Boolean) =
+        dataStore.edit { preferences ->
+            preferences[Keys.PLAYER_COVER_BACKGROUND] = enabled
         }
 
     suspend fun setThemePreset(preset: String) =

@@ -135,4 +135,10 @@
     <string name="presentation_batch_f_tab_icon">Иконка</string>
     <string name="presentation_batch_f_tab_image">Изображение</string>
     <string name="presentation_batch_f_unknown_short">\?</string>
+    <string name="presentation_batch_f_custom_color">Свой цвет</string>
+    <string name="presentation_batch_f_custom_color_hue">Оттенок</string>
+    <string name="presentation_batch_f_custom_color_saturation">Насыщенность</string>
+    <string name="presentation_batch_f_custom_color_brightness">Яркость</string>
+    <string name="presentation_batch_f_custom_color_hex">Hex</string>
+    <string name="presentation_batch_f_custom_color_cancel">Отмена</string>
 </resources>

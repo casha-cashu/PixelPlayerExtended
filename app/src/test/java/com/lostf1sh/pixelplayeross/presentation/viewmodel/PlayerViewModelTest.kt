@@ -121,6 +121,7 @@ class PlayerViewModelTest {
     private val _favoriteIdsFlow = MutableStateFlow<Set<String>>(emptySet())
     private val folderSongSortFlow = MutableStateFlow<SortOption>(SortOption.FolderSongTitleAZ)
     private val isSyncingFlow = MutableStateFlow(true)
+    private val directoryRulesVersionFlow = MutableStateFlow(1)
     private lateinit var stablePlayerStateFlow: MutableStateFlow<StablePlayerState>
     private lateinit var mockController: MediaController
     private val controllerRepeatModeWrites = mutableListOf<Int>()
@@ -135,6 +136,7 @@ class PlayerViewModelTest {
         val directExecutor = java.util.concurrent.Executor { it.run() }
         every { ContextCompat.getMainExecutor(any()) } returns directExecutor
         coEvery { mockUserPreferencesRepository.favoriteSongIdsFlow } returns flowOf(emptySet())
+        every { mockUserPreferencesRepository.directoryRulesVersionFlow } returns directoryRulesVersionFlow
         coEvery { mockUserPreferencesRepository.songsSortOptionFlow } returns flowOf("SongTitleAZ")
         every { mockUserPreferencesRepository.songsSecondarySortOptionFlow } returns flowOf(null)
         coEvery { mockUserPreferencesRepository.albumsSortOptionFlow } returns flowOf("AlbumTitleAZ")
@@ -926,6 +928,17 @@ class PlayerViewModelTest {
             // Generating reads the whole library; the holder decides whether today's mix is stale.
             verify { mockDailyMixStateHolder.checkAndUpdateIfNeeded(any()) }
             verify(exactly = 0) { mockDailyMixStateHolder.updateDailyMix(any()) }
+        }
+
+        @Test
+        fun `changing the excluded folders checks the mixes without waiting for a sync`() = runTest {
+            advanceUntilIdle()
+            clearMocks(mockDailyMixStateHolder, answers = false)
+
+            directoryRulesVersionFlow.value = 2
+            advanceUntilIdle()
+
+            verify(exactly = 1) { mockDailyMixStateHolder.checkAndUpdateIfNeeded(any()) }
         }
     }
 

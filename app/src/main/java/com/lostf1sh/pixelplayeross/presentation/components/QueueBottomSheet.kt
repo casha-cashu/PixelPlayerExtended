@@ -149,6 +149,7 @@ import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.presentation.components.AutoScrollingText
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
+import com.lostf1sh.pixelplayeross.presentation.components.subcomps.ExplicitBadge
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.PlayingEqIcon
 import com.lostf1sh.pixelplayeross.presentation.components.player.AnimatedPlaybackControls
 import com.lostf1sh.pixelplayeross.presentation.components.player.PlaybackSpeedBottomSheet
@@ -2128,11 +2129,18 @@ fun QueuePlaylistSongItem(
                             fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
                             style = MaterialTheme.typography.bodyLarge
                         )
-                        Text(
-                            song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isCurrentSong) colors.primary.copy(alpha = 0.8f) else colors.onSurfaceVariant
-                        )
+                        val artistColor =
+                            if (isCurrentSong) colors.primary.copy(alpha = 0.8f) else colors.onSurfaceVariant
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (song.isExplicit) {
+                                ExplicitBadge(tint = artistColor)
+                            }
+                            Text(
+                                song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = artistColor
+                            )
+                        }
                     }
 
                     if (isCurrentSong && selectionChecked == null) {

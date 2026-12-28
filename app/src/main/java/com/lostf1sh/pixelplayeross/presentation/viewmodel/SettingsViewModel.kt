@@ -20,7 +20,9 @@ import com.lostf1sh.pixelplayeross.data.preferences.AppThemeMode
 import com.lostf1sh.pixelplayeross.data.preferences.CarouselStyle
 import com.lostf1sh.pixelplayeross.data.preferences.LibraryNavigationMode
 import com.lostf1sh.pixelplayeross.data.preferences.PreviousButtonBehavior
+import com.lostf1sh.pixelplayeross.data.preferences.SongTapAction
 import com.lostf1sh.pixelplayeross.data.preferences.SwipeToQueueAction
+import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_DUET_LAYOUT_ENABLED
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_FONT_SIZE_SP
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_SHOW_LYRICS_BACKGROUND_VOCALS
@@ -70,6 +72,7 @@ data class SettingsUiState(
     val appLanguageTag: String = AppLanguage.SYSTEM.tag,
     val appThemeMode: String = AppThemeMode.FOLLOW_SYSTEM,
     val globalNowPlayingThemeEnabled: Boolean = false,
+    val playerCoverBackground: Boolean = false,
     val themePreset: String = ThemePreset.DEFAULT,
     val interfaceAppearance: InterfaceAppearance = InterfaceAppearance(),
     val playerThemePreference: String = ThemePreference.ALBUM_ART,
@@ -85,6 +88,10 @@ data class SettingsUiState(
     val keepPlayingInBackground: Boolean = true,
     val keepScreenAwakeWhilePlaying: Boolean = false,
     val resumeOnHeadsetReconnect: Boolean = false,
+    val bluetoothAutoPlay: Boolean = false,
+    val bluetoothAutoPlaySource: String = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.LAST_QUEUE,
+    val bluetoothAutoPlayPlaylists: List<BluetoothAutoPlayPlaylistOption> = emptyList(),
+    val qsTilePlaySource: String = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.LAST_QUEUE,
     val showQueueHistory: Boolean = true,
     val isCrossfadeEnabled: Boolean = false,
     val smartCrossfadeEnabled: Boolean = false,
@@ -92,6 +99,7 @@ data class SettingsUiState(
     val pcmFloatOutputSupported: Boolean = true,
     val bitPerfectUsbOutputSupported: Boolean = false,
     val crossfadeDuration: Int = 2000,
+    val playPauseFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
     val persistentShuffleEnabled: Boolean = false,
     val folderBackGestureNavigation: Boolean = true,
     val lyricsSourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
@@ -110,6 +118,7 @@ data class SettingsUiState(
     val autoplayOnSkip: Boolean = true,
     val previousButtonBehavior: PreviousButtonBehavior = PreviousButtonBehavior.DEFAULT,
     val swipeToQueueAction: SwipeToQueueAction = SwipeToQueueAction.DEFAULT,
+    val songTapAction: SongTapAction = SongTapAction.DEFAULT,
     val hapticsEnabled: Boolean = true,
     val immersiveLyricsEnabled: Boolean = false,
     val immersiveLyricsTimeout: Long = 4000L,
@@ -139,7 +148,13 @@ data class SettingsUiState(
     val replayGainUseAlbumGain: Boolean = false,
     val geminiApiKey: String? = null,
     val geminiLyricsEnabled: Boolean = false,
-    val geminiModel: String = com.lostf1sh.pixelplayeross.data.network.gemini.GeminiLyricsClient.DEFAULT_MODEL
+    val geminiModel: String = com.lostf1sh.pixelplayeross.data.network.gemini.GeminiLyricsClient.DEFAULT_MODEL,
+    val geminiLyricsSendAudio: Boolean = false,
+    val geminiLyricsGoogleSearch: Boolean = false,
+    val geminiLyricsThinkingLevel: String =
+        com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.DEFAULT,
+    val enabledOnlineLyricsProviders: Set<String> =
+        com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS
 )
 
 data class FailedSongInfo(
@@ -209,6 +224,7 @@ class SettingsViewModel @Inject constructor(
     private val syncManager: SyncManager,
     private val lyricsRepository: LyricsRepository,
     private val musicRepository: MusicRepository,
+    private val playlistPreferencesRepository: com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepository,
     private val backupManager: BackupManager,
     private val folderArtworkSettingsCoordinator: FolderArtworkSettingsCoordinator,
     @ApplicationContext private val context: Context,
@@ -262,6 +278,36 @@ class SettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            userPreferencesRepository.bluetoothAutoPlayFlow.collect { enabled ->
+                _uiState.update { it.copy(bluetoothAutoPlay = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.bluetoothAutoPlaySourceFlow.collect { source ->
+                _uiState.update { it.copy(bluetoothAutoPlaySource = source) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.qsTilePlaySourceFlow.collect { source ->
+                _uiState.update { it.copy(qsTilePlaySource = source) }
+            }
+        }
+
+        viewModelScope.launch {
+            playlistPreferencesRepository.userPlaylistsFlow.collect { playlists ->
+                _uiState.update { state ->
+                    state.copy(
+                        bluetoothAutoPlayPlaylists = playlists
+                            .filter { !it.isQueueGenerated }
+                            .map { BluetoothAutoPlayPlaylistOption(id = it.id, name = it.name) }
+                    )
+                }
+            }
+        }
+
+        viewModelScope.launch {
             userPreferencesRepository.collagePatternFlow.collect { pattern ->
                 _uiState.update { it.copy(collagePattern = pattern) }
             }
@@ -298,8 +344,38 @@ class SettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            userPreferencesRepository.geminiLyricsSendAudioFlow.collect { enabled ->
+                _uiState.update { it.copy(geminiLyricsSendAudio = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.geminiLyricsGoogleSearchFlow.collect { enabled ->
+                _uiState.update { it.copy(geminiLyricsGoogleSearch = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.geminiLyricsThinkingLevelFlow.collect { level ->
+                _uiState.update { it.copy(geminiLyricsThinkingLevel = level) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.enabledOnlineLyricsProvidersFlow.collect { providers ->
+                _uiState.update { it.copy(enabledOnlineLyricsProviders = providers) }
+            }
+        }
+
+        viewModelScope.launch {
             themePreferencesRepository.interfaceAppearanceFlow.collect { appearance ->
                 _uiState.update { it.copy(interfaceAppearance = appearance) }
+            }
+        }
+
+        viewModelScope.launch {
+            themePreferencesRepository.playerCoverBackgroundFlow.collect { enabled ->
+                _uiState.update { it.copy(playerCoverBackground = enabled) }
             }
         }
     }
@@ -440,6 +516,12 @@ class SettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            userPreferencesRepository.playPauseFadeDurationMsFlow.collect { durationMs ->
+                _uiState.update { it.copy(playPauseFadeDurationMs = durationMs) }
+            }
+        }
+
+        viewModelScope.launch {
             userPreferencesRepository.keepScreenAwakeWhilePlayingFlow.collect { enabled ->
                 _uiState.update { it.copy(keepScreenAwakeWhilePlaying = enabled) }
             }
@@ -544,6 +626,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.swipeToQueueActionFlow.collect { action ->
                 _uiState.update { it.copy(swipeToQueueAction = action) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.songTapActionFlow.collect { action ->
+                _uiState.update { it.copy(songTapAction = action) }
             }
         }
 
@@ -672,6 +760,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setPlayerCoverBackground(enabled: Boolean) {
+        viewModelScope.launch {
+            themePreferencesRepository.setPlayerCoverBackground(enabled)
+        }
+    }
+
     fun setThemePreset(preset: String) {
         viewModelScope.launch {
             themePreferencesRepository.setThemePreset(preset)
@@ -791,6 +885,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setQsTilePlaySource(source: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setQsTilePlaySource(source)
+        }
+    }
+
+    fun setBluetoothAutoPlaySource(source: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setBluetoothAutoPlaySource(source)
+        }
+    }
+
+    fun setBluetoothAutoPlay(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setBluetoothAutoPlay(enabled)
+        }
+    }
+
     fun setResumeOnHeadsetReconnect(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setResumeOnHeadsetReconnect(enabled)
@@ -824,6 +936,12 @@ class SettingsViewModel @Inject constructor(
     fun setCrossfadeDuration(duration: Int) {
         viewModelScope.launch {
             userPreferencesRepository.setCrossfadeDuration(duration)
+        }
+    }
+
+    fun setPlayPauseFadeDurationMs(durationMs: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setPlayPauseFadeDurationMs(durationMs)
         }
     }
 
@@ -889,6 +1007,30 @@ class SettingsViewModel @Inject constructor(
     fun setGeminiModel(model: String) {
         viewModelScope.launch {
             userPreferencesRepository.setGeminiModel(model)
+        }
+    }
+
+    fun setGeminiLyricsSendAudio(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setGeminiLyricsSendAudio(enabled)
+        }
+    }
+
+    fun setGeminiLyricsGoogleSearch(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setGeminiLyricsGoogleSearch(enabled)
+        }
+    }
+
+    fun setGeminiLyricsThinkingLevel(level: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setGeminiLyricsThinkingLevel(level)
+        }
+    }
+
+    fun setOnlineLyricsProviderEnabled(providerId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setOnlineLyricsProviderEnabled(providerId, enabled)
         }
     }
 
@@ -1176,6 +1318,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setSongTapAction(action: SongTapAction) {
+        viewModelScope.launch {
+            userPreferencesRepository.setSongTapAction(action)
+        }
+    }
+
     fun setTapBackgroundClosesPlayer(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setTapBackgroundClosesPlayer(enabled)
@@ -1353,3 +1501,6 @@ class SettingsViewModel @Inject constructor(
     }
 
 }
+
+/** A user playlist that can be picked as the Bluetooth auto play source. */
+data class BluetoothAutoPlayPlaylistOption(val id: String, val name: String)

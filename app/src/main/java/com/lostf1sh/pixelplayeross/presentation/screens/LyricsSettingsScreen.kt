@@ -40,8 +40,10 @@ import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Slider
@@ -113,6 +115,7 @@ fun LyricsSettingsScreen(
     var showClearLyricsDialog by remember { mutableStateOf(false) }
     var showGeminiApiKeyDialog by remember { mutableStateOf(false) }
     var showGeminiModelDialog by remember { mutableStateOf(false) }
+    var showGeminiThinkingDialog by remember { mutableStateOf(false) }
 
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
@@ -174,7 +177,7 @@ fun LyricsSettingsScreen(
         if (highlightPending && !highlightKey.isNullOrBlank()) {
             delay(200)
             val targetIndex = when (highlightKey) {
-                "item_gemini_lyrics_toggle", "item_gemini_api_key" -> 1
+                "item_gemini_api_key", "item_gemini_model", "item_gemini_thinking_level", "item_gemini_send_audio", "item_gemini_google_search" -> 1
                 "item_lyrics_source_priority", "item_lyrics_reset_imported" -> 2
                 else -> 0
             }
@@ -308,27 +311,6 @@ fun LyricsSettingsScreen(
                     title = stringResource(R.string.setcat_gemini_ai_lyrics_title)
                 ) {
                     val hasApiKey = !uiState.geminiApiKey.isNullOrBlank()
-                    SwitchSettingItem(
-                        title = stringResource(R.string.setcat_gemini_lyrics_toggle_title),
-                        subtitle = if (hasApiKey) {
-                            stringResource(R.string.setcat_gemini_lyrics_toggle_subtitle)
-                        } else {
-                            stringResource(R.string.setcat_gemini_lyrics_toggle_subtitle_requires_key)
-                        },
-                        checked = uiState.geminiLyricsEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && !hasApiKey) {
-                                showGeminiApiKeyDialog = true
-                            } else {
-                                settingsViewModel.setGeminiLyricsEnabled(enabled)
-                            }
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
-                        },
-                        modifier = Modifier.settingHighlight("item_gemini_lyrics_toggle", highlightKey)
-                    )
-
                     val keySubtitle = if (hasApiKey) {
                         val key = uiState.geminiApiKey.orEmpty()
                         val last4 = if (key.length > 4) key.takeLast(4) else key
@@ -360,6 +342,105 @@ fun LyricsSettingsScreen(
                             showGeminiModelDialog = true
                         }
                     )
+
+                    val thinkingLabelRes = when (uiState.geminiLyricsThinkingLevel) {
+                        com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.LOW ->
+                            R.string.gemini_thinking_level_low
+                        com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.MEDIUM ->
+                            R.string.gemini_thinking_level_medium
+                        com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.HIGH ->
+                            R.string.gemini_thinking_level_high
+                        else -> R.string.gemini_thinking_level_minimal
+                    }
+                    SettingsItem(
+                        title = stringResource(R.string.setcat_gemini_thinking_level_title),
+                        subtitle = stringResource(thinkingLabelRes),
+                        leadingIcon = {
+                            Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary)
+                        },
+                        modifier = Modifier.settingHighlight("item_gemini_thinking_level", highlightKey),
+                        onClick = {
+                            showGeminiThinkingDialog = true
+                        }
+                    )
+
+                    SwitchSettingItem(
+                        title = stringResource(R.string.setcat_gemini_send_audio_title),
+                        subtitle = stringResource(R.string.setcat_gemini_send_audio_subtitle),
+                        checked = uiState.geminiLyricsSendAudio,
+                        onCheckedChange = settingsViewModel::setGeminiLyricsSendAudio,
+                        leadingIcon = {
+                            Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.secondary)
+                        },
+                        modifier = Modifier.settingHighlight("item_gemini_send_audio", highlightKey)
+                    )
+
+                    SwitchSettingItem(
+                        title = stringResource(R.string.setcat_gemini_google_search_title),
+                        subtitle = stringResource(R.string.setcat_gemini_google_search_subtitle),
+                        checked = uiState.geminiLyricsGoogleSearch,
+                        onCheckedChange = settingsViewModel::setGeminiLyricsGoogleSearch,
+                        leadingIcon = {
+                            Icon(Icons.Rounded.TravelExplore, null, tint = MaterialTheme.colorScheme.secondary)
+                        },
+                        modifier = Modifier.settingHighlight("item_gemini_google_search", highlightKey)
+                    )
+                }
+            }
+
+            item(key = "online_lyrics_providers") {
+                LyricsSettingsSubsection(
+                    title = stringResource(R.string.setcat_online_providers_title)
+                ) {
+                    val providers = listOf(
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LRCLIB,
+                            "LRCLIB",
+                            stringResource(R.string.provider_desc_lrclib)
+                        ),
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_BETTER_LYRICS,
+                            "Better Lyrics",
+                            stringResource(R.string.provider_desc_better_lyrics)
+                        ),
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LYRICS_PLUS,
+                            "LyricsPlus",
+                            stringResource(R.string.provider_desc_lyricsplus)
+                        ),
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_BINIMUM,
+                            "Binimum",
+                            stringResource(R.string.provider_desc_binimum)
+                        ),
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LRCMUX,
+                            "LRCMUX",
+                            stringResource(R.string.provider_desc_lrcmux)
+                        ),
+                        Triple(
+                            com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_PAXSENIX,
+                            "Apple Music · Paxsenix",
+                            stringResource(R.string.provider_desc_paxsenix)
+                        )
+                    )
+                    providers.forEach { (id, title, subtitle) ->
+                        SwitchSettingItem(
+                            title = title,
+                            subtitle = subtitle,
+                            checked = id in uiState.enabledOnlineLyricsProviders,
+                            onCheckedChange = { enabled ->
+                                settingsViewModel.setOnlineLyricsProviderEnabled(id, enabled)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.rounded_lyrics_24),
+                                    null,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
@@ -472,11 +553,6 @@ fun LyricsSettingsScreen(
                     onClick = {
                         val trimmed = apiKeyText.trim()
                         settingsViewModel.setGeminiApiKey(trimmed.ifEmpty { null })
-                        if (trimmed.isEmpty()) {
-                            settingsViewModel.setGeminiLyricsEnabled(false)
-                        } else {
-                            settingsViewModel.setGeminiLyricsEnabled(true)
-                        }
                         showGeminiApiKeyDialog = false
                     }
                 ) {
@@ -580,6 +656,67 @@ fun LyricsSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showGeminiModelDialog = false }) {
+                    Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        )
+    }
+
+    if (showGeminiThinkingDialog) {
+        val options = listOf(
+            com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.MINIMAL to
+                stringResource(R.string.gemini_thinking_level_minimal),
+            com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.LOW to
+                stringResource(R.string.gemini_thinking_level_low),
+            com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.MEDIUM to
+                stringResource(R.string.gemini_thinking_level_medium),
+            com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.HIGH to
+                stringResource(R.string.gemini_thinking_level_high)
+        )
+        AlertDialog(
+            title = { Text(stringResource(R.string.setcat_gemini_thinking_level_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.setcat_gemini_thinking_level_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    options.forEach { (level, label) ->
+                        val isSelected = uiState.geminiLyricsThinkingLevel == level
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    settingsViewModel.setGeminiLyricsThinkingLevel(level)
+                                    showGeminiThinkingDialog = false
+                                },
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            onDismissRequest = { showGeminiThinkingDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showGeminiThinkingDialog = false }) {
                     Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

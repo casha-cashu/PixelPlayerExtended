@@ -3,15 +3,15 @@ package com.lostf1sh.pixelplayeross.presentation.screens
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -62,12 +62,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -75,8 +75,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -101,14 +99,20 @@ import coil.request.ImageRequest
 import coil.size.Size
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.CollapsibleCommonTopBar
+import com.lostf1sh.pixelplayeross.presentation.components.Material3IconExportDialog
 import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerHeight
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.navigation.Screen
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateSafely
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
+import com.lostf1sh.pixelplayeross.utils.IconExportSpec
+import com.lostf1sh.pixelplayeross.utils.deleteDocumentQuietly
+import com.lostf1sh.pixelplayeross.utils.saveMaterial3IconToUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
-import kotlin.math.roundToInt
+import com.lostf1sh.pixelplayeross.presentation.components.rememberCollapsibleTopBarState
 
 private data class Contributor(
     val id: String,
@@ -123,35 +127,7 @@ private data class Contributor(
     val contributions: Int? = null,
 )
 
-private val CoreMaintainer = Contributor(
-    id = "lostf1sh",
-    displayName = "@lostf1sh",
-    role = "FOSS Maintainer",
-    detail = "Maintains PixelPlayerOSS. GitHub and Telegram: @lostf1sh.",
-    avatarUrl = "https://github.com/lostf1sh.png",
-    iconRes = R.drawable.round_developer_board_24,
-    githubUrl = "https://github.com/lostf1sh",
-    telegramUrl = "https://t.me/lostf1sh",
-)
-
-private val NonFossMaintainer = Contributor(
-    id = "theovilardo",
-    displayName = "@theovilardo",
-    role = "Author / Non-FOSS Maintainer",
-    detail = "Author and maintainer of the original Google Play / non-FOSS PixelPlayer release.",
-    badge = "Original app",
-    avatarUrl = "https://github.com/theovilardo.png",
-    iconRes = R.drawable.round_developer_board_24,
-    githubUrl = "https://github.com/theovilardo",
-)
-
-private val AboutMaintainers = listOf(
-    CoreMaintainer,
-    NonFossMaintainer,
-)
-
-private const val SourceRepoUrl = "https://github.com/lostf1sh/PixelPlayerOSS"
-private const val FDroidUrl = "https://f-droid.org/packages/com.lostf1sh.pixelplayeross/"
+private const val SourceRepoUrl = "https://github.com/casha-cashu/PixelPlayerExtended"
 private const val SponsorUrl = "https://github.com/sponsors/lostf1sh"
 
 private data class ProjectLink(
@@ -178,6 +154,39 @@ fun AboutScreen(
         "N/A"
     }
 
+    val aboutMaintainers = listOf(
+        Contributor(
+            id = "casha-cashu",
+            displayName = "PixelPlayer Extended (@casha-cashu)",
+            role = stringResource(R.string.about_maintainer_fork_role),
+            detail = stringResource(R.string.about_maintainer_fork_detail),
+            badge = stringResource(R.string.about_maintainer_fork_badge),
+            avatarUrl = "https://github.com/casha-cashu.png",
+            iconRes = R.drawable.round_developer_board_24,
+            githubUrl = "https://github.com/casha-cashu/PixelPlayerExtended",
+        ),
+        Contributor(
+            id = "lostf1sh",
+            displayName = "@lostf1sh",
+            role = stringResource(R.string.about_maintainer_core_role),
+            detail = stringResource(R.string.about_maintainer_core_detail),
+            avatarUrl = "https://github.com/lostf1sh.png",
+            iconRes = R.drawable.round_developer_board_24,
+            githubUrl = "https://github.com/lostf1sh",
+            telegramUrl = "https://t.me/lostf1sh",
+        ),
+        Contributor(
+            id = "theovilardo",
+            displayName = "@theovilardo",
+            role = stringResource(R.string.about_maintainer_orig_role),
+            detail = stringResource(R.string.about_maintainer_orig_detail),
+            badge = stringResource(R.string.about_maintainer_orig_badge),
+            avatarUrl = "https://github.com/theovilardo.png",
+            iconRes = R.drawable.round_developer_board_24,
+            githubUrl = "https://github.com/theovilardo",
+        ),
+    )
+
     val projectLinks = listOf(
         ProjectLink(
             id = "source",
@@ -185,13 +194,6 @@ fun AboutScreen(
             subtitle = stringResource(R.string.about_link_source_subtitle),
             icon = painterResource(R.drawable.github),
             onClick = { openUrl(context, SourceRepoUrl) },
-        ),
-        ProjectLink(
-            id = "fdroid",
-            title = stringResource(R.string.about_link_fdroid_title),
-            subtitle = stringResource(R.string.about_link_fdroid_subtitle),
-            icon = painterResource(R.drawable.fdroid),
-            onClick = { openUrl(context, FDroidUrl) },
         ),
         ProjectLink(
             id = "licenses",
@@ -228,59 +230,45 @@ fun AboutScreen(
     val minTopBarHeight = 64.dp + statusBarHeight
     val maxTopBarHeight = 170.dp
 
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
+    val topBarState = rememberCollapsibleTopBarState(
+        lazyListState = lazyListState,
+        minHeight = minTopBarHeight,
+        maxHeight = maxTopBarHeight
+    )
+    val collapseFraction = topBarState.collapseFraction
+    val nestedScrollConnection = topBarState.nestedScrollConnection
 
-    val topBarHeight = remember { Animatable(maxTopBarHeightPx) }
-    var collapseFraction by remember { mutableStateOf(0f) }
+    var showIconExportDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingIconSaveSpec by rememberSaveable { mutableStateOf<IconExportSpec?>(null) }
+    var isSavingIconToUri by remember { mutableStateOf(false) }
 
-    LaunchedEffect(topBarHeight.value) {
-        collapseFraction = 1f - (
-            (topBarHeight.value - minTopBarHeightPx) / (maxTopBarHeightPx - minTopBarHeightPx)
-            ).coerceIn(0f, 1f)
-    }
+    val exportedFileMessage = stringResource(R.string.toast_about_icon_exported_file)
+    val exportFailedMessage = stringResource(R.string.toast_about_icon_export_failed)
 
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val isScrollingDown = delta < 0
+    val iconSaveAsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri ->
+        val specToSave = pendingIconSaveSpec
+        pendingIconSaveSpec = null
+        if (uri == null) return@rememberLauncherForActivityResult
 
-                if (
-                    !isScrollingDown &&
-                    (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0)
-                ) {
-                    return Offset.Zero
+        val appContext = context.applicationContext
+        if (specToSave == null) {
+            coroutineScope.launch {
+                withContext(Dispatchers.IO) {
+                    deleteDocumentQuietly(appContext, uri)
                 }
-
-                val previousHeight = topBarHeight.value
-                val newHeight = (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val consumed = newHeight - previousHeight
-
-                if (consumed.roundToInt() != 0) {
-                    coroutineScope.launch {
-                        topBarHeight.snapTo(newHeight)
-                    }
-                }
-
-                val canConsumeScroll = !(isScrollingDown && newHeight == minTopBarHeightPx)
-                return if (canConsumeScroll) Offset(0f, consumed) else Offset.Zero
+                Toast.makeText(appContext, exportFailedMessage, Toast.LENGTH_SHORT).show()
             }
+            return@rememberLauncherForActivityResult
         }
-    }
 
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            val shouldExpand = topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-            val canExpand =
-                lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
-            val targetValue = if (shouldExpand && canExpand) maxTopBarHeightPx else minTopBarHeightPx
-
-            if (topBarHeight.value != targetValue) {
-                coroutineScope.launch {
-                    topBarHeight.animateTo(targetValue, spring(stiffness = Spring.StiffnessMedium))
-                }
-            }
+        coroutineScope.launch {
+            isSavingIconToUri = true
+            val result = saveMaterial3IconToUri(appContext, uri, specToSave)
+            isSavingIconToUri = false
+            val toastText = if (result.isSuccess) exportedFileMessage else exportFailedMessage
+            Toast.makeText(appContext, toastText, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -293,7 +281,7 @@ fun AboutScreen(
                 translationY = contentOffset.toPx()
             },
     ) {
-        val currentTopBarHeightDp = with(density) { topBarHeight.value.toDp() }
+        val currentTopBarHeightDp = with(density) { topBarState.heightPx.toDp() }
         LazyColumn(
             state = lazyListState,
             contentPadding = PaddingValues(
@@ -309,6 +297,7 @@ fun AboutScreen(
             item(key = "hero_card") {
                 AboutHeroCard(
                     versionName = versionName,
+                    onIconClick = { showIconExportDialog = true },
                     onVersionLongPress = {
                         navController.navigateSafely(Screen.EasterEgg.route)
                     },
@@ -327,6 +316,35 @@ fun AboutScreen(
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp),
                 )
+            }
+
+            item(key = "extended_edition_card") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 12.dp),
+                    shape = AbsoluteSmoothCornerShape(26.dp, 60),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    tonalElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.about_unbound_card_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = stringResource(R.string.about_unbound_card_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.88f)
+                        )
+                    }
+                }
             }
 
             item(key = "project_title") {
@@ -361,12 +379,12 @@ fun AboutScreen(
             }
 
             itemsIndexed(
-                items = AboutMaintainers,
+                items = aboutMaintainers,
                 key = { _, contributor -> "maintainer_${contributor.id}" },
             ) { index, contributor ->
                 ContributorCard(
                     contributor = contributor,
-                    shape = expressiveListShape(index = index, count = AboutMaintainers.size),
+                    shape = expressiveListShape(index = index, count = aboutMaintainers.size),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -390,11 +408,29 @@ fun AboutScreen(
             collapsedTitleStartPadding = 68.dp
         )
     }
+
+    if (showIconExportDialog) {
+        Material3IconExportDialog(
+            isExternalExporting = isSavingIconToUri,
+            onSaveAsRequest = { spec, suggestedFileName ->
+                if (isSavingIconToUri) return@Material3IconExportDialog
+                pendingIconSaveSpec = spec
+                try {
+                    iconSaveAsLauncher.launch(suggestedFileName)
+                } catch (_: ActivityNotFoundException) {
+                    pendingIconSaveSpec = null
+                    Toast.makeText(context, exportFailedMessage, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { showIconExportDialog = false },
+        )
+    }
 }
 
 @Composable
 private fun AboutHeroCard(
     versionName: String,
+    onIconClick: () -> Unit,
     onVersionLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -420,12 +456,13 @@ private fun AboutHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
+                        onClick = onIconClick,
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.pixelplayer_base_monochrome),
-                            contentDescription = null,
+                            painter = painterResource(R.drawable.pixelplayer_extended_monochrome),
+                            contentDescription = stringResource(R.string.cd_about_export_icon),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(10.dp).size(28.dp),
                         )

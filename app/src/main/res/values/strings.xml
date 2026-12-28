@@ -1,11 +1,11 @@
 <resources>
-    <string name="app_name" translatable="false">PixelPlayerOSS</string>
+    <string name="app_name" translatable="false">PixelPlayer Extended</string>
     <string name="app_name_change_title">App Name Change</string>
-    <string name="app_name_change_message">This app is now PixelPlayerOSS. Keep playing!</string>
+    <string name="app_name_change_message">This fork is PixelPlayer Extended. Keep playing!</string>
     <string name="do_not_show_again">Do not show again</string>
     <string name="dismiss">Dismiss</string>
     <string name="all_files_access_title">Special Permission Required</string>
-    <string name="all_files_access_description">To edit song metadata (.mp3 files), PixelPlayerOSS needs special access to all files. This allows us to modify track tags directly. Please grant this permission on the next screen to enable metadata editing.</string>
+    <string name="all_files_access_description">To edit song metadata (.mp3 files), PixelPlayer Extended needs special access to all files. This allows us to modify track tags directly. Please grant this permission on the next screen to enable metadata editing.</string>
     <string name="grant_permission_button">Grant Permission</string>
     <string name="error">Error</string>
     <string name="ok">OK</string>
@@ -39,10 +39,15 @@
     <string name="lyrics">Lyrics</string>
     <string name="loading_lyrics">Loading lyrics…</string>
     <string name="lyrics_provided_by">Lyrics provided by</string>
+    <string name="lyrics_online_sources_label">Online providers</string>
+    <string name="lyrics_word_synced_badge">Word Synced</string>
     <string name="lrclib_uri" translatable="false">https://lrclib.net/</string>
     <string name="lyrics_not_found">Lyrics not found</string>
     <string name="search_lyrics_online_prompt">Would you like to search for lyrics online?</string>
     <string name="lyrics_custom_search_hint">We couldn\'t find lyrics automatically. You can edit the title or artist and try searching manually.</string>
+    <string name="lyrics_custom_search_action">Edit search query</string>
+    <string name="lyrics_custom_search_title">Custom lyrics search</string>
+    <string name="lyrics_custom_search_edit_hint">Edit the title or artist to search for lyrics manually.</string>
     <string name="failed_to_search_for_lyrics">Failed to search for lyrics</string>
     <string name="failed_to_fetch_lyrics_from_remote">Failed to fetch lyrics from remote</string>
     <string name="lyrics_fetch_timeout">Connection timed out. Please check your internet connection.</string>
@@ -66,6 +71,12 @@
     <string name="no_lyrics_to_save">No lyrics available to save</string>
     <string name="reset_imported_lyrics">Reset imported lyrics</string>
     <string name="lyrics_translate_via_ai">Translate via AI</string>
+    <string name="lyrics_more_translation_section">Translation</string>
+    <string name="lyrics_regenerate_translation">Regenerate translation</string>
+    <string name="lyrics_delete_translation">Delete translation</string>
+    <string name="lyrics_translate_regenerating">Regenerating translation via AI…</string>
+    <string name="lyrics_translation_deleted">Translation deleted</string>
+    <string name="lyrics_more_search_other_lyrics">Search other lyrics</string>
     <string name="lyrics_translate_already_translated">These lyrics already have a translation</string>
     <string name="lyrics_translate_progress">Translating lyrics...</string>
     <string name="lyrics_translate_success">Lyrics translated successfully!</string>
@@ -109,6 +120,7 @@
     <string name="shortcut_playlist_short">Playlist</string>
 
     <string name="tile_shuffle_all">Shuffle All</string>
+    <string name="tile_play_music">Play music</string>
     <string name="tile_last_playlist">Last Playlist</string>
     <string name="tile_last_playlist_unavailable">No playlist available to open</string>
 
@@ -132,7 +144,7 @@
     <string name="playlist_share_failed">Share failed: %1$s</string>
     <string name="playlist_none_to_export">No playlists to export</string>
     <string name="playlist_export_failed">Export failed: %1$s</string>
-    <string name="playlist_export_folder_display" translatable="false">Music/PixelPlayerOSS Exports</string>
+    <string name="playlist_export_folder_display" translatable="false">Music/PixelPlayerExtended Exports</string>
     <string name="error_unknown">Unknown error</string>
 
 
@@ -329,9 +341,20 @@
     <string name="save">Save</string>
     <string name="setcat_gemini_model_title">Gemini Model</string>
     <string name="setcat_gemini_model_subtitle">Choose AI model for lyrics translation and romanization</string>
+    <string name="setcat_gemini_send_audio_title">Send track audio to AI</string>
+    <string name="setcat_gemini_send_audio_subtitle">Lets Gemini listen to tempo and vocals for better singable translations (uploads song file, uses more data &amp; tokens)</string>
+    <string name="setcat_gemini_google_search_title">Google Search during translation</string>
+    <string name="setcat_gemini_google_search_subtitle">Lets Gemini search the web for slang, idioms, and track meaning (requires Google Search quota on your API key)</string>
+    <string name="setcat_gemini_thinking_level_title">Reasoning level</string>
+    <string name="setcat_gemini_thinking_level_subtitle">Controls how deeply Gemini thinks before translating. Lower levels are much faster.</string>
+    <string name="gemini_thinking_level_minimal">Minimal (fastest)</string>
+    <string name="gemini_thinking_level_low">Low</string>
+    <string name="gemini_thinking_level_medium">Medium</string>
+    <string name="gemini_thinking_level_high">High (best quality)</string>
     <string name="dialog_gemini_model_title">Select Gemini Model</string>
     <string name="dialog_gemini_model_custom_hint">Or enter custom model name…</string>
     <string name="gemini_model_fastest">Fastest</string>
     <string name="gemini_model_balanced">Balanced</string>
+    <string name="action_add_to_queue_short">Add to queue</string>
 
 </resources>

@@ -219,3 +219,13 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+/**
+ * v7 -> v8: Add `is_explicit` flag to local `songs` and `navidrome_songs` tables.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.addColumnIfMissing("songs", "is_explicit", "`is_explicit` INTEGER NOT NULL DEFAULT 0")
+        db.addColumnIfMissing("navidrome_songs", "is_explicit", "`is_explicit` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+

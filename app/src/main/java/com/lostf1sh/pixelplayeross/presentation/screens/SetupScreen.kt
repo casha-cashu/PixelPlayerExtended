@@ -1625,19 +1625,14 @@ fun LibraryHeaderPreview(isCompact: Boolean, previewHeight: Dp = 180.dp, cornerR
             ) { compact ->
                 if (compact) {
                     val compactTitleFontFamily = rememberDisplayFont {
-                        FontFamily(
-                            Font(
-                                resId = R.font.gflex_variable,
-                                variationSettings = FontVariation.Settings(
-                                    FontVariation.weight(800),
-                                    FontVariation.width(100f),
-                                    FontVariation.slant(-10f),
-                                    FontVariation.Setting("ROND", 46f),
-                                    FontVariation.Setting("XTRA", 520f),
-                                    FontVariation.Setting("YOPQ", 90f),
-                                    FontVariation.Setting("YTLC", 505f)
-                                )
-                            )
+                        com.lostf1sh.pixelplayeross.ui.theme.hybridFlexDisplayFontFamily(
+                            weight = 800,
+                            width = 100f,
+                            slant = -10f,
+                            rond = 46f,
+                            xtra = 520f,
+                            yopq = 90f,
+                            ytlc = 505f
                         )
                     }
 

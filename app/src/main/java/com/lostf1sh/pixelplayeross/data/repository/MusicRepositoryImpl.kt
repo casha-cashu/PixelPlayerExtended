@@ -204,6 +204,28 @@ class MusicRepositoryImpl @Inject constructor(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    override fun isLibraryEmpty(): Flow<Boolean> {
+        return combine(
+            userPreferencesRepository.allowedDirectoriesFlow,
+            userPreferencesRepository.blockedDirectoriesFlow
+        ) { allowedDirs, blockedDirs ->
+            allowedDirs to blockedDirs
+        }.flatMapLatest { (allowedDirs, blockedDirs) ->
+            flow {
+                val (allowedParentDirs, applyDirectoryFilter) =
+                    computeAllowedDirs(allowedDirs, blockedDirs)
+                emit(
+                    musicDao.hasAnySong(
+                        allowedParentDirs = allowedParentDirs,
+                        applyDirectoryFilter = applyDirectoryFilter
+                    )
+                )
+            }.flatMapLatest { it }
+        }.map { hasAny -> !hasAny }
+            .distinctUntilChanged().conflate().flowOn(Dispatchers.IO)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getPaginatedSongs(sortOption: SortOption, storageFilter: com.lostf1sh.pixelplayeross.data.model.StorageFilter): Flow<PagingData<Song>> {
         return songRepository.getPaginatedSongs(sortOption, storageFilter)
     }
@@ -528,17 +550,13 @@ class MusicRepositoryImpl @Inject constructor(
             .flowOn(Dispatchers.IO)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getSongsForArtist(artistId: Long): Flow<List<Song>> {
-        return userPreferencesRepository.groupByAlbumArtistFlow.flatMapLatest { groupByAlbumArtist ->
-            if (groupByAlbumArtist) {
-                musicDao.getSongsForArtistByAlbumArtist(artistId)
-            } else {
-                musicDao.getSongsForArtist(artistId)
-            }
-        }.map { entities ->
-            entities.map { it.toSong() }
-        }.flowOn(Dispatchers.IO)
+        // "Group by Album Artist" only collapses the Artists tab; an artist's songs are the
+        // union of their track-artist and album-artist songs in both modes (issues #292/#299).
+        return musicDao.getSongsForArtist(artistId)
+            .map { entities ->
+                entities.map { it.toSong() }
+            }.flowOn(Dispatchers.IO)
     }
 
     override suspend fun getAllUniqueAudioDirectories(): Set<String> = withContext(Dispatchers.IO) {
@@ -1036,6 +1054,14 @@ class MusicRepositoryImpl @Inject constructor(
         return lyricsRepository.getLyrics(song, sourcePreference, forceRefresh)
     }
 
+    override suspend fun getLyricsImmediate(
+        song: Song,
+        sourcePreference: LyricsSourcePreference,
+        forceRefresh: Boolean
+    ): Lyrics? {
+        return lyricsRepository.getLyricsImmediate(song, sourcePreference, forceRefresh)
+    }
+
     override suspend fun getStoredLyrics(song: Song): Pair<Lyrics, String>? {
         return lyricsRepository.getStoredLyrics(song)
     }
@@ -1078,9 +1104,14 @@ class MusicRepositoryImpl @Inject constructor(
     override suspend fun enrichLyricsWithGeminiResult(
         song: Song,
         lyrics: Lyrics,
-        targetLanguage: String
+        targetLanguage: String,
+        forceRefresh: Boolean
     ): Result<Lyrics> {
-        return lyricsRepository.enrichLyricsWithGeminiResult(song, lyrics, targetLanguage)
+        return lyricsRepository.enrichLyricsWithGeminiResult(song, lyrics, targetLanguage, forceRefresh)
+    }
+
+    override suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics {
+        return lyricsRepository.clearGeminiTranslation(song, currentLyrics)
     }
 
     override fun getMusicFolders(storageFilter: StorageFilter): Flow<List<MusicFolder>> {

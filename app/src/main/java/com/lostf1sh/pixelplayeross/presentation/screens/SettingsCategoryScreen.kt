@@ -12,7 +12,10 @@ import androidx.compose.ui.draw.rotate
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.Environment
 import android.os.SystemClock
 import android.text.format.Formatter
@@ -26,9 +29,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -79,6 +80,7 @@ import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Close
@@ -115,6 +117,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
+import com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -131,10 +135,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -176,6 +177,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.LaunchTab
 import com.lostf1sh.pixelplayeross.data.preferences.LibraryNavigationMode
 import com.lostf1sh.pixelplayeross.data.preferences.NavBarStyle
 import com.lostf1sh.pixelplayeross.data.preferences.PreviousButtonBehavior
+import com.lostf1sh.pixelplayeross.data.preferences.SongTapAction
 import com.lostf1sh.pixelplayeross.data.preferences.SwipeToQueueAction
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreference
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreset
@@ -199,6 +201,7 @@ import com.lostf1sh.pixelplayeross.ui.theme.RoundedSans
 import com.lostf1sh.pixelplayeross.presentation.components.rememberModalSheetState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import com.lostf1sh.pixelplayeross.presentation.components.rememberCollapsibleTopBarState
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(
@@ -379,73 +382,20 @@ fun SettingsCategoryScreen(
     val minTopBarHeight = 64.dp + statusBarHeight
     val maxTopBarHeight = if (isLongTitle) 200.dp else 180.dp
 
-    val minTopBarHeightPx = with(density) { minTopBarHeight.toPx() }
-    val maxTopBarHeightPx = with(density) { maxTopBarHeight.toPx() }
-    
+    val topBarState = rememberCollapsibleTopBarState(
+        lazyListState = lazyListState,
+        minHeight = minTopBarHeight,
+        maxHeight = maxTopBarHeight
+    )
+    val collapseFraction = topBarState.collapseFraction
+    val nestedScrollConnection = topBarState.nestedScrollConnection
     val titleMaxLines = if (isLongTitle) 2 else 1
-
-    val topBarHeight = remember(maxTopBarHeightPx) { Animatable(maxTopBarHeightPx) }
-    var collapseFraction by remember { mutableStateOf(0f) }
-
-    LaunchedEffect(topBarHeight.value, maxTopBarHeightPx) {
-        collapseFraction =
-                1f -
-                        ((topBarHeight.value - minTopBarHeightPx) /
-                                        (maxTopBarHeightPx - minTopBarHeightPx))
-                                .coerceIn(0f, 1f)
-    }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                val isScrollingDown = delta < 0
-
-                if (!isScrollingDown &&
-                                (lazyListState.firstVisibleItemIndex > 0 ||
-                                        lazyListState.firstVisibleItemScrollOffset > 0)
-                ) {
-                    return Offset.Zero
-                }
-
-                val previousHeight = topBarHeight.value
-                val newHeight =
-                        (previousHeight + delta).coerceIn(minTopBarHeightPx, maxTopBarHeightPx)
-                val consumed = newHeight - previousHeight
-
-                if (consumed.roundToInt() != 0) {
-                    coroutineScope.launch { topBarHeight.snapTo(newHeight) }
-                }
-
-                val canConsumeScroll = !(isScrollingDown && newHeight == minTopBarHeightPx)
-                return if (canConsumeScroll) Offset(0f, consumed) else Offset.Zero
-            }
-        }
-    }
-
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            val shouldExpand = topBarHeight.value > (minTopBarHeightPx + maxTopBarHeightPx) / 2
-            val canExpand =
-                    lazyListState.firstVisibleItemIndex == 0 &&
-                            lazyListState.firstVisibleItemScrollOffset == 0
-
-            val targetValue =
-                    if (shouldExpand && canExpand) maxTopBarHeightPx else minTopBarHeightPx
-
-            if (topBarHeight.value != targetValue) {
-                coroutineScope.launch {
-                    topBarHeight.animateTo(targetValue, spring(stiffness = Spring.StiffnessMedium))
-                }
-            }
-        }
-    }
 
     Box(
         modifier =
             Modifier.nestedScroll(nestedScrollConnection).fillMaxSize()
     ) {
-        val currentTopBarHeightDp = with(density) { topBarHeight.value.toDp() }
+        val currentTopBarHeightDp = with(density) { topBarState.heightPx.toDp() }
         
         LazyColumn(
             state = lazyListState,
@@ -822,6 +772,14 @@ fun SettingsCategoryScreen(
                                     trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     onClick = { navController.navigateSafely(Screen.PaletteStyle.createRoute()) }
                                 )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.setting_player_cover_background_title),
+                                    subtitle = stringResource(R.string.setting_player_cover_background_subtitle),
+                                    checked = uiState.playerCoverBackground,
+                                    onCheckedChange = settingsViewModel::setPlayerCoverBackground,
+                                    leadingIcon = { Icon(Icons.Rounded.BlurOn, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_appearance_player_cover_background", highlightKey)
+                                )
                                 ThemeSelectorItem(
                                     label = stringResource(R.string.setcat_carousel_style_label),
                                     description = stringResource(R.string.setcat_carousel_style_desc),
@@ -1031,6 +989,74 @@ fun SettingsCategoryScreen(
                                 }
                             }
 
+                            var sourceDialogTarget by remember { mutableStateOf<String?>(null) }
+                            val sourceLabelLast = stringResource(R.string.setcat_bluetooth_autoplay_source_last)
+                            val sourceLabelShuffle = stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle)
+                            val sourceLabelMissing = stringResource(R.string.setcat_bluetooth_autoplay_source_missing)
+                            fun sourceLabel(source: String): String = when {
+                                source == BluetoothAutoPlaySource.SHUFFLE_ALL -> sourceLabelShuffle
+                                BluetoothAutoPlaySource.playlistIdOrNull(source) != null ->
+                                    uiState.bluetoothAutoPlayPlaylists
+                                        .firstOrNull { BluetoothAutoPlaySource.playlist(it.id) == source }
+                                        ?.name ?: sourceLabelMissing
+                                else -> sourceLabelLast
+                            }
+                            sourceDialogTarget?.let { dialogTarget ->
+                                val currentSource = if (dialogTarget == "tile") {
+                                    uiState.qsTilePlaySource
+                                } else {
+                                    uiState.bluetoothAutoPlaySource
+                                }
+                                val sourceOptions = buildList {
+                                    add(BluetoothAutoPlaySource.LAST_QUEUE to stringResource(R.string.setcat_bluetooth_autoplay_source_last))
+                                    add(BluetoothAutoPlaySource.SHUFFLE_ALL to stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle))
+                                    uiState.bluetoothAutoPlayPlaylists.forEach { playlist ->
+                                        add(BluetoothAutoPlaySource.playlist(playlist.id) to playlist.name)
+                                    }
+                                }
+                                AlertDialog(
+                                    onDismissRequest = { sourceDialogTarget = null },
+                                    title = { Text(stringResource(R.string.setcat_bluetooth_autoplay_source_dialog_title)) },
+                                    text = {
+                                        LazyColumn {
+                                            items(sourceOptions, key = { it.first }) { (key, label) ->
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            if (dialogTarget == "tile") {
+                                                                settingsViewModel.setQsTilePlaySource(key)
+                                                            } else {
+                                                                settingsViewModel.setBluetoothAutoPlaySource(key)
+                                                            }
+                                                            sourceDialogTarget = null
+                                                        }
+                                                        .padding(vertical = 8.dp)
+                                                ) {
+                                                    RadioButton(selected = key == currentSource, onClick = null)
+                                                    Text(
+                                                        text = label,
+                                                        modifier = Modifier.padding(start = 12.dp),
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = { sourceDialogTarget = null }) {
+                                            Text(stringResource(android.R.string.cancel))
+                                        }
+                                    }
+                                )
+                            }
+                            val bluetoothAutoPlayPermissionLauncher = rememberLauncherForActivityResult(
+                                ActivityResultContracts.RequestPermission()
+                            ) { granted ->
+                                if (granted) settingsViewModel.setBluetoothAutoPlay(true)
+                            }
                             SettingsSubsection(title = stringResource(R.string.setcat_headphones)) {
                                 SwitchSettingItem(
                                     title = stringResource(R.string.setcat_headphones_resume_title),
@@ -1039,6 +1065,52 @@ fun SettingsCategoryScreen(
                                     onCheckedChange = { settingsViewModel.setResumeOnHeadsetReconnect(it) },
                                     leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) },
                                     modifier = Modifier.settingHighlight("item_playback_headset_resume", highlightKey)
+                                )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.setcat_bluetooth_autoplay_title),
+                                    subtitle = stringResource(R.string.setcat_bluetooth_autoplay_subtitle),
+                                    checked = uiState.bluetoothAutoPlay,
+                                    onCheckedChange = { enabled ->
+                                        val needsPermission = enabled &&
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.BLUETOOTH_CONNECT
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                        if (needsPermission) {
+                                            bluetoothAutoPlayPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                        } else {
+                                            settingsViewModel.setBluetoothAutoPlay(enabled)
+                                        }
+                                    },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay", highlightKey)
+                                )
+                                if (uiState.bluetoothAutoPlay) {
+                                    val sourceSubtitle = sourceLabel(uiState.bluetoothAutoPlaySource)
+                                    SettingsItem(
+                                        title = stringResource(R.string.setcat_bluetooth_autoplay_source_title),
+                                        subtitle = sourceSubtitle,
+                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_playlist_play_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                        onClick = { sourceDialogTarget = "bluetooth" },
+                                        modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay_source", highlightKey)
+                                    )
+                                }
+                            }
+
+                            SettingsSubsection(title = stringResource(R.string.setcat_qs_tile_section)) {
+                                SettingsItem(
+                                    title = stringResource(R.string.setcat_qs_tile_source_title),
+                                    subtitle = sourceLabel(uiState.qsTilePlaySource),
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_play_arrow_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    onClick = { sourceDialogTarget = "tile" },
+                                    modifier = Modifier.settingHighlight("item_playback_qs_tile_source", highlightKey)
+                                )
+                                Text(
+                                    text = stringResource(R.string.setcat_qs_tile_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                                 )
                             }
 
@@ -1071,6 +1143,31 @@ fun SettingsCategoryScreen(
                                         modifier = Modifier.settingHighlight("item_playback_smart_crossfade", highlightKey)
                                     )
                                 }
+                                val playPauseFadeDisabledLabel =
+                                    stringResource(R.string.label_disabled)
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.setcat_play_pause_fade_duration),
+                                    value = uiState.playPauseFadeDurationMs.toFloat(),
+                                    valueRange = 0f..2000f,
+                                    steps = 19,
+                                    onValueChange = {
+                                        settingsViewModel.setPlayPauseFadeDurationMs(it.toInt())
+                                    },
+                                    valueText = { value ->
+                                        if (value <= 0f) {
+                                            playPauseFadeDisabledLabel
+                                        } else {
+                                            context.getString(
+                                                R.string.setcat_play_pause_fade_duration_value,
+                                                value.toInt()
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.settingHighlight(
+                                        "item_playback_play_pause_fade_duration",
+                                        highlightKey
+                                    )
+                                )
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     modifier = Modifier
@@ -1216,6 +1313,38 @@ fun SettingsCategoryScreen(
                                     },
                                     leadingIcon = { Icon(painterResource(R.drawable.rounded_queue_music_24), null, tint = MaterialTheme.colorScheme.secondary) },
                                     modifier = Modifier.settingHighlight("item_behavior_swipe_to_queue", highlightKey)
+                                )
+                                ThemeSelectorItem(
+                                    label = stringResource(R.string.setcat_song_tap_action_title),
+                                    description = stringResource(R.string.setcat_song_tap_action_description),
+                                    options = linkedMapOf(
+                                        SongTapAction.PLAY_NOW.storageKey to
+                                            stringResource(R.string.setcat_song_tap_action_play_now),
+                                        SongTapAction.PLAY_NEXT.storageKey to
+                                            stringResource(R.string.setcat_swipe_to_queue_next),
+                                        SongTapAction.ADD_TO_QUEUE.storageKey to
+                                            stringResource(R.string.setcat_swipe_to_queue_add),
+                                        SongTapAction.ASK.storageKey to
+                                            stringResource(R.string.setcat_song_tap_action_ask)
+                                    ),
+                                    optionDescriptions = mapOf(
+                                        SongTapAction.PLAY_NOW.storageKey to
+                                            stringResource(R.string.setcat_song_tap_action_play_now_description),
+                                        SongTapAction.PLAY_NEXT.storageKey to
+                                            stringResource(R.string.setcat_swipe_to_queue_next_description),
+                                        SongTapAction.ADD_TO_QUEUE.storageKey to
+                                            stringResource(R.string.setcat_swipe_to_queue_add_description),
+                                        SongTapAction.ASK.storageKey to
+                                            stringResource(R.string.setcat_song_tap_action_ask_description)
+                                    ),
+                                    selectedKey = uiState.songTapAction.storageKey,
+                                    onSelectionChanged = { key ->
+                                        settingsViewModel.setSongTapAction(
+                                            SongTapAction.fromStorageKey(key)
+                                        )
+                                    },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_touch_app_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_behavior_song_tap_action", highlightKey)
                                 )
                             }
                             SettingsSubsection(

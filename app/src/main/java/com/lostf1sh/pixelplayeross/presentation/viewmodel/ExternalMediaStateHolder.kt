@@ -261,6 +261,7 @@ class ExternalMediaStateHolder @Inject constructor(
             duration = finalDuration,
             genre = metadata.genre,
             trackNumber = storeTrack ?: metadata.trackNumber ?: 0,
+            isExplicit = metadata.isExplicit,
             year = storeYear ?: metadata.year ?: 0,
             dateAdded = storeDateAddedSeconds ?: (System.currentTimeMillis() / 1000),
             mimeType = mimeType,

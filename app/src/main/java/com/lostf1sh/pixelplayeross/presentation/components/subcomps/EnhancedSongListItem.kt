@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -115,6 +117,8 @@ private class HighlightMorphShape(
  * @param isLoading Whether to show loading shimmer state
  * @param showAlbumArt Whether to show the album art
  * @param albumArtSize Size of the album art thumbnail when shown
+ * @param trackNumber Number in front of the title of a row without album art. 0 leaves its place
+ * empty, so the titles of an album stay aligned; null shows no number at all
  * @param customShape Optional custom shape for the surface
  * @param isSelected Whether this item is selected in multi-selection mode
  * @param isSelectionMode Whether multi-selection mode is active
@@ -133,6 +137,7 @@ fun EnhancedSongListItem(
     isLoading: Boolean = false,
     showAlbumArt: Boolean = true,
     albumArtSize: Dp = 50.dp,
+    trackNumber: Int? = null,
     customShape: androidx.compose.ui.graphics.Shape? = null,
     containerColorOverride: Color? = null,
     isSelected: Boolean = false,
@@ -383,6 +388,16 @@ fun EnhancedSongListItem(
                         }
                     }
                     Spacer(modifier = Modifier.width(14.dp))
+                } else if (trackNumber != null) {
+                    Text(
+                        text = if (trackNumber > 0) trackNumber.toString() else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(min = 24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                 } else {
                     Spacer(modifier = Modifier.width(4.dp))
                 }
@@ -409,13 +424,18 @@ fun EnhancedSongListItem(
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = song.displayArtist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (song.isExplicit) {
+                            ExplicitBadge(tint = contentColor.copy(alpha = 0.7f))
+                        }
+                        Text(
+                            text = song.displayArtist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = contentColor.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 
                 val showPlayingIndicator = isCurrentSong && !isSelectionMode

@@ -21,17 +21,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,7 +56,6 @@ import androidx.core.net.toUri
 import com.lostf1sh.pixelplayeross.BuildConfig
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.SineWaveLine
-import com.lostf1sh.pixelplayeross.ui.theme.ExpTitleTypography
 import com.lostf1sh.pixelplayeross.ui.theme.RoundedSans
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
@@ -71,8 +63,8 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 @Composable
 fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val issuesUrl = "https://github.com/lostf1sh/PixelPlayerOSS/issues"
-    val reportUrl = "https://github.com/lostf1sh/PixelPlayerOSS/issues/new/choose"
+    val issuesUrl = "https://github.com/casha-cashu/PixelPlayerExtended/issues"
+    val reportUrl = "https://github.com/casha-cashu/PixelPlayerExtended/issues/new/choose"
 
     val fabCornerRadius = 18.dp
 
@@ -90,10 +82,18 @@ fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
             item(key = "header") {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = BuildConfig.VERSION_NAME,
+                        text = stringResource(R.string.presentation_batch_g_app_name),
                         fontFamily = RoundedSans,
-                        style = ExpTitleTypography.displaySmall,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        fontFamily = RoundedSans,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     SineWaveLine(
@@ -161,6 +161,26 @@ fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
                 }
             }
 
+            item(key = "section-extended-highlights") {
+                BetaFaqSection(
+                    title = stringResource(R.string.extended_info_highlights_title),
+                    summary = stringResource(R.string.extended_info_highlights_summary),
+                    icon = Icons.Rounded.Whatshot,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    initiallyExpanded = true
+                ) {
+                    BetaBulletList(
+                        items = listOf(
+                            R.string.extended_info_highlight_1,
+                            R.string.extended_info_highlight_2,
+                            R.string.extended_info_highlight_3,
+                            R.string.extended_info_highlight_4,
+                            R.string.extended_info_highlight_5
+                        )
+                    )
+                }
+            }
+
             item(key = "github-shortcut") {
                 GitHubReportCard(
                     onOpenIssues = { launchUrl(context, issuesUrl) },
@@ -168,82 +188,18 @@ fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
                 )
             }
 
-            if (BuildConfig.BUILD_TYPE != "release") {
-                item(key = "section-expect") {
-                    BetaFaqSection(
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_expect_title),
-                        summary = stringResource(R.string.presentation_batch_g_beta_sheet_expect_summary),
-                        icon = Icons.Rounded.Whatshot,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        initiallyExpanded = true
-                    ) {
-                        BetaBulletList(
-                            items = listOf(
-                                R.string.presentation_batch_g_beta_sheet_expect_1,
-                                R.string.presentation_batch_g_beta_sheet_expect_2,
-                                R.string.presentation_batch_g_beta_sheet_expect_3,
-                                R.string.presentation_batch_g_beta_sheet_expect_4
-                            )
-                        )
-                    }
-                }
-            }
-
             item(key = "section-reporting") {
                 BetaFaqSection(
                     title = stringResource(R.string.presentation_batch_g_beta_sheet_report_title),
                     summary = stringResource(R.string.presentation_batch_g_beta_sheet_report_summary),
-                    icon = Icons.Rounded.Search,
+                    icon = Icons.Rounded.BugReport,
                     iconTint = MaterialTheme.colorScheme.secondary
                 ) {
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.Search,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_before_title)
-                    )
                     BetaBulletList(
                         items = listOf(
                             R.string.presentation_batch_g_beta_sheet_before_1,
                             R.string.presentation_batch_g_beta_sheet_before_2,
-                            R.string.presentation_batch_g_beta_sheet_before_3,
                             R.string.presentation_batch_g_beta_sheet_before_4
-                        )
-                    )
-                    BetaSectionDivider()
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.CheckCircle,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_issue_type_title)
-                    )
-                    BetaBulletList(
-                        items = listOf(
-                            R.string.presentation_batch_g_beta_sheet_issue_type_bug,
-                            R.string.presentation_batch_g_beta_sheet_issue_type_feature,
-                            R.string.presentation_batch_g_beta_sheet_issue_type_question
-                        )
-                    )
-                }
-            }
-
-            item(key = "section-bug-report") {
-                BetaFaqSection(
-                    title = stringResource(R.string.presentation_batch_g_beta_sheet_bug_title),
-                    summary = stringResource(R.string.presentation_batch_g_beta_sheet_bug_summary_text),
-                    icon = Icons.Rounded.BugReport,
-                    iconTint = MaterialTheme.colorScheme.error,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                ) {
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.BugReport,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_bug_template_title)
-                    )
-                    BetaFieldList(
-                        items = listOf(
-                            R.string.presentation_batch_g_beta_sheet_bug_summary,
-                            R.string.presentation_batch_g_beta_sheet_bug_expected,
-                            R.string.presentation_batch_g_beta_sheet_bug_actual,
-                            R.string.presentation_batch_g_beta_sheet_bug_steps,
-                            R.string.presentation_batch_g_beta_sheet_bug_frequency,
-                            R.string.presentation_batch_g_beta_sheet_bug_screenshot,
-                            R.string.presentation_batch_g_beta_sheet_bug_logs
                         )
                     )
                     BetaSectionDivider()
@@ -254,64 +210,9 @@ fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
                     BetaFieldList(
                         items = listOf(
                             R.string.presentation_batch_g_beta_sheet_env_version,
-                            R.string.presentation_batch_g_beta_sheet_env_source,
                             R.string.presentation_batch_g_beta_sheet_env_android,
                             R.string.presentation_batch_g_beta_sheet_env_device,
-                            R.string.presentation_batch_g_beta_sheet_env_extra
-                        )
-                    )
-                }
-            }
-
-            item(key = "section-feature") {
-                BetaFaqSection(
-                    title = stringResource(R.string.presentation_batch_g_beta_sheet_feature_title),
-                    summary = stringResource(R.string.presentation_batch_g_beta_sheet_feature_summary),
-                    icon = Icons.Rounded.Highlight,
-                    iconTint = MaterialTheme.colorScheme.primary
-                ) {
-                    BetaFieldList(
-                        items = listOf(
-                            R.string.presentation_batch_g_beta_sheet_feature_problem,
-                            R.string.presentation_batch_g_beta_sheet_feature_solution,
-                            R.string.presentation_batch_g_beta_sheet_feature_alternatives,
-                            R.string.presentation_batch_g_beta_sheet_feature_scope,
-                            R.string.presentation_batch_g_beta_sheet_feature_mockup
-                        )
-                    )
-                }
-            }
-
-            item(key = "section-quality") {
-                BetaFaqSection(
-                    title = stringResource(R.string.presentation_batch_g_beta_sheet_quality_title),
-                    summary = stringResource(R.string.presentation_batch_g_beta_sheet_quality_summary),
-                    icon = Icons.Rounded.Gavel,
-                    iconTint = MaterialTheme.colorScheme.tertiary,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
-                ) {
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.Gavel,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_title_examples_title)
-                    )
-                    BetaBulletList(
-                        items = listOf(
-                            R.string.presentation_batch_g_beta_sheet_title_example_1,
-                            R.string.presentation_batch_g_beta_sheet_title_example_2,
-                            R.string.presentation_batch_g_beta_sheet_title_example_3
-                        )
-                    )
-                    BetaSectionDivider()
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.Warning,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_avoid_title),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                    BetaBulletList(
-                        items = listOf(
-                            R.string.presentation_batch_g_beta_sheet_avoid_1,
-                            R.string.presentation_batch_g_beta_sheet_avoid_2,
-                            R.string.presentation_batch_g_beta_sheet_avoid_3
+                            R.string.presentation_batch_g_beta_sheet_bug_screenshot
                         )
                     )
                     BetaSectionDivider()
@@ -322,42 +223,7 @@ fun BetaInfoBottomSheet(modifier: Modifier = Modifier) {
                     Text(
                         text = stringResource(R.string.presentation_batch_g_beta_sheet_privacy_body),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            item(key = "section-nightly") {
-                BetaFaqSection(
-                    title = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_title),
-                    summary = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_summary),
-                    icon = Icons.Rounded.NightsStay,
-                    iconTint = MaterialTheme.colorScheme.secondary,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                ) {
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.NightsStay,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_title)
-                    )
-                    Text(
-                        text = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_access),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    BetaSectionDivider()
-                    BetaSubsectionHeader(
-                        icon = Icons.Rounded.Cloud,
-                        title = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_report_title)
-                    )
-                    Text(
-                        text = stringResource(R.string.presentation_batch_g_beta_sheet_nightly_report_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

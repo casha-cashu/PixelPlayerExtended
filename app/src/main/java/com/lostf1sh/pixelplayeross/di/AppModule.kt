@@ -30,6 +30,7 @@ import com.lostf1sh.pixelplayeross.data.database.MIGRATION_3_4
 import com.lostf1sh.pixelplayeross.data.database.MIGRATION_4_5
 import com.lostf1sh.pixelplayeross.data.database.MIGRATION_5_6
 import com.lostf1sh.pixelplayeross.data.database.MIGRATION_6_7
+import com.lostf1sh.pixelplayeross.data.database.MIGRATION_7_8
 import com.lostf1sh.pixelplayeross.data.database.GeminiLyricsDao
 import com.lostf1sh.pixelplayeross.data.network.gemini.GeminiLyricsClient
 import com.lostf1sh.pixelplayeross.data.database.MusicDao
@@ -143,6 +144,7 @@ object AppModule {
                 MIGRATION_4_5,
                 MIGRATION_5_6,
                 MIGRATION_6_7,
+                MIGRATION_7_8,
             )
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
 
@@ -272,7 +274,8 @@ object AppModule {
         userPreferencesRepository: UserPreferencesRepository,
         geminiLyricsClient: GeminiLyricsClient,
         geminiLyricsDao: GeminiLyricsDao,
-        externalLyricsClient: com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient
+        externalLyricsClient: com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient,
+        musicDao: MusicDao
     ): LyricsRepository {
         return LyricsRepositoryImpl(
             context = context,
@@ -282,7 +285,8 @@ object AppModule {
             userPreferencesRepository = userPreferencesRepository,
             geminiLyricsClient = geminiLyricsClient,
             geminiLyricsDao = geminiLyricsDao,
-            externalLyricsClient = externalLyricsClient
+            externalLyricsClient = externalLyricsClient,
+            musicDao = musicDao
         )
     }
 
@@ -406,7 +410,7 @@ object AppModule {
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 val requestWithUserAgent = originalRequest.newBuilder()
-                    .header("User-Agent", "PixelPlayerOSS/1.0 (Android; Music Player)")
+                    .header("User-Agent", "PixelPlayerExtended/${BuildConfig.VERSION_NAME} (Android; Music Player)")
                     .build()
                 chain.proceed(requestWithUserAgent)
             }
@@ -466,7 +470,7 @@ object AppModule {
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 val requestWithHeaders = originalRequest.newBuilder()
-                    .header("User-Agent", "PixelPlayerOSS/1.0 (Android; Music Player)")
+                    .header("User-Agent", "PixelPlayerExtended/${BuildConfig.VERSION_NAME} (Android; Music Player)")
                     .header("Accept", "application/json")
                     .build()
                 chain.proceed(requestWithHeaders)

@@ -59,6 +59,16 @@ internal fun sanitizeNavBarCornerRadius(radius: Int): Int =
         radius.coerceIn(MIN_NAV_BAR_CORNER_RADIUS, MAX_NAV_BAR_CORNER_RADIUS)
 
 /**
+ * Length of the volume fade on play/pause. The default keeps the fade the app has always
+ * had; 0 disables it, so play and pause cut the audio instantly.
+ */
+const val DEFAULT_PLAY_PAUSE_FADE_DURATION_MS = 500
+const val MAX_PLAY_PAUSE_FADE_DURATION_MS = 2000
+
+internal fun sanitizePlayPauseFadeDurationMs(durationMs: Int): Int =
+        durationMs.coerceIn(0, MAX_PLAY_PAUSE_FADE_DURATION_MS)
+
+/**
  * Album art quality settings for developer options.
  * Controls maximum resolution for album artwork in player view.
  * Thumbnails in lists always use low resolution for performance.
@@ -180,6 +190,7 @@ constructor(
         val SMART_CROSSFADE_ENABLED = booleanPreferencesKey("smart_crossfade_enabled")
         val HI_FI_MODE_ENABLED = booleanPreferencesKey("hi_fi_mode_enabled")
         val CROSSFADE_DURATION = intPreferencesKey("crossfade_duration")
+        val PLAY_PAUSE_FADE_DURATION = intPreferencesKey("play_pause_fade_duration_ms")
         val PLAYBACK_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("playback_speed")
         val CUSTOM_GENRES = androidx.datastore.preferences.core.stringSetPreferencesKey("custom_genres")
         val CUSTOM_GENRE_ICONS = stringPreferencesKey("custom_genre_icons")
@@ -187,6 +198,9 @@ constructor(
         val IS_SHUFFLE_ON = booleanPreferencesKey("is_shuffle_on")
         val PERSISTENT_SHUFFLE_ENABLED = booleanPreferencesKey("persistent_shuffle_enabled")
         val RESUME_ON_HEADSET_RECONNECT = booleanPreferencesKey("resume_on_headset_reconnect")
+        val BLUETOOTH_AUTOPLAY = booleanPreferencesKey("bluetooth_autoplay")
+        val BLUETOOTH_AUTOPLAY_SOURCE = stringPreferencesKey("bluetooth_autoplay_source")
+        val QS_TILE_PLAY_SOURCE = stringPreferencesKey("qs_tile_play_source")
         val SHOW_QUEUE_HISTORY = booleanPreferencesKey("show_queue_history")
         val PLAYBACK_QUEUE_SNAPSHOT = stringPreferencesKey("playback_queue_snapshot_v1")
         val FULL_PLAYER_SHOW_FILE_INFO = booleanPreferencesKey("full_player_show_file_info")
@@ -248,6 +262,7 @@ constructor(
         val LYRICS_SOURCE_PREFERENCE = stringPreferencesKey("lyrics_source_preference")
         val AUTO_SCAN_LRC_FILES = booleanPreferencesKey("auto_scan_lrc_files")
         val EXTERNAL_LYRICS_ENABLED = booleanPreferencesKey("external_lyrics_enabled")
+        val ENABLED_ONLINE_LYRICS_PROVIDERS = stringSetPreferencesKey("enabled_online_lyrics_providers")
         val EXTERNAL_ARTIST_IMAGES_ENABLED = booleanPreferencesKey("external_artist_images_enabled")
 
         val ALBUM_ART_QUALITY = stringPreferencesKey("album_art_quality")
@@ -259,6 +274,7 @@ constructor(
         val AUTOPLAY_ON_SKIP = booleanPreferencesKey("autoplay_on_skip")
         val PREVIOUS_BUTTON_BEHAVIOR = stringPreferencesKey("previous_button_behavior")
         val SWIPE_TO_QUEUE_ACTION = stringPreferencesKey("swipe_to_queue_action")
+        val SONG_TAP_ACTION = stringPreferencesKey("song_tap_action")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val ADVANCED_PERFORMANCE_DIAGNOSTICS_ENABLED =
             booleanPreferencesKey("advanced_performance_diagnostics_enabled")
@@ -274,6 +290,9 @@ constructor(
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val GEMINI_LYRICS_ENABLED = booleanPreferencesKey("gemini_lyrics_enabled")
         val GEMINI_MODEL = stringPreferencesKey("gemini_model")
+        val GEMINI_LYRICS_SEND_AUDIO = booleanPreferencesKey("gemini_lyrics_send_audio")
+        val GEMINI_LYRICS_GOOGLE_SEARCH = booleanPreferencesKey("gemini_lyrics_google_search")
+        val GEMINI_LYRICS_THINKING_LEVEL = stringPreferencesKey("gemini_lyrics_thinking_level")
 
         val IS_GENRE_GRID_VIEW = booleanPreferencesKey("is_genre_grid_view")
 
@@ -406,6 +425,21 @@ constructor(
     suspend fun setCrossfadeDuration(duration: Int) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.CROSSFADE_DURATION] = duration.coerceIn(1000, 12000)
+        }
+    }
+
+    val playPauseFadeDurationMsFlow: Flow<Int> =
+            dataStore.data.map { preferences ->
+                sanitizePlayPauseFadeDurationMs(
+                    preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION]
+                        ?: DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
+                )
+            }.distinctUntilChanged()
+
+    suspend fun setPlayPauseFadeDurationMs(durationMs: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION] =
+                sanitizePlayPauseFadeDurationMs(durationMs)
         }
     }
 
@@ -818,6 +852,54 @@ constructor(
         com.lostf1sh.pixelplayeross.data.network.gemini.GeminiLyricsClient.normalizeModelName(raw)
     }
 
+    val geminiLyricsSendAudioFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.GEMINI_LYRICS_SEND_AUDIO] ?: false
+    }
+
+    suspend fun setGeminiLyricsSendAudio(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_SEND_AUDIO] = enabled
+        }
+    }
+
+    val geminiLyricsGoogleSearchFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.GEMINI_LYRICS_GOOGLE_SEARCH] ?: false
+    }
+
+    suspend fun setGeminiLyricsGoogleSearch(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_GOOGLE_SEARCH] = enabled
+        }
+    }
+
+    val geminiLyricsThinkingLevelFlow: Flow<String> = dataStore.data.map { preferences ->
+        com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.normalize(
+            preferences[PreferencesKeys.GEMINI_LYRICS_THINKING_LEVEL]
+        )
+    }
+
+    suspend fun setGeminiLyricsThinkingLevel(level: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_THINKING_LEVEL] =
+                com.lostf1sh.pixelplayeross.data.network.gemini.GeminiThinkingLevel.normalize(level)
+        }
+    }
+
+    val enabledOnlineLyricsProvidersFlow: Flow<Set<String>> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS]
+            ?: com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS
+    }
+
+    suspend fun setOnlineLyricsProviderEnabled(providerId: String, enabled: Boolean) {
+        dataStore.edit { preferences ->
+            val current = (preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS]
+                ?: com.lostf1sh.pixelplayeross.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS)
+                .toMutableSet()
+            if (enabled) current.add(providerId) else current.remove(providerId)
+            preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS] = current
+        }
+    }
+
     suspend fun setGeminiModel(model: String) {
         dataStore.edit { preferences ->
             val trimmed = model.trim()
@@ -1094,6 +1176,23 @@ constructor(
             dataStore.data.map { preferences ->
                 preferences[PreferencesKeys.RESUME_ON_HEADSET_RECONNECT] ?: false
             }
+
+    val bluetoothAutoPlayFlow: Flow<Boolean> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY] ?: false
+            }.distinctUntilChanged()
+
+    val bluetoothAutoPlaySourceFlow: Flow<String> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY_SOURCE]?.takeIf { it.isNotBlank() }
+                    ?: BluetoothAutoPlaySource.LAST_QUEUE
+            }.distinctUntilChanged()
+
+    val qsTilePlaySourceFlow: Flow<String> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.QS_TILE_PLAY_SOURCE]?.takeIf { it.isNotBlank() }
+                    ?: BluetoothAutoPlaySource.LAST_QUEUE
+            }.distinctUntilChanged()
 
     val showQueueHistoryFlow: Flow<Boolean> =
             dataStore.data.map { preferences ->
@@ -1565,8 +1664,11 @@ constructor(
     }
 
     companion object {
-        /** Default character delimiters for splitting multi-artist tags */
-        val DEFAULT_ARTIST_DELIMITERS = listOf("/", ";", ",", "+", "&")
+        /**
+         * Default character delimiters for splitting multi-artist tags. "•" is Navidrome's
+         * default artist joiner.
+         */
+        val DEFAULT_ARTIST_DELIMITERS = listOf("/", ";", ",", "+", "&", "•")
         /** Default word-based delimiters (matched case-insensitively with whitespace boundaries) */
         val DEFAULT_ARTIST_WORD_DELIMITERS = listOf("featuring", "feat.", "feat", "ft.", "ft", "vs.", "vs", "versus", "with", "prod.", "prod")
         const val DEFAULT_ALBUM_ART_CACHE_LIMIT_MB = 200
@@ -1657,6 +1759,24 @@ constructor(
     suspend fun setKeepScreenAwakeWhilePlaying(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.KEEP_SCREEN_AWAKE_WHILE_PLAYING] = enabled
+        }
+    }
+
+    suspend fun setBluetoothAutoPlaySource(source: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY_SOURCE] = source
+        }
+    }
+
+    suspend fun setQsTilePlaySource(source: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.QS_TILE_PLAY_SOURCE] = source
+        }
+    }
+
+    suspend fun setBluetoothAutoPlay(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY] = enabled
         }
     }
 
@@ -2155,6 +2275,17 @@ constructor(
     suspend fun setSwipeToQueueAction(action: SwipeToQueueAction) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.SWIPE_TO_QUEUE_ACTION] = action.storageKey
+        }
+    }
+
+    val songTapActionFlow: Flow<SongTapAction> =
+        dataStore.data.map { preferences ->
+            SongTapAction.fromStorageKey(preferences[PreferencesKeys.SONG_TAP_ACTION])
+        }.distinctUntilChanged()
+
+    suspend fun setSongTapAction(action: SongTapAction) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SONG_TAP_ACTION] = action.storageKey
         }
     }
 

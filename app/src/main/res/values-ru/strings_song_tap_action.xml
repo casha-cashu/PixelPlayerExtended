@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setcat_song_tap_action_title">Нажатие на трек</string>
+    <string name="setcat_song_tap_action_description">Что происходит при нажатии на трек в списке, когда другой трек воспроизводится или на паузе.</string>
+    <string name="setcat_song_tap_action_play_now">Воспроизвести сейчас</string>
+    <string name="setcat_song_tap_action_play_now_description">Заменяет очередь и сразу запускает выбранный трек.</string>
+    <string name="setcat_song_tap_action_ask">Спрашивать</string>
+    <string name="setcat_song_tap_action_ask_description">Каждый раз показывать выбор из трёх действий при нажатии на трек.</string>
+</resources>

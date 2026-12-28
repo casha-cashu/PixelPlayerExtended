@@ -60,6 +60,7 @@ import com.lostf1sh.pixelplayeross.data.model.BackgroundVocals
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import com.lostf1sh.pixelplayeross.data.model.SyncedLine
 import com.lostf1sh.pixelplayeross.data.model.SyncedWord
+import com.lostf1sh.pixelplayeross.data.model.hasRealWordTimings
 import kotlinx.coroutines.flow.Flow
 import timber.log.Timber
 
@@ -71,6 +72,19 @@ import kotlin.math.max
 import kotlin.math.sin
 
 object MultiLangRomanizer {
+    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val JAPANESE_N_BEFORE_BP_REGEX = Regex("n(?=[bp])")
+
+    private val katakanaTransliterator: ThreadLocal<Any?> = ThreadLocal.withInitial {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                android.icu.text.Transliterator.getInstance("Katakana-Latin; Lower")
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
+
     private val kuromojiTokenizer: Tokenizer? by lazy {
         try {
             Thread.currentThread().contextClassLoader = MultiLangRomanizer::class.java.classLoader
@@ -232,19 +246,19 @@ object MultiLangRomanizer {
                 kataBuf.append(kata)
             }
 
-            val katakanaText = kataBuf.toString().replace("\\s+".toRegex(), " ").trim()
+            val katakanaText = kataBuf.toString().replace(WHITESPACE_REGEX, " ").trim()
 
             val latin = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                android.icu.text.Transliterator
-                    .getInstance("Katakana-Latin; Lower")
-                    .transliterate(katakanaText)
+                (katakanaTransliterator.get() as? android.icu.text.Transliterator)
+                    ?.transliterate(katakanaText)
+                    ?: katakanaText
             } else {
                 katakanaText
             }
 
             latin
-                .replace(Regex("n(?=[bp])"), "m")
-                .replace(Regex("\\s+"), " ")
+                .replace(JAPANESE_N_BEFORE_BP_REGEX, "m")
+                .replace(WHITESPACE_REGEX, " ")
                 .trim()
 
         } catch (e: Throwable) {
@@ -687,12 +701,13 @@ object LyricsUtils {
      * @param lyricsText The raw lyrics text to process.
      * @return A [Lyrics] object with either the 'plain' or 'synced' list populated.
      */
-    fun parseLyrics(lyricsText: String?): Lyrics {
+    fun parseLyrics(lyricsText: String?, includeRomanization: Boolean = true): Lyrics {
         if (lyricsText.isNullOrEmpty()) {
             return Lyrics(plain = emptyList(), synced = emptyList())
         }
 
-        val entireLyricsHasKana = lyricsText.any { it in '\u3040'..'\u309F' || it in '\u30A0'..'\u30FF' }
+        val entireLyricsHasKana = includeRomanization &&
+            lyricsText.any { it in '\u3040'..'\u309F' || it in '\u30A0'..'\u30FF' }
 
         // Files written on macOS and iOS often store Vietnamese and other accented text
         // decomposed, with each tone mark as its own code point that a timed token can cut off.
@@ -700,7 +715,7 @@ object LyricsUtils {
         if (looksLikeTtmlDocument(normalizedInput)) {
             val converted = TtmlLyricsParser.parseToEnhancedLrc(normalizedInput)
                 ?: return Lyrics(plain = emptyList(), synced = emptyList())
-            return parseLyrics(converted)
+            return parseLyrics(converted, includeRomanization)
         }
 
         if (looksLikeKugouFormat(normalizedInput)) {
@@ -818,8 +833,13 @@ object LyricsUtils {
 
         return if (isSynced && syncedLines.isNotEmpty()) {
             val sortedSyncedLines = syncedLines.sortedBy { it.time }
-            val pairedLines = pairTranslationLines(sortedSyncedLines).map { line ->
-                line.copy(romanization = MultiLangRomanizer.romanizeLine(line.line, entireLyricsHasKana))
+            val rawPairedLines = pairTranslationLines(sortedSyncedLines)
+            val pairedLines = if (includeRomanization) {
+                rawPairedLines.map { line ->
+                    line.copy(romanization = MultiLangRomanizer.romanizeLine(line.line, entireLyricsHasKana))
+                }
+            } else {
+                rawPairedLines
             }
             val plainVersion = pairedLines.map { line ->
                 buildString {
@@ -1314,28 +1334,51 @@ private fun stripFormatCharacters(value: String): String {
     }
 }
 
+fun resolveLyricsProviderName(remoteProvider: String?): String =
+    remoteProvider?.trim()?.takeIf { it.isNotEmpty() } ?: "LRCLIB"
+
+fun resolveLyricsProviderUri(providerName: String?): String? {
+    val name = providerName?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    return when {
+        name.isEmpty() || name == "lrclib" -> "https://lrclib.net/"
+        "better lyrics" in name -> "https://lyrics-api.boidu.dev/"
+        "lyricsplus" in name -> "https://lyricsplus.binimum.org/"
+        "binimum" in name -> "https://lyrics-api.binimum.org/"
+        "lrcmux" in name -> "https://lrcmux.dev/"
+        "paxsenix" in name -> "https://lyrics.paxsenix.org/"
+        else -> null
+    }
+}
+
 @Composable
 fun ProviderText(
     providerText: String,
-    uri: String,
+    uri: String?,
     modifier: Modifier = Modifier,
+    providerName: String = "LRCLIB",
     textAlign: TextAlign? = null,
     accentColor: Color? = null
 ) {
-    val uriHandler = LocalUriHandler.current
     val linkColor = accentColor ?: MaterialTheme.colorScheme.primary
     val textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val safeUri = uri?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
     val annotatedString = buildAnnotatedString {
         withStyle(style = SpanStyle(color = textColor)) {
             append(providerText)
         }
-        withLink(
-            LinkAnnotation.Url(
-                url = uri,
-                styles = TextLinkStyles(style = SpanStyle(color = linkColor))
-            )
-        ) {
-            append(" LRCLIB")
+        if (safeUri != null) {
+            withLink(
+                LinkAnnotation.Url(
+                    url = safeUri,
+                    styles = TextLinkStyles(style = SpanStyle(color = linkColor))
+                )
+            ) {
+                append(" $providerName")
+            }
+        } else {
+            withStyle(style = SpanStyle(color = linkColor)) {
+                append(" $providerName")
+            }
         }
     }
 

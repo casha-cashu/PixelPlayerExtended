@@ -143,9 +143,10 @@ class MetadataEditStateHolder @Inject constructor(
                 result.updatedAlbumArtUri ?: song.albumArtUriString
             }
             
+            val hadPreviousLyrics = !song.lyrics.isNullOrBlank()
             if (normalizedLyrics != null) {
                 musicRepository.updateLyrics(resolvedSongId, normalizedLyrics)
-            } else {
+            } else if (hadPreviousLyrics) {
                 musicRepository.resetLyrics(resolvedSongId)
             }
 
@@ -155,7 +156,7 @@ class MetadataEditStateHolder @Inject constructor(
                 album = newAlbum,
                 albumArtist = newAlbumArtist.trim().takeIf { it.isNotBlank() },
                 genre = newGenre,
-                lyrics = normalizedLyrics,
+                lyrics = if (normalizedLyrics != null || hadPreviousLyrics) normalizedLyrics else song.lyrics,
                 trackNumber = newTrackNumber,
                 discNumber = newDiscNumber,
                 albumArtUriString = refreshedAlbumArtUri,

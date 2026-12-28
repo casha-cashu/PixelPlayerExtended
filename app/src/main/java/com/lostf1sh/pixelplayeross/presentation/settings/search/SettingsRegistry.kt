@@ -336,6 +336,60 @@ object SettingsRegistry {
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf("reset lyrics", "imported lyrics", "clear", "remove", "delete lyrics")
             ),
+            SettingSpec(
+                id = "gemini_api_key",
+                itemKey = "item_gemini_api_key",
+                titleRes = R.string.setcat_gemini_api_key_title,
+                subtitleRes = R.string.setcat_gemini_api_key_not_configured,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("gemini", "api key", "ai", "translate", "translation", "romanization")
+            ),
+            SettingSpec(
+                id = "gemini_model",
+                itemKey = "item_gemini_model",
+                titleRes = R.string.setcat_gemini_model_title,
+                subtitleRes = R.string.setcat_gemini_model_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("gemini", "model", "ai", "helium", "hydrogen", "flash")
+            ),
+            SettingSpec(
+                id = "gemini_send_audio",
+                itemKey = "item_gemini_send_audio",
+                titleRes = R.string.setcat_gemini_send_audio_title,
+                subtitleRes = R.string.setcat_gemini_send_audio_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("gemini", "audio", "upload", "tempo", "vocals", "singable", "translation"),
+                getValue = { it.geminiLyricsSendAudio },
+                onToggle = { viewModel, checked -> viewModel.setGeminiLyricsSendAudio(checked) }
+            ),
+            SettingSpec(
+                id = "gemini_google_search",
+                itemKey = "item_gemini_google_search",
+                titleRes = R.string.setcat_gemini_google_search_title,
+                subtitleRes = R.string.setcat_gemini_google_search_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("gemini", "google search", "web search", "grounding", "429", "quota", "translation"),
+                getValue = { it.geminiLyricsGoogleSearch },
+                onToggle = { viewModel, checked -> viewModel.setGeminiLyricsGoogleSearch(checked) }
+            ),
+            SettingSpec(
+                id = "gemini_thinking_level",
+                itemKey = "item_gemini_thinking_level",
+                titleRes = R.string.setcat_gemini_thinking_level_title,
+                subtitleRes = R.string.setcat_gemini_thinking_level_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("gemini", "reasoning", "thinking", "speed", "minimal", "low", "medium", "high", "ризонинг", "размышления")
+            ),
 
             // --- ACCOUNTS (grouped under Library) ---
             SettingSpec(
@@ -472,6 +526,18 @@ object SettingsRegistry {
                 subscreenRoute = Screen.SettingsCategory.createRoute("appearance"),
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf("player theme", "album art", "dynamic colors", "now playing")
+            ),
+            SettingSpec(
+                id = "appearance_player_cover_background",
+                itemKey = "item_appearance_player_cover_background",
+                titleRes = R.string.setting_player_cover_background_title,
+                subtitleRes = R.string.setting_player_cover_background_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.SettingsCategory.createRoute("appearance"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "cover", "artwork", "backdrop", "background", "now playing", "размытие", "обложка", "фон"),
+                getValue = { it.playerCoverBackground },
+                onToggle = { viewModel, checked -> viewModel.setPlayerCoverBackground(checked) }
             ),
             SettingSpec(
                 id = "appearance_show_player_file_info",
@@ -677,6 +743,18 @@ object SettingsRegistry {
                 onToggle = { viewModel, checked -> viewModel.setResumeOnHeadsetReconnect(checked) }
             ),
             SettingSpec(
+                id = "playback_bluetooth_autoplay",
+                itemKey = "item_playback_bluetooth_autoplay",
+                titleRes = R.string.setcat_bluetooth_autoplay_title,
+                subtitleRes = R.string.setcat_bluetooth_autoplay_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("bluetooth", "autoplay", "auto play", "connect", "car", "headphones", "speaker"),
+                getValue = { it.bluetoothAutoPlay },
+                onToggle = { viewModel, checked -> viewModel.setBluetoothAutoPlay(checked) }
+            ),
+            SettingSpec(
                 id = "playback_crossfade",
                 itemKey = "item_playback_crossfade",
                 titleRes = R.string.setcat_crossfade_label,
@@ -709,6 +787,19 @@ object SettingsRegistry {
                 keywordsStatic = listOf("smart", "crossfade", "bpm", "tempo", "beat", "dj", "blend"),
                 getValue = { it.smartCrossfadeEnabled },
                 onToggle = { viewModel, checked -> viewModel.setSmartCrossfadeEnabled(checked) }
+            ),
+            SettingSpec(
+                id = "playback_play_pause_fade_duration",
+                itemKey = "item_playback_play_pause_fade_duration",
+                titleRes = R.string.setcat_play_pause_fade_duration,
+                subtitleRes = R.string.setcat_play_pause_fade_duration_desc,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf(
+                    "fade", "fade in", "fade out", "play", "pause", "volume",
+                    "disable fade", "instant", "duration"
+                )
             ),
             SettingSpec(
                 id = "playback_speed",
@@ -839,6 +930,19 @@ object SettingsRegistry {
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf(
                     "swipe", "gesture", "queue", "add to queue", "play next", "song list", "playlist"
+                )
+            ),
+            SettingSpec(
+                id = "behavior_song_tap_action",
+                itemKey = "item_behavior_song_tap_action",
+                titleRes = R.string.setcat_song_tap_action_title,
+                subtitleRes = R.string.setcat_song_tap_action_description,
+                category = SettingsCategory.BEHAVIOR,
+                subscreenRoute = Screen.SettingsCategory.createRoute("behavior"),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf(
+                    "tap", "song tap", "play now", "play next", "add to queue", "ask",
+                    "queue", "song list", "playlist"
                 )
             ),
             SettingSpec(

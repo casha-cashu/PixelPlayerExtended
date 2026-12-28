@@ -114,7 +114,8 @@ object NavidromeResponseParser {
             path = json.optString("path", ""),
             size = json.optLong("size", 0).takeIf { it > 0 },
             playCount = json.optInt("playCount", 0),
-            created = parseTimestamp(json.optString("created"))
+            created = parseTimestamp(json.optString("created")),
+            isExplicit = json.optString("explicitStatus") == "explicit"
         )
     }
 
