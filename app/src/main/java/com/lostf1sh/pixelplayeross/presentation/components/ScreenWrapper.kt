@@ -44,11 +44,12 @@ fun ScreenWrapper(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     content: @Composable () -> Unit
 ) {
+    val blurPreferences by playerViewModel.blurPreferences.collectAsStateWithLifecycle()
     ScreenSurface(
         navController = navController,
-        playerViewModel = playerViewModel,
         modifier = modifier,
         animatedVisibilityScope = animatedVisibilityScope,
+        navigationBlur = blurPreferences.navigationBlurActive,
         content = content
     )
 }
@@ -56,9 +57,9 @@ fun ScreenWrapper(
 @Composable
 internal fun ScreenSurface(
     navController: NavController,
-    playerViewModel: PlayerViewModel,
     modifier: Modifier = Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    navigationBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -99,8 +100,6 @@ internal fun ScreenSurface(
     // previousBackStackEntry is a plain property; reading currentBackStackEntry makes Compose
     // re-read it whenever the back stack changes.
     val previousEntryId = navController.previousBackStackEntry?.id.also { _ -> currentBackStackEntry }
-    val blurPreferences by playerViewModel.blurPreferences.collectAsStateWithLifecycle()
-    val navigationBlur = blurPreferences.navigationBlurActive
     val blurEffectCache = remember { BlurEffectCache() }
     val shouldDim = myEntry != null && previousEntryId == myEntry.id
 

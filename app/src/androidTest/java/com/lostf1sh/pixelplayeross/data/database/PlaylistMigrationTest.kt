@@ -49,6 +49,56 @@ class PlaylistMigrationTest {
         }
     }
 
+    @Test
+    @Throws(IOException::class)
+    fun migrationFromEightToNineAddsCueWindowColumns() {
+        migrationHelper.createDatabase(CUE_DATABASE_NAME, 8).apply {
+            execSQL("INSERT INTO artists (id, name, track_count) VALUES (1, 'Artist', 1)")
+            execSQL(
+                "INSERT INTO albums (id, title, artist_name, artist_id, song_count, date_added, year) " +
+                    "VALUES (1, 'Album', 'Artist', 1, 1, 1000, 2026)"
+            )
+            execSQL(
+                "INSERT INTO songs (" +
+                    "id, title, artist_name, artist_id, album_name, album_id, " +
+                    "content_uri_string, duration, file_path, parent_directory_path" +
+                    ") VALUES (" +
+                    "10, 'Track', 'Artist', 1, 'Album', 1, " +
+                    "'content://media/10', 180000, '/music/a.flac', '/music')"
+            )
+            close()
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            name = CUE_DATABASE_NAME,
+            version = 9,
+            validateDroppedTables = true,
+            MIGRATION_8_9,
+        ).use { database ->
+            database.query("SELECT cue_start_ms, cue_end_ms FROM songs WHERE id = 10").use { cursor ->
+                assertThat(cursor.moveToFirst()).isTrue()
+                assertThat(cursor.isNull(0)).isTrue()
+                assertThat(cursor.isNull(1)).isTrue()
+            }
+
+            database.execSQL(
+                "INSERT INTO songs (" +
+                    "id, title, artist_name, artist_id, album_name, album_id, " +
+                    "content_uri_string, duration, file_path, parent_directory_path, " +
+                    "cue_start_ms, cue_end_ms" +
+                    ") VALUES (" +
+                    "11, 'Cue Track', 'Artist', 1, 'Album', 1, " +
+                    "'content://media/11', 60000, '/music/a.flac', '/music', 0, 60000)"
+            )
+
+            database.query("SELECT cue_start_ms, cue_end_ms FROM songs WHERE id = 11").use { cursor ->
+                assertThat(cursor.moveToFirst()).isTrue()
+                assertThat(cursor.getLong(0)).isEqualTo(0L)
+                assertThat(cursor.getLong(1)).isEqualTo(60000L)
+            }
+        }
+    }
+
     private fun SupportSQLiteDatabase.playlistSongIds(playlistId: String): List<String> {
         return query(
             "SELECT song_id FROM playlist_songs WHERE playlist_id = ? ORDER BY sort_order",
@@ -62,5 +112,6 @@ class PlaylistMigrationTest {
 
     private companion object {
         const val DATABASE_NAME = "playlist-migration-test"
+        const val CUE_DATABASE_NAME = "cue-migration-test"
     }
 }
