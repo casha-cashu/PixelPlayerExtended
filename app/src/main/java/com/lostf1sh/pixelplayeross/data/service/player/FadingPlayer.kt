@@ -44,6 +44,8 @@ class FadingPlayer(
     private val scope: CoroutineScope,
     private val onPauseOrStopRequested: () -> Unit = {},
     private val fadeDurationMsProvider: () -> Int = { DEFAULT_PLAY_PAUSE_FADE_DURATION_MS },
+    private val playFadeDurationMsProvider: () -> Int = fadeDurationMsProvider,
+    private val pauseFadeDurationMsProvider: () -> Int = fadeDurationMsProvider,
 ) : ForwardingPlayer(innerPlayer) {
 
     private var fadeJob: Job? = null
@@ -124,7 +126,7 @@ class FadingPlayer(
         if (fadeJob?.isActive == true) logicalVolume else innerPlayer.volume
 
     override fun play() {
-        val fadeDurationMs = fadeDurationMsProvider().coerceAtLeast(0)
+        val fadeDurationMs = playFadeDurationMsProvider().coerceAtLeast(0)
         val targetVolume = settledVolume()
         fadeJob?.cancel()
         logicalVolume = targetVolume
@@ -155,7 +157,7 @@ class FadingPlayer(
 
     override fun pause() {
         onPauseOrStopRequested()
-        val fadeDurationMs = fadeDurationMsProvider().coerceAtLeast(0)
+        val fadeDurationMs = pauseFadeDurationMsProvider().coerceAtLeast(0)
         val settledVolume = settledVolume()
         fadeJob?.cancel()
         logicalVolume = settledVolume

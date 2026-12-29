@@ -7,6 +7,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import com.lostf1sh.pixelplayeross.data.service.player.visualizer.PcmTap
 import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -26,6 +27,7 @@ import kotlin.math.roundToLong
 class EqualizerAudioSink(
     sink: AudioSink,
     private val settings: StateFlow<AudioEffectsSettings>,
+    private val visualizerTap: PcmTap? = null,
 ) : ForwardingAudioSink(sink) {
 
     private val dsp = EqualizerDsp()
@@ -45,11 +47,16 @@ class EqualizerAudioSink(
         encoding = if (isPcm) inputFormat.pcmEncoding else C.ENCODING_INVALID
         channelCount = inputFormat.channelCount
         if (isPcm) dsp.configure(inputFormat.sampleRate, channelCount)
+        visualizerTap?.configure(inputFormat.sampleRate, channelCount, encoding)
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
-        val forwarded = if (buffer === pendingInput) pendingForwarded!! else prepare(buffer)
+        val forwarded = if (buffer === pendingInput) {
+            pendingForwarded!!
+        } else {
+            prepare(buffer).also { visualizerTap?.write(it, presentationTimeUs) }
+        }
         pendingInput = buffer
         pendingForwarded = forwarded
         if (!super.handleBuffer(forwarded, presentationTimeUs, encodedAccessUnitCount)) return false
@@ -59,14 +66,27 @@ class EqualizerAudioSink(
         return true
     }
 
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val positionUs = super.getCurrentPositionUs(sourceEnded)
+        visualizerTap?.onPosition(positionUs)
+        return positionUs
+    }
+
     override fun flush() {
         super.flush()
         clearPending()
+        visualizerTap?.flush()
     }
 
     override fun reset() {
         super.reset()
         clearPending()
+        visualizerTap?.flush()
+    }
+
+    override fun release() {
+        super.release()
+        visualizerTap?.release()
     }
 
     private fun clearPending() {

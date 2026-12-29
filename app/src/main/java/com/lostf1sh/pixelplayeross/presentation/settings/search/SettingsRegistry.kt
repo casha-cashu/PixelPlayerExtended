@@ -791,15 +791,70 @@ object SettingsRegistry {
             SettingSpec(
                 id = "playback_play_pause_fade_duration",
                 itemKey = "item_playback_play_pause_fade_duration",
-                titleRes = R.string.setcat_play_pause_fade_duration,
-                subtitleRes = R.string.setcat_play_pause_fade_duration_desc,
+                titleRes = R.string.setcat_play_fade_duration,
+                subtitleRes = R.string.setcat_play_fade_duration_desc,
                 category = SettingsCategory.PLAYBACK,
                 subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf(
-                    "fade", "fade in", "fade out", "play", "pause", "volume",
+                    "fade", "fade in", "play", "volume",
                     "disable fade", "instant", "duration"
                 )
+            ),
+            SettingSpec(
+                id = "playback_pause_fade_duration",
+                itemKey = "item_playback_pause_fade_duration",
+                titleRes = R.string.setcat_pause_fade_duration,
+                subtitleRes = R.string.setcat_pause_fade_duration_desc,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf(
+                    "fade", "fade out", "pause", "volume",
+                    "disable fade", "instant", "duration"
+                )
+            ),
+            SettingSpec(
+                id = "lyrics_always_keep_screen_on",
+                itemKey = "item_lyrics_always_keep_screen_on",
+                titleRes = R.string.lyrics_always_keep_screen_on_title,
+                subtitleRes = R.string.lyrics_always_keep_screen_on_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("screen", "awake", "keep", "lyrics", "timeout", "display"),
+                getValue = { it.lyricsAlwaysKeepScreenOn },
+                onToggle = { viewModel, checked -> viewModel.setLyricsAlwaysKeepScreenOn(checked) }
+            ),
+            SettingSpec(
+                id = "appearance_visualizer",
+                itemKey = "item_appearance_visualizer",
+                titleRes = R.string.visualizer_title,
+                subtitleRes = R.string.visualizer_open_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.VisualizerSettings.route,
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("visualizer", "bars", "wave", "ring", "aurora", "particles", "shapes", "spectrum")
+            ),
+            SettingSpec(
+                id = "appearance_home_sections",
+                itemKey = "item_appearance_home_sections",
+                titleRes = R.string.home_sections_title,
+                subtitleRes = R.string.home_sections_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.HomeSectionsSettings.route,
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("home", "sections", "order", "hide", "show", "reorder", "layout")
+            ),
+            SettingSpec(
+                id = "playback_surround_downmix",
+                itemKey = "item_playback_surround_downmix",
+                titleRes = R.string.surround_downmix_title,
+                subtitleRes = R.string.surround_downmix_desc,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("surround", "5.1", "7.1", "downmix", "stereo", "volume", "limiter", "loudness")
             ),
             SettingSpec(
                 id = "playback_speed",

@@ -64,6 +64,10 @@ import com.lostf1sh.pixelplayeross.presentation.screens.DuplicateSongsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.SettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.SettingsCategoryScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.EqualizerScreen
+import com.lostf1sh.pixelplayeross.presentation.screens.HomeSectionsSettingsScreen
+import com.lostf1sh.pixelplayeross.presentation.screens.ThemePresetSettingsScreen
+import com.lostf1sh.pixelplayeross.presentation.visualizer.VisualizerScreen
+import com.lostf1sh.pixelplayeross.presentation.visualizer.VisualizerSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlaylistViewModel
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.RecapViewModel
@@ -693,6 +697,58 @@ fun AppNavigation(
             ) {
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
                     CloudDownloadsScreen(onBack = { navController.popBackStack() })
+                }
+            }
+            composable(
+                Screen.Visualizer.route,
+                enterTransition = { fadeIn(tween(220)) },
+                exitTransition = { fadeOut(tween(220)) },
+                popEnterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(220)) },
+            ) {
+                VisualizerScreen(
+                    onBackClick = { navController.popBackStack() },
+                    playerViewModel = playerViewModel
+                )
+            }
+            composable(
+                Screen.VisualizerSettings.route,
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    VisualizerSettingsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onOpenVisualizer = { navController.navigateSafely(Screen.Visualizer.route) }
+                    )
+                }
+            }
+            composable(
+                Screen.ThemePresetSettings.route,
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    ThemePresetSettingsScreen(
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable(
+                Screen.HomeSectionsSettings.route,
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) {
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    HomeSectionsSettingsScreen(
+                        onBackClick = { navController.popBackStack() }
+                    )
                 }
             }
             composable(

@@ -100,6 +100,9 @@ data class SettingsUiState(
     val bitPerfectUsbOutputSupported: Boolean = false,
     val crossfadeDuration: Int = 2000,
     val playPauseFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
+    val playFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
+    val pauseFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
+    val lyricsAlwaysKeepScreenOn: Boolean = false,
     val persistentShuffleEnabled: Boolean = false,
     val folderBackGestureNavigation: Boolean = true,
     val lyricsSourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
@@ -518,6 +521,21 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.playPauseFadeDurationMsFlow.collect { durationMs ->
                 _uiState.update { it.copy(playPauseFadeDurationMs = durationMs) }
+            }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.playFadeDurationMsFlow.collect { durationMs ->
+                _uiState.update { it.copy(playFadeDurationMs = durationMs) }
+            }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.pauseFadeDurationMsFlow.collect { durationMs ->
+                _uiState.update { it.copy(pauseFadeDurationMs = durationMs) }
+            }
+        }
+        viewModelScope.launch {
+            userPreferencesRepository.lyricsAlwaysKeepScreenOnFlow.collect { enabled ->
+                _uiState.update { it.copy(lyricsAlwaysKeepScreenOn = enabled) }
             }
         }
 
@@ -942,6 +960,24 @@ class SettingsViewModel @Inject constructor(
     fun setPlayPauseFadeDurationMs(durationMs: Int) {
         viewModelScope.launch {
             userPreferencesRepository.setPlayPauseFadeDurationMs(durationMs)
+        }
+    }
+
+    fun setPlayFadeDurationMs(durationMs: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setPlayFadeDurationMs(durationMs)
+        }
+    }
+
+    fun setPauseFadeDurationMs(durationMs: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.setPauseFadeDurationMs(durationMs)
+        }
+    }
+
+    fun setLyricsAlwaysKeepScreenOn(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setLyricsAlwaysKeepScreenOn(enabled)
         }
     }
 

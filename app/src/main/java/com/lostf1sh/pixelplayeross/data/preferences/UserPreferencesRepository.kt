@@ -191,6 +191,10 @@ constructor(
         val HI_FI_MODE_ENABLED = booleanPreferencesKey("hi_fi_mode_enabled")
         val CROSSFADE_DURATION = intPreferencesKey("crossfade_duration")
         val PLAY_PAUSE_FADE_DURATION = intPreferencesKey("play_pause_fade_duration_ms")
+        val PLAY_FADE_DURATION = intPreferencesKey("play_fade_duration_ms")
+        val PAUSE_FADE_DURATION = intPreferencesKey("pause_fade_duration_ms")
+        val SHOW_REMAINING_TIME = booleanPreferencesKey("show_remaining_time")
+        val LYRICS_ALWAYS_KEEP_SCREEN_ON = booleanPreferencesKey("lyrics_always_keep_screen_on")
         val PLAYBACK_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("playback_speed")
         val CUSTOM_GENRES = androidx.datastore.preferences.core.stringSetPreferencesKey("custom_genres")
         val CUSTOM_GENRE_ICONS = stringPreferencesKey("custom_genre_icons")
@@ -438,8 +442,64 @@ constructor(
 
     suspend fun setPlayPauseFadeDurationMs(durationMs: Int) {
         dataStore.edit { preferences ->
-            preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION] =
+            val sanitized = sanitizePlayPauseFadeDurationMs(durationMs)
+            preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION] = sanitized
+            preferences[PreferencesKeys.PLAY_FADE_DURATION] = sanitized
+            preferences[PreferencesKeys.PAUSE_FADE_DURATION] = sanitized
+        }
+    }
+
+    val playFadeDurationMsFlow: Flow<Int> =
+            dataStore.data.map { preferences ->
+                sanitizePlayPauseFadeDurationMs(
+                    preferences[PreferencesKeys.PLAY_FADE_DURATION]
+                        ?: preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION]
+                        ?: DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
+                )
+            }.distinctUntilChanged()
+
+    suspend fun setPlayFadeDurationMs(durationMs: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.PLAY_FADE_DURATION] =
                 sanitizePlayPauseFadeDurationMs(durationMs)
+        }
+    }
+
+    val pauseFadeDurationMsFlow: Flow<Int> =
+            dataStore.data.map { preferences ->
+                sanitizePlayPauseFadeDurationMs(
+                    preferences[PreferencesKeys.PAUSE_FADE_DURATION]
+                        ?: preferences[PreferencesKeys.PLAY_PAUSE_FADE_DURATION]
+                        ?: DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
+                )
+            }.distinctUntilChanged()
+
+    suspend fun setPauseFadeDurationMs(durationMs: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.PAUSE_FADE_DURATION] =
+                sanitizePlayPauseFadeDurationMs(durationMs)
+        }
+    }
+
+    val showRemainingTimeFlow: Flow<Boolean> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.SHOW_REMAINING_TIME] ?: false
+            }.distinctUntilChanged()
+
+    suspend fun setShowRemainingTime(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SHOW_REMAINING_TIME] = enabled
+        }
+    }
+
+    val lyricsAlwaysKeepScreenOnFlow: Flow<Boolean> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.LYRICS_ALWAYS_KEEP_SCREEN_ON] ?: false
+            }.distinctUntilChanged()
+
+    suspend fun setLyricsAlwaysKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LYRICS_ALWAYS_KEEP_SCREEN_ON] = enabled
         }
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
@@ -262,6 +263,17 @@ fun LyricsSettingsScreen(
                             Icon(Icons.Rounded.Mic, null, tint = MaterialTheme.colorScheme.secondary)
                         },
                         modifier = Modifier.settingHighlight("item_lyrics_background_vocals", highlightKey)
+                    )
+
+                    SwitchSettingItem(
+                        title = stringResource(R.string.lyrics_always_keep_screen_on_title),
+                        subtitle = stringResource(R.string.lyrics_always_keep_screen_on_subtitle),
+                        checked = uiState.lyricsAlwaysKeepScreenOn,
+                        onCheckedChange = settingsViewModel::setLyricsAlwaysKeepScreenOn,
+                        leadingIcon = {
+                            Icon(Icons.Rounded.BrightnessHigh, null, tint = MaterialTheme.colorScheme.secondary)
+                        },
+                        modifier = Modifier.settingHighlight("item_lyrics_always_keep_screen_on", highlightKey)
                     )
 
                     val blurAvailable = uiState.useAnimatedLyrics

@@ -236,7 +236,8 @@ class MusicService : MediaSessionService() {
     private var isManualShuffleEnabled = false
     private var persistentShuffleEnabled = false
     private var previousButtonBehavior = PreviousButtonBehavior.DEFAULT
-    private var playPauseFadeDurationMs = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
+    private var playFadeDurationMs = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
+    private var pauseFadeDurationMs = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
     private var previousMainThreadExceptionHandler: Thread.UncaughtExceptionHandler? = null
     private val sleepTimerController by lazy {
         SleepTimerController(
@@ -360,7 +361,8 @@ class MusicService : MediaSessionService() {
             // The session presents only one of the engine's players during a crossfade;
             // a pause/stop must cancel the transition so the other one stops too.
             onPauseOrStopRequested = { engine.cancelTransitionOnPauseOrStop() },
-            fadeDurationMsProvider = { playPauseFadeDurationMs }
+            playFadeDurationMsProvider = { playFadeDurationMs },
+            pauseFadeDurationMsProvider = { pauseFadeDurationMs }
         )
         val mappingPlayer = MappingPlayer(
             innerPlayer = fadingPlayer,
@@ -518,8 +520,13 @@ class MusicService : MediaSessionService() {
         }
 
         serviceScope.launch {
-            userPreferencesRepository.playPauseFadeDurationMsFlow.collect { durationMs ->
-                playPauseFadeDurationMs = durationMs
+            userPreferencesRepository.playFadeDurationMsFlow.collect { durationMs ->
+                playFadeDurationMs = durationMs
+            }
+        }
+        serviceScope.launch {
+            userPreferencesRepository.pauseFadeDurationMsFlow.collect { durationMs ->
+                pauseFadeDurationMs = durationMs
             }
         }
 

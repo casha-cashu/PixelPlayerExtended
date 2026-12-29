@@ -90,8 +90,10 @@ val DarkColorScheme = darkColorScheme(
     onTertiary = PixelPlayerWhite,
     onBackground = PixelPlayerWhite,
     onSurface = PixelPlayerLightPurple,
-    error = Color(0xFFFF5252),
-    onError = PixelPlayerWhite
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 val LightColorScheme = lightColorScheme(
@@ -144,19 +146,22 @@ internal fun resolveAmoledColorScheme(
     wallpaperDarkScheme: () -> ColorScheme,
 ): ColorScheme = (colorSchemePairOverride?.dark ?: wallpaperDarkScheme()).withAmoledSurfaces()
 
+internal fun getDefaultColorScheme(context: Context, darkTheme: Boolean): ColorScheme =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        try {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } catch (e: Exception) {
+            if (darkTheme) DarkColorScheme else LightColorScheme
+        }
+    } else {
+        if (darkTheme) DarkColorScheme else LightColorScheme
+    }
+
 fun getAmoledColorScheme(
     context: Context,
     colorSchemePairOverride: ColorSchemePair? = null,
 ): ColorScheme = resolveAmoledColorScheme(colorSchemePairOverride) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        try {
-            dynamicDarkColorScheme(context)
-        } catch (e: Exception) {
-            DarkColorScheme
-        }
-    } else {
-        DarkColorScheme
-    }
+    getDefaultColorScheme(context, darkTheme = true)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -170,22 +175,13 @@ fun PixelPlayerTheme(
 ) {
     val context = LocalContext.current
     val isAmoled = isAmoledThemePreset(themePreset)
+    val schemePair = colorSchemePairOverride ?: remember(themePreset) { themePresetSchemePair(themePreset) }
     val finalColorScheme = when {
         isAmoled -> remember(context, colorSchemePairOverride) {
             getAmoledColorScheme(context, colorSchemePairOverride)
         }
-        colorSchemePairOverride == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            try {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } catch (e: Exception) {
-                if (darkTheme) DarkColorScheme else LightColorScheme
-            }
-        }
-        colorSchemePairOverride != null -> {
-            if (darkTheme) colorSchemePairOverride.dark else colorSchemePairOverride.light
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        schemePair != null -> if (darkTheme) schemePair.dark else schemePair.light
+        else -> getDefaultColorScheme(context, darkTheme)
     }
 
     PixelPlayerStatusBarStyle(

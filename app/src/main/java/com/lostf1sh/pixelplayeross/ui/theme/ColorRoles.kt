@@ -7,7 +7,7 @@ import android.util.LruCache
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.utilities.ColorUtils
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.ColorSchemePair
 import com.google.android.material.color.utilities.DynamicScheme
 import com.google.android.material.color.utilities.Hct
@@ -616,13 +616,8 @@ private fun isArgbNearGrayscale(argb: Int): Boolean {
 }
 
 private fun ColorScheme.toGrayscaleColorScheme(): ColorScheme {
-    fun convert(color: Color): Color {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(color.toArgb(), hsl)
-        hsl[0] = 0f
-        hsl[1] = 0f
-        return Color(ColorUtils.HSLToColor(hsl))
-    }
+    fun convert(color: Color): Color =
+        Color(ColorUtils.argbFromLstar(ColorUtils.lstarFromArgb(color.toArgb())))
 
     return copy(
         primary = convert(primary),

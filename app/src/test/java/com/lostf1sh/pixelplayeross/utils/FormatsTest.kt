@@ -170,6 +170,17 @@ class FormatsTest {
         }
     }
 
+    @Nested
+    inner class RemainingTime {
+        @Test
+        fun `counts down in whole seconds matching shown elapsed time`() {
+            assertThat(formatRemainingTime(positionMs = 56_400L, durationMs = 180_900L)).isEqualTo("-02:04")
+            assertThat(formatRemainingTime(positionMs = 0L, durationMs = 180_000L)).isEqualTo("-03:00")
+            assertThat(formatRemainingTime(positionMs = 190_000L, durationMs = 180_000L)).isEqualTo("-00:00")
+            assertThat(formatRemainingTime(positionMs = -5_000L, durationMs = 3_661_000L)).isEqualTo("-01:01:01")
+        }
+    }
+
     private companion object {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE

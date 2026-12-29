@@ -37,6 +37,8 @@ import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.extractor.flac.FlacExtractor
 import com.lostf1sh.pixelplayeross.data.equalizer.EqualizerAudioSink
 import com.lostf1sh.pixelplayeross.data.equalizer.EqualizerManager
+import com.lostf1sh.pixelplayeross.data.service.player.visualizer.VisualizerTap
+import com.lostf1sh.pixelplayeross.data.preferences.SurroundDownmixPreferences
 import com.lostf1sh.pixelplayeross.data.model.AudioOutputMode
 import com.lostf1sh.pixelplayeross.data.model.TransitionSettings
 import com.lostf1sh.pixelplayeross.data.offline.CloudOfflineRepository
@@ -290,7 +292,8 @@ class DualPlayerEngine @Inject constructor(
     private val navidromeStreamProxy: NavidromeStreamProxy,
     private val jellyfinStreamProxy: com.lostf1sh.pixelplayeross.data.jellyfin.JellyfinStreamProxy,
     private val cloudOfflineRepository: CloudOfflineRepository,
-    private val equalizerManager: EqualizerManager
+    private val equalizerManager: EqualizerManager,
+    private val surroundDownmixPreferences: SurroundDownmixPreferences
 ) {
     private companion object {
         // A local file reaches READY in ~100ms with a working output path, so 1.5s of
@@ -322,15 +325,28 @@ class DualPlayerEngine @Inject constructor(
     private var audioOffloadEnabled = !shouldDisableAudioOffloadByDefault()
     @Volatile
     private var bluetoothAudioOutputActive = false
+    @Volatile
+    private var visualizerActive = false
+    /** What every player sends to the output, for a visualizer on screen. */
+    val visualizerTap = VisualizerTap()
     private var bluetoothOffloadDeviceCallback: android.media.AudioDeviceCallback? = null
     private var bluetoothRouteCheckJob: Job? = null
     private val audioOffloadEnabledForCurrentMode: Boolean
         get() = shouldEnableAudioOffloadForMode(
             audioOffloadEnabled,
             audioOutputMode,
-            equalizerManager.settings.value.anyEnabled,
+            equalizerManager.settings.value.anyEnabled || visualizerActive,
             bluetoothAudioOutputActive
         )
+
+    /** Owned by VisualizerSession: a visualizer is open and needs the PCM path. */
+    fun setVisualizerActive(active: Boolean) {
+        if (visualizerActive == active) return
+        visualizerActive = active
+        if (!audioOffloadEnabledForCurrentMode) cancelAudioOffloadFallback()
+        if (::playerA.isInitialized) applyAudioOffloadPreferences(playerA)
+        playerB?.let(::applyAudioOffloadPreferences)
+    }
     private var audioEffectsOffloadJob: Job? = null
     private val transitionRunTracker = TransitionRunTracker()
     private var transitionJob: Job? = null
@@ -1188,13 +1204,17 @@ class DualPlayerEngine @Inject constructor(
                         .setAudioProcessorChain(
                             DefaultAudioSink.DefaultAudioProcessorChain(
                                 HiResSampleRateCapAudioProcessor(),
-                                SurroundDownmixProcessor()
+                                SurroundDownmixProcessor(level = { surroundDownmixPreferences.level.value })
                             )
                         )
                         .build()
                 }
                 // Effects pass PCM through untouched while off, so DIRECT stays unmodified then.
-                return EqualizerAudioSink(sink, equalizerManager.settings)
+                return EqualizerAudioSink(
+                    sink,
+                    equalizerManager.settings,
+                    visualizerTap = visualizerTap.newPlayerTap()
+                )
             }
 
             override fun buildVideoRenderers(

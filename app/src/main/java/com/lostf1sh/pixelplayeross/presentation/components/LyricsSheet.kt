@@ -437,7 +437,10 @@ fun LyricsSheet(
     }
 
     val keepScreenOnFlow = remember(context) {
-        context.dataStore.data.map { it[booleanPreferencesKey("keep_screen_on_lyrics")] ?: false }
+        context.dataStore.data.map {
+            (it[booleanPreferencesKey("keep_screen_on_lyrics")] ?: false) ||
+                (it[booleanPreferencesKey("lyrics_always_keep_screen_on")] ?: false)
+        }
     }
     var keepScreenOn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {

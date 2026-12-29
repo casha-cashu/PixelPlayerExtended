@@ -202,6 +202,9 @@ import com.lostf1sh.pixelplayeross.presentation.components.rememberModalSheetSta
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import com.lostf1sh.pixelplayeross.presentation.components.rememberCollapsibleTopBarState
+import com.lostf1sh.pixelplayeross.presentation.equalizer.SurroundDownmixSettings
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.rounded.GraphicEq
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(
@@ -687,17 +690,18 @@ fun SettingsCategoryScreen(
                                     leadingIcon = { Icon(Icons.Outlined.LightMode, null, tint = MaterialTheme.colorScheme.secondary) },
                                     modifier = Modifier.settingHighlight("item_appearance_app_theme", highlightKey)
                                 )
-                                ThemeSelectorItem(
-                                    label = stringResource(R.string.setcat_theme_preset_label),
-                                    description = stringResource(R.string.setcat_theme_preset_desc),
-                                    options = mapOf(
-                                        ThemePreset.DEFAULT to stringResource(R.string.setcat_theme_preset_default),
-                                        ThemePreset.AMOLED to stringResource(R.string.setcat_theme_preset_amoled)
-                                    ),
-                                    selectedKey = uiState.themePreset,
-                                    onSelectionChanged = { settingsViewModel.setThemePreset(it) },
-                                    leadingIcon = { Icon(Icons.Outlined.Contrast, null, tint = MaterialTheme.colorScheme.secondary) },
+                                ThemePresetSelectorItem(
+                                    selected = uiState.themePreset,
+                                    onOpenScreen = { navController.navigateSafely(Screen.ThemePresetSettings.route) },
                                     modifier = Modifier.settingHighlight("item_appearance_theme_preset", highlightKey)
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.home_sections_title),
+                                    subtitle = stringResource(R.string.home_sections_subtitle),
+                                    leadingIcon = { Icon(Icons.Outlined.ViewAgenda, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely(Screen.HomeSectionsSettings.route) },
+                                    modifier = Modifier.settingHighlight("item_appearance_home_sections", highlightKey)
                                 )
                                 SwitchSettingItem(
                                     title = stringResource(R.string.setcat_system_font_title),
@@ -771,6 +775,14 @@ fun SettingsCategoryScreen(
                                     leadingIcon = { Icon(Icons.Outlined.Style, null, tint = MaterialTheme.colorScheme.secondary) },
                                     trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     onClick = { navController.navigateSafely(Screen.PaletteStyle.createRoute()) }
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.visualizer_title),
+                                    subtitle = stringResource(R.string.visualizer_open_subtitle),
+                                    leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely(Screen.VisualizerSettings.route) },
+                                    modifier = Modifier.settingHighlight("item_appearance_visualizer", highlightKey)
                                 )
                                 SwitchSettingItem(
                                     title = stringResource(R.string.setting_player_cover_background_title),
@@ -1146,12 +1158,12 @@ fun SettingsCategoryScreen(
                                 val playPauseFadeDisabledLabel =
                                     stringResource(R.string.label_disabled)
                                 SliderSettingsItem(
-                                    label = stringResource(R.string.setcat_play_pause_fade_duration),
-                                    value = uiState.playPauseFadeDurationMs.toFloat(),
+                                    label = stringResource(R.string.setcat_play_fade_duration),
+                                    value = uiState.playFadeDurationMs.toFloat(),
                                     valueRange = 0f..2000f,
                                     steps = 19,
                                     onValueChange = {
-                                        settingsViewModel.setPlayPauseFadeDurationMs(it.toInt())
+                                        settingsViewModel.setPlayFadeDurationMs(it.toInt())
                                     },
                                     valueText = { value ->
                                         if (value <= 0f) {
@@ -1168,6 +1180,30 @@ fun SettingsCategoryScreen(
                                         highlightKey
                                     )
                                 )
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.setcat_pause_fade_duration),
+                                    value = uiState.pauseFadeDurationMs.toFloat(),
+                                    valueRange = 0f..2000f,
+                                    steps = 19,
+                                    onValueChange = {
+                                        settingsViewModel.setPauseFadeDurationMs(it.toInt())
+                                    },
+                                    valueText = { value ->
+                                        if (value <= 0f) {
+                                            playPauseFadeDisabledLabel
+                                        } else {
+                                            context.getString(
+                                                R.string.setcat_play_pause_fade_duration_value,
+                                                value.toInt()
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.settingHighlight(
+                                        "item_playback_pause_fade_duration",
+                                        highlightKey
+                                    )
+                                )
+                                SurroundDownmixSettings(highlightKey = highlightKey)
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     modifier = Modifier

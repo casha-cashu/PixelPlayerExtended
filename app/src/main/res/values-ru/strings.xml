@@ -332,4 +332,12 @@
     <string name="save">Сохранить</string>
     <string name="tile_play_music">Воспроизвести музыку</string>
     <string name="action_add_to_queue_short">В очередь</string>
+    <string name="player_show_remaining_time">Показать оставшееся время</string>
+    <string name="player_show_total_time">Показать общее время</string>
+    <string name="setcat_play_fade_duration">Нарастание при воспроизведении</string>
+    <string name="setcat_play_fade_duration_desc">Плавно увеличивает громкость в начале воспроизведения. Выберите «Отключено», чтобы сразу начинать на полной громкости.</string>
+    <string name="setcat_pause_fade_duration">Затухание при паузе</string>
+    <string name="setcat_pause_fade_duration_desc">Плавно уменьшает громкость при паузе. Выберите «Отключено», чтобы останавливать сразу.</string>
+    <string name="lyrics_always_keep_screen_on_title">Всегда держать экран включённым с текстом</string>
+    <string name="lyrics_always_keep_screen_on_subtitle">Не выключать экран, пока открыт текст песни.</string>
 </resources>

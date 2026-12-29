@@ -88,6 +88,10 @@ sealed class Screen(val route: String) {
     object JellyfinDashboard : Screen("jellyfin_dashboard")
     object CloudDownloads : Screen("cloud_downloads")
     object Updates : Screen("updates")
+    object Visualizer : Screen("visualizer")
+    object VisualizerSettings : Screen("visualizer_settings")
+    object ThemePresetSettings : Screen("theme_preset_settings")
+    object HomeSectionsSettings : Screen("home_sections_settings")
 
     object AudioBookmarks : Screen("audio_bookmarks")
     object AudioBookmarkFolder : Screen("audio_bookmarks/{songId}") {

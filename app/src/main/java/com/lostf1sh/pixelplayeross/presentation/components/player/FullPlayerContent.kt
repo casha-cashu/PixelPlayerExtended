@@ -151,6 +151,14 @@ import com.lostf1sh.pixelplayeross.utils.LyricsImportSecurity
 import com.lostf1sh.pixelplayeross.utils.LyricsImportValidationResult
 import com.lostf1sh.pixelplayeross.utils.ValidatedLyricsImport
 import com.lostf1sh.pixelplayeross.utils.formatDuration
+import com.lostf1sh.pixelplayeross.utils.formatRemainingTime
+import androidx.compose.runtime.collectAsState
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import com.lostf1sh.pixelplayeross.data.preferences.dataStore
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.map
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -2117,6 +2125,15 @@ private fun EfficientTimeLabels(
     audioMetaLabel: String?,
     horizontalTrackInset: Dp
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val showRemainingTime by remember(context) {
+        context.dataStore.data.map { it[booleanPreferencesKey("show_remaining_time")] ?: false }
+    }.collectAsState(initial = false)
+    val toggleRemainingCd = stringResource(
+        if (showRemainingTime) R.string.player_show_total_time else R.string.player_show_remaining_time
+    )
+
     val coarsePositionMs by remember(isVisible, positionState) {
         derivedStateOf {
             if (!isVisible) 0L
@@ -2126,8 +2143,14 @@ private fun EfficientTimeLabels(
     val posStr by remember(isVisible, coarsePositionMs) {
         derivedStateOf { if (isVisible) formatDuration(coarsePositionMs) else "--:--" }
     }
-    val durStr = remember(isVisible, duration) {
-        if (isVisible) formatDuration(duration.coerceAtLeast(0L)) else "--:--"
+    val durStr by remember(isVisible, duration, showRemainingTime, coarsePositionMs) {
+        derivedStateOf {
+            when {
+                !isVisible -> "--:--"
+                showRemainingTime -> formatRemainingTime(coarsePositionMs, duration)
+                else -> formatDuration(duration.coerceAtLeast(0L))
+            }
+        }
     }
 
     Box(
@@ -2154,7 +2177,19 @@ private fun EfficientTimeLabels(
                     durStr,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                     fontWeight = FontWeight.SemiBold,
-                    color = textColor
+                    color = textColor,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val next = !showRemainingTime
+                            scope.launch {
+                                context.dataStore.edit { prefs ->
+                                    prefs[booleanPreferencesKey("show_remaining_time")] = next
+                                }
+                            }
+                        }
+                        .semantics { contentDescription = toggleRemainingCd }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 )
             }
         }
