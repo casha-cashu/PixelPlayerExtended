@@ -3,7 +3,6 @@
     <string name="setup_gate_preparing">Kurulum hazırlanıyor…</string>
     <string name="song_info_label_provider">Sağlayıcı</string>
     <string name="song_info_label_path">Dosya yolu</string>
-    <string name="cd_playlist_artwork">Çalma Listesi</string>
     <string name="home_your_mix_subtitle">Bugün sizin için hazırlanan miks</string>
     <string name="home_your_mix_queue_name">Size Özel Miks</string>
     <string name="queue_name_liked_songs">Beğenilen Şarkılar</string>
@@ -25,4 +24,6 @@
     <string name="add_bookmark_saved_point">Kaydedilen oynatma noktası</string>
     <string name="add_bookmark_use_lyric_line">Şarkı sözü satırını kullan</string>
     <string name="add_bookmark_default_name">Yer imi @ %1$s</string>
+    <string name="song_info_open_source">Kaynağı aç</string>
+    <string name="song_info_open_source_failed">Bu bağlantıyı açabilecek uygulama yok</string>
 </resources>

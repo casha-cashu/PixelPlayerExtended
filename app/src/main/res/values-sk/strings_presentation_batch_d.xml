@@ -7,7 +7,7 @@
     <string name="presentation_batch_d_sort_by">Zoradiť podľa</string>
     <string name="presentation_batch_d_view_section_view">Zobrazenie</string>
     <string name="presentation_batch_d_view_section_layout">Rozloženie</string>
-    <string name="presentation_batch_d_playlist_view">Zobrazenie zoznamov skladieb</string>
+    <string name="presentation_batch_d_playlist_view">Zobrazenie zoznamu skladieb</string>
     <string name="presentation_batch_d_view_grid">Mriežka</string>
     <string name="presentation_batch_d_view_list">Zoznam</string>
     <string name="presentation_batch_d_storage_internal">Interné úložisko</string>
@@ -25,7 +25,7 @@
     <string name="presentation_batch_d_merge_playlists_prompt">Zadajte názov zlúčeného zoznamu skladieb:</string>
     <string name="presentation_batch_d_merge_playlists_placeholder">Zlúčený zoznam skladieb</string>
     <string name="presentation_batch_d_merge_playlists_body">Vybrané zoznamy skladieb sa zlúčia do jedného (počet: %1$d).</string>
-    <string name="presentation_batch_d_mashup_title">Priestor pre DJ-a</string>
+    <string name="presentation_batch_d_mashup_title">DJ Space</string>
     <string name="presentation_batch_d_loading">Načítava sa…</string>
     <string name="presentation_batch_d_mashup_deck_n">Prehrávač %1$d</string>
     <string name="presentation_batch_d_mashup_load_song_cd">Načítať skladbu</string>
@@ -37,28 +37,12 @@
     <string name="presentation_batch_d_mashup_deck_1">Prehrávač 1</string>
     <string name="presentation_batch_d_mashup_deck_2">Prehrávač 2</string>
     <string name="presentation_batch_d_mashup_select_song_title">Vyberte skladbu</string>
-    <string name="presentation_batch_d_eq_change_view_mode_cd">Zmeniť režim zobrazenia</string>
-    <string name="presentation_batch_d_eq_disable_cd">Vypnúť ekvalizér</string>
-    <string name="presentation_batch_d_eq_enable_cd">Zapnúť ekvalizér</string>
     <string name="presentation_batch_d_eq_edit_tab_title">Upraviť</string>
-    <string name="presentation_batch_d_eq_edit_presets_cd">Upraviť predvoľby</string>
-    <string name="presentation_batch_d_eq_custom_preset_cd">Vlastná predvoľba</string>
     <string name="presentation_batch_d_eq_presets_cd">Predvoľby</string>
     <string name="presentation_batch_d_action_update">Aktualizovať</string>
     <string name="presentation_batch_d_eq_bass_boost">Zosilnenie basov</string>
     <string name="presentation_batch_d_eq_virtualizer">Priestorový efekt</string>
-    <string name="presentation_batch_d_eq_loudness">Hlasitosť</string>
-    <string name="presentation_batch_d_eq_effect_not_supported">Nepodporované</string>
-    <string name="presentation_batch_d_eq_effect_not_supported_device">Na tomto zariadení nie je podporované</string>
-    <string name="presentation_batch_d_eq_volume">Hlasitosť</string>
-    <string name="presentation_batch_d_eq_frequency_response">Frekvenčná charakteristika</string>
-    <string name="presentation_batch_d_eq_band_bass">Basy</string>
-    <string name="presentation_batch_d_eq_band_low_mids">Nižšie stredy</string>
-    <string name="presentation_batch_d_eq_band_high_mids">Vyššie stredy</string>
-    <string name="presentation_batch_d_eq_band_treble">Výšky</string>
-    <string name="presentation_batch_d_eq_band_bass_low">Basy a nízke tóny</string>
-    <string name="presentation_batch_d_eq_band_mid_high">Stredy a výšky</string>
-    <string name="presentation_batch_d_eq_page_n">Strana %1$d</string>
+    <string name="presentation_batch_d_eq_loudness">Zosilnenie hlasitosti</string>
     <string name="presentation_batch_d_transition_snackbar_using_global">Používajú sa všeobecné predvolené nastavenia</string>
     <string name="presentation_batch_d_transition_snackbar_saved">Zmeny boli uložené</string>
     <string name="presentation_batch_d_transition_title_playlist_rules">Pravidlá zoznamu skladieb</string>
@@ -87,6 +71,10 @@
     <string name="presentation_batch_d_transition_curves_subtitle">Dolaďte priebeh zmeny hlasitosti</string>
     <string name="presentation_batch_d_transition_fade_out">Stíšenie</string>
     <string name="presentation_batch_d_transition_fade_in">Zosilnenie</string>
+    <string name="transition_curve_linear">Lineárna</string>
+    <string name="transition_curve_exponential">Exponenciálna</string>
+    <string name="transition_curve_logarithmic">Logaritmická</string>
+    <string name="transition_curve_s">Krivka S</string>
     <string name="presentation_batch_d_cd_play_title">Prehrať %1$s</string>
     <string name="presentation_batch_d_cd_collapse_title">Zbaliť %1$s</string>
     <string name="presentation_batch_d_cd_expand_title">Rozbaliť %1$s</string>
@@ -96,4 +84,5 @@
     <string name="presentation_batch_d_cd_shuffle_play_artist">Prehrať skladby interpreta náhodne</string>
     <string name="presentation_batch_d_cd_artist">Interpret</string>
     <string name="presentation_batch_d_cd_open_album_title">Otvoriť album %1$s</string>
+    <string name="presentation_batch_d_mashup_artist_placeholder">…</string>
 </resources>

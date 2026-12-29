@@ -89,8 +89,6 @@
     <string name="cd_play_next_in_queue">Prehrať ako nasledujúcu</string>
     <string name="cd_add_to_playlist">Pridať do zoznamu skladieb</string>
     <string name="action_add_to_queue">Pridať do frontu</string>
-    <string name="action_queue_next">Nasledujúca</string>
-    <string name="song_info_set_as_short">Nastaviť ako</string>
     <string name="song_info_choose_tone">Nastaviť ako zvuk</string>
     <string name="cd_choose_song_tone">Vybrať, ako použiť túto skladbu ako systémový zvuk</string>
     <string name="song_info_tone_picker_title">Použiť túto skladbu ako</string>
@@ -108,7 +106,7 @@
     <string name="song_info_tone_ringtone_label">vyzváňanie</string>
     <string name="song_info_tone_notification_label">zvuk upozornenia</string>
     <string name="song_info_tone_alarm_label">zvuk budíka</string>
-    <string name="song_info_ringtone_permission_prompt">Povoľte možnosť Meniť nastavenia systému a vráťte sa do PixelPlayerOSS. Nastavenie sa dokončí automaticky.</string>
+    <string name="song_info_ringtone_permission_prompt">Povoľte možnosť Meniť nastavenia systému a vráťte sa do PixelPlayer. Nastavenie sa dokončí automaticky.</string>
     <string name="song_info_ringtone_permission_missing">Povolenie meniť nastavenia systému nebolo udelené.</string>
     <string name="song_info_ringtone_local_only">Ako vyzváňanie možno použiť iba miestne skladby.</string>
     <string name="song_info_ringtone_missing_file">Zvukový súbor sa nepodarilo pripraviť na použitie ako vyzváňanie.</string>
@@ -125,12 +123,7 @@
     <string name="cd_remove_from_favorites">Odstrániť z obľúbených</string>
     <string name="cd_add_to_favorites">Pridať do obľúbených</string>
     <string name="song_info_tab_options">Možnosti</string>
-    <string name="song_info_tab_options_badge">MOŽNOSTI</string>
     <string name="song_info_tab_details">Podrobnosti</string>
-    <string name="song_info_tab_info_badge">ÚDAJE</string>
-    <string name="cd_details_tab">Podrobnosti</string>
-    <string name="multi_selection_songs_count_upper">SKLADBY: %1$d</string>
-    <string name="multi_selection_selected">vybrané</string>
     <string name="cd_play_all">Prehrať všetko</string>
     <string name="action_play_all">Prehrať všetko</string>
     <string name="cd_like_all">Pridať všetky do obľúbených</string>
@@ -141,7 +134,7 @@
     <string name="action_delete_all">Odstrániť všetko</string>
     <string name="playlist_dismissed_message">Zoznam skladieb bol skrytý</string>
     <string name="action_undo">Späť</string>
-    <string name="home_option_dj_mashup">Zmes od DJ-a</string>
+    <string name="home_option_dj_mashup">DJ Mashup</string>
     <string name="create_playlist_dialog_title">Nový zoznam skladieb</string>
     <string name="create_playlist_name_label">Názov zoznamu skladieb</string>
     <string name="create_playlist_name_placeholder">Môj zoznam skladieb</string>
@@ -149,8 +142,6 @@
     <string name="playlist_picker_add_songs_title">Pridať skladby do… (počet: %1$d)</string>
     <string name="playlist_picker_select_playlists">Vybrať zoznamy skladieb</string>
     <string name="search_playlists_hint">Hľadať zoznamy skladieb…</string>
-    <string name="multi_selection_playlists_count_upper">ZOZNAMY SKLADIEB: %1$d</string>
-    <string name="multi_selection_genres_count_upper">ŽÁNRE: %1$d</string>
     <string name="multi_selection_genres_queue_hint">Vykonať hromadné akcie pre všetky skladby v týchto žánroch.</string>
     <string name="cd_export_all">Exportovať všetko</string>
     <string name="cd_merge_all">Zlúčiť všetko</string>
@@ -160,7 +151,6 @@
     <string name="reorder_tabs_sheet_title">Zmeniť poradie kariet knižnice</string>
     <string name="reorder_tabs_reset_dialog_title">Obnoviť poradie</string>
     <string name="reorder_tabs_reset_dialog_body">Obnoviť predvolené poradie kariet?</string>
-    <string name="reorder_tabs_reordering">Upravuje sa poradie kariet…</string>
     <string name="reorder_tabs_visible_title">Viditeľné karty</string>
     <string name="reorder_tabs_hidden_title">Skryté karty</string>
     <string name="reorder_tabs_hide_action">Skryť kartu</string>
@@ -169,11 +159,13 @@
     <string name="cd_reset">Obnoviť</string>
     <string name="action_done">Hotovo</string>
     <string name="cd_play_selected_albums">Prehrať vybrané albumy</string>
-    <string name="cd_play_selected_albums_next">Prehrať vybrané albumy ako nasledujúce</string>
+    <string name="cd_play_selected_albums_next">Prehrať vybrané albumy ako ďalšie</string>
     <string name="cd_add_selected_albums_to_queue">Pridať vybrané albumy do frontu</string>
     <string name="playlist_songs_added_toast">Skladby boli pridané do zoznamov</string>
     <string name="playlist_created_songs_added_toast">Zoznam bol vytvorený a skladby boli pridané</string>
     <string name="playlist_saved_toast">Uložené</string>
     <string name="folder_state_excluded">Vylúčené</string>
     <string name="folder_state_included">Zahrnuté</string>
+    <string name="song_field_album">Album</string>
+    <string name="cd_album_icon">Album</string>
 </resources>

@@ -4,8 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "com.lostf1sh.pixelplayeross.baselineprofile"
-    compileSdk = 37
+    namespace = "com.pixel.player.baselineprofile"
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

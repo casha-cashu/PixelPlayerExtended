@@ -20,7 +20,7 @@
 
     <string name="auth_navidrome_title">Subsonic / Navidrome</string>
     <string name="auth_navidrome_subtitle">Kết nối tới máy chủ âm nhạc tự lưu trữ của bạn</string>
-    <string name="auth_navidrome_info_card">Hỗ trợ Navidrome, Airsonic, Gonic, Ampache và các máy chủ khác tương thích với API Subsonic.</string>
+    <string name="auth_navidrome_info_card">Hoạt động với Navidrome, gonic, LMS, Nextcloud Music, Airsonic và các máy chủ khác tương thích với API Subsonic. PixelPlayer phát hiện những gì máy chủ của bạn hỗ trợ và sử dụng chúng.</string>
     <string name="auth_navidrome_server_placeholder" translatable="false">http://192.168.1.100:4533</string>
     <string name="auth_navidrome_server_url_hint">Sử dụng URL máy chủ đầy đủ, bao gồm http:// cho máy chủ cục bộ hoặc https:// cho máy chủ từ xa.</string>
     <string name="auth_navidrome_username_hint">Đây là tên tài khoản Subsonic hoặc Navidrome của bạn.</string>
@@ -38,7 +38,7 @@
     <string name="auth_jellyfin_server_placeholder" translatable="false">http://192.168.1.100:8096</string>
     <string name="auth_jellyfin_server_url_hint">URL đầy đủ bao gồm cả cổng. Các địa chỉ cục bộ, Tailscale, .local và .lan có thể dùng HTTP.</string>
     <string name="auth_jellyfin_username_hint">Tên người dùng tài khoản Jellyfin của bạn.</string>
-    <string name="auth_jellyfin_password_hint">Mật khẩu tài khoản Jellyfin của bạn.</string>
+    <string name="auth_jellyfin_password_hint">Mật khẩu tài khoản Jellyfin của bạn. Để trống nếu tài khoản không có mật khẩu.</string>
     <string name="auth_jellyfin_footer">Kết nối tới máy chủ Jellyfin để phát trực tuyến thư viện nhạc của bạn</string>
     <string name="cd_jellyfin_logo">Jellyfin</string>
 

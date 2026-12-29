@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="mix_exclude_song">Исключить из микса</string>
-    <string name="mix_include_song">Включить в микс</string>
-    <string name="mix_exclude_album">Исключить альбом из микса</string>
-    <string name="mix_include_album">Включить альбом в микс</string>
-</resources>

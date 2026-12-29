@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="presentation_batch_e_queue_empty">Queue is empty.</string>
     <string name="presentation_batch_e_cd_queue_actions">Queue actions</string>
     <string name="presentation_batch_e_action_clear_queue">Clear queue</string>
     <string name="presentation_batch_e_action_save_as_playlist">Save as playlist</string>
@@ -12,6 +11,7 @@
     <string name="presentation_batch_e_clear_queue_dialog_message">Are you sure you want to clear all songs from the queue except the current one?</string>
     <string name="presentation_batch_e_next_up">Next up</string>
     <string name="presentation_batch_e_queue_subtitle_empty">Queue is empty for now.</string>
+    <string name="presentation_batch_e_queue_subtitle_last_track">No more tracks lined up.</string>
     <string name="presentation_batch_e_queue_source_fallback">Queue</string>
     <string name="presentation_batch_e_cd_toggle_shuffle">Toggle shuffle</string>
     <string name="presentation_batch_e_cd_toggle_repeat">Toggle repeat</string>
@@ -36,7 +36,6 @@
         <item quantity="other">%d songs selected</item>
     </plurals>
 
-    <string name="presentation_batch_e_no_playlist_created">No playlist has been created.</string>
     <string name="presentation_batch_e_new_playlist_hint">Touch the \'New Playlist\' button to start.</string>
 
     <string name="presentation_batch_e_create_playlist_title">Create playlist</string>
@@ -44,12 +43,5 @@
     <string name="presentation_batch_e_creation_mode_manual">Manual</string>
     <string name="presentation_batch_e_creation_mode_manual_subtitle">Design artwork, icon, shape and pick songs yourself.</string>
 
-    <string name="presentation_batch_e_reset_presets_title">Reset presets</string>
-    <string name="presentation_batch_e_reset_presets_message">This will restore the default preset order and visibility. Continue?</string>
-    <string name="presentation_batch_e_manage_presets_title">Manage presets</string>
-    <string name="presentation_batch_e_presets_drag_hint">Drag to reorder • Tap the eye to show or hide</string>
-    <string name="presentation_batch_e_cd_reset_presets_default">Reset to default</string>
-    <string name="presentation_batch_e_cd_visible">Visible</string>
-    <string name="presentation_batch_e_cd_hidden">Hidden</string>
 
 </resources>

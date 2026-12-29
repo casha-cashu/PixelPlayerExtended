@@ -19,13 +19,20 @@
     <string name="presentation_batch_g_stats_timeline_metric_listening_time">Čas počúvania</string>
     <string name="presentation_batch_g_stats_timeline_metric_listening_time_desc">Celkový čas počúvania zaznamenaný vo vybranom období.</string>
     <string name="presentation_batch_g_stats_timeline_metric_play_count">Počet prehratí</string>
-    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">Počet dokončených relácií v jednotlivých úsekoch.</string>
+    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">Počet prehratí spustených v jednotlivých úsekoch.</string>
     <string name="presentation_batch_g_stats_timeline_metric_avg_session">Priemerná dĺžka relácie</string>
     <string name="presentation_batch_g_stats_timeline_metric_avg_session_desc">Priemerná dĺžka počúvania v jednotlivých úsekoch.</string>
-    <string name="presentation_batch_g_stats_n_plays">Prehratia: %1$d</string>
+    <plurals name="presentation_batch_g_stats_n_plays">
+        <item quantity="one">%1$d prehratie</item>
+        <item quantity="few">%1$d prehratia</item>
+        <item quantity="many">%1$d prehratia</item>
+        <item quantity="other">%1$d prehratí</item>
+    </plurals>
     <string name="presentation_batch_g_stats_section_listening_timeline">Časová os počúvania</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_title">Zatiaľ žiadne údaje o počúvaní</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_subtitle">Spustite hudbu a začnite si vytvárať časovú os počúvania</string>
+    <string name="stats_empty_range_title">V tomto období ste nič neprehrali</string>
+    <string name="stats_empty_range_subtitle">Vyberte iné obdobie a pozrite si svoje skoršie počúvanie.</string>
     <string name="presentation_batch_g_stats_rhythm_daily">Denný rytmus</string>
     <string name="presentation_batch_g_stats_rhythm_weekly">Týždenný rytmus</string>
     <string name="presentation_batch_g_stats_rhythm_monthly">Mesačný rytmus</string>
@@ -98,7 +105,7 @@
     <string name="device_capabilities_storage_less_than_one_percent">Menej než 1 %</string>
     <string name="device_capabilities_storage_cloud_count">Skladby z cloudu: %1$d</string>
     <string name="device_capabilities_storage_unavailable_count">Nečitateľné súbory: %1$d</string>
-    <string name="device_capabilities_playback_path_title">Spracovanie zvuku</string>
+    <string name="device_capabilities_playback_path_title">Cesta prehrávania</string>
     <string name="device_capabilities_buffer_frames">Snímky na vyrovnávaciu pamäť: %1$d</string>
     <string name="device_capabilities_hifi_pcm_float">Hi-Fi PCM s pohyblivou desatinnou čiarkou</string>
     <string name="device_capabilities_hifi_pcm_float_supporting">32-bitový výstup s pohyblivou desatinnou čiarkou</string>
@@ -111,16 +118,16 @@
     <string name="device_capabilities_renderers_count">Počet výstupných modulov: %1$s</string>
     <string name="device_capabilities_formats_title">Kompatibilita formátov</string>
     <string name="device_capabilities_formats_supported_count">Podporované skladby: %1$d</string>
-    <string name="device_capabilities_formats_unknown_count">Skladby v neznámom formáte: %1$d</string>
+    <string name="device_capabilities_formats_unknown_count">Neznámy formát: %1$d</string>
     <string name="device_capabilities_format_unsupported">Nebol hlásený žiadny dekodér</string>
     <string name="device_capabilities_format_hardware">Hardvérový dekodér</string>
     <string name="device_capabilities_format_software">Softvérový dekodér</string>
-    <string name="device_capabilities_format_offload">Hardvérové spracovanie</string>
-    <string name="device_capabilities_format_library_count">Počet skladieb v knižnici: %1$d</string>
+    <string name="device_capabilities_format_offload">Offload</string>
+    <string name="device_capabilities_format_library_count">V knižnici: %1$d</string>
     <string name="device_capabilities_findings_title">Výsledky kontroly kompatibility</string>
     <string name="device_capabilities_finding_clear_title">Žiadne závažné problémy s kompatibilitou</string>
     <string name="device_capabilities_finding_clear_body">Skladby v knižnici zodpovedajú dekodérom, ktoré Android na tomto zariadení hlási.</string>
-    <string name="device_capabilities_finding_unsupported_title">Skladby, pri ktorých nemusí fungovať natívne dekódovanie: %1$d</string>
+    <string name="device_capabilities_finding_unsupported_title">Skladby, ktoré sa nemusia prehrať: %1$d</string>
     <string name="device_capabilities_finding_unsupported_body">Skontrolujte tieto formáty: %1$s.</string>
     <string name="device_capabilities_finding_resample_title">Skladby v zariadení, ktoré sa môžu prevzorkovať: %1$d</string>
     <string name="device_capabilities_finding_resample_body">Knižnica obsahuje skladby so vzorkovacou frekvenciou až %1$d Hz, čo je viac než aktuálna frekvencia výstupu.</string>
@@ -159,21 +166,19 @@
     <string name="presentation_batch_g_artist_group_by_album_artist">Zoskupiť podľa interpreta albumu</string>
     <string name="presentation_batch_g_artist_group_by_album_artist_sub">Kartu Interpreti aj albumy zoskupiť podľa interpreta albumu, aby v zozname nepribúdali hosťujúci interpreti a interpreti z kompilácií.</string>
     <string name="presentation_batch_g_artist_info_title">Ako sa rozpoznávajú viacerí interpreti</string>
-    <string name="presentation_batch_g_artist_info_body">PixelPlayerOSS rozdeľuje mená interpretov v metadátach podľa znakových (/, ;, &amp;) a slovných oddeľovačov (feat., ft., vs., x). Pri slovných oddeľovačoch nezáleží na veľkosti písmen.\n\nMožnosť „Získať mená interpretov z názvu“ hľadá v názvoch skladieb výrazy ako (feat. Interpret).\n\nSpätnou lomkou (\\) možno označiť, že nasledujúci znak sa nemá použiť ako oddeľovač.</string>
+    <string name="presentation_batch_g_artist_info_body">PixelPlayer rozdeľuje mená interpretov v metadátach podľa znakových (;, ,, &amp;) a slovných oddeľovačov (feat., ft., vs., x). Pri slovných oddeľovačoch nezáleží na veľkosti písmen.\n\nMožnosť „Získať mená interpretov z názvu“ hľadá v názvoch skladieb výrazy ako (feat. Interpret).\n\nSpätnou lomkou (\\) možno označiť, že nasledujúci znak sa nemá použiť ako oddeľovač.</string>
     <string name="presentation_batch_g_artist_examples_title">Príklady</string>
-    <string name="presentation_batch_g_artist_ex_1_in">„Interpret1/Interpret2“</string>
+    <string name="presentation_batch_g_artist_ex_1_in">„Interpret1; Interpret2“</string>
     <string name="presentation_batch_g_artist_ex_1_out">Interpret1, Interpret2</string>
     <string name="presentation_batch_g_artist_ex_2_in">„Drake feat. Rihanna“</string>
     <string name="presentation_batch_g_artist_ex_3_in">„Marshmello x Bastille“</string>
     <string name="presentation_batch_g_artist_ex_4_in">„Skladba (ft. B)“ od A</string>
-    <string name="presentation_batch_g_artist_ex_5_in">„AC\\DC“</string>
-    <string name="presentation_batch_g_artist_ex_5_out">AC/DC (lomka sa zachovala)</string>
+    <string name="presentation_batch_g_artist_ex_5_in">„Hall\\, Oates“</string>
+    <string name="presentation_batch_g_artist_ex_5_out">Hall, Oates (čiarka sa zachovala)</string>
     <string name="presentation_batch_g_artist_rescan_banner_title">Vyžaduje sa nové prehľadanie</string>
     <string name="presentation_batch_g_artist_rescan_banner_body">Nastavenia interpretov sa zmenili. Znova prehľadajte knižnicu, aby sa zmeny prejavili.</string>
     <string name="presentation_batch_g_artist_rescan_scanning">Prehľadáva sa…</string>
     <string name="presentation_batch_g_artist_rescan">Znova prehľadať</string>
-    <string name="presentation_batch_g_topbar_build_stable">Stabilná</string>
-    <string name="presentation_batch_g_topbar_build_debug">Ladiaca</string>
     <string name="presentation_batch_g_topbar_cd_changelog">Zmeny vo verziách</string>
     <string name="presentation_batch_g_lyrics_mode_synced">Synchronizované</string>
     <string name="presentation_batch_g_lyrics_mode_static">Bez časovania</string>
@@ -190,7 +195,7 @@
     <string name="presentation_batch_g_file_explorer_cd_refresh">Obnoviť</string>
     <string name="presentation_batch_g_file_explorer_cd_done">Hotovo</string>
     <string name="presentation_batch_g_file_explorer_done">Hotovo</string>
-    <string name="presentation_batch_g_file_explorer_hint">Predvolene sú zahrnuté všetky priečinky. Priečinok môžete vylúčiť alebo ho otvoriť a zahrnúť jednotlivé podpriečinky.</string>
+    <string name="presentation_batch_g_file_explorer_hint">Predvolene je zahrnuté všetko. Priečinok môžete vylúčiť, aby sa preskočil, alebo otvoriť vylúčený priečinok a zahrnúť podpriečinok ako výnimku.</string>
     <string name="presentation_batch_g_file_explorer_empty_folders">Nie sú tu žiadne podpriečinky</string>
     <string name="presentation_batch_g_file_explorer_cd_navigate_up">Prejsť o úroveň vyššie</string>
     <string name="presentation_batch_g_file_explorer_cd_go_root">Prejsť do koreňového priečinka</string>
@@ -198,7 +203,6 @@
     <string name="presentation_batch_g_file_explorer_mode_all_subfolders">Všetky podpriečinky</string>
     <string name="presentation_batch_g_file_explorer_loading_all_subfolders">Vyhľadávajú sa všetky priečinky s hudbou…</string>
     <string name="presentation_batch_g_daily_mix_queue_name">Denný mix</string>
-    <string name="presentation_batch_g_daily_mix_heading">DENNÝ MIX</string>
     <string name="presentation_batch_g_daily_mix_based_on_history">Podľa histórie počúvania</string>
     <string name="presentation_batch_g_daily_mix_see_all">Zobraziť celý denný mix</string>
     <string name="presentation_batch_g_selection_one_song">Vybraná skladba</string>
@@ -214,12 +218,16 @@
     <string name="presentation_batch_g_list_cd_more_for_title">Ďalšie možnosti pre %1$s</string>
     <string name="presentation_batch_g_list_cd_album_art_for">Obal albumu %1$s</string>
     <string name="presentation_batch_g_list_cd_playing">Prehráva sa</string>
-    <string name="presentation_batch_g_sync_percent">%1$d %%</string>
     <string name="presentation_batch_g_stats_overview_title">Štatistiky počúvania</string>
     <string name="presentation_batch_g_stats_overview_total_plays">Celkový počet prehratí</string>
     <string name="presentation_batch_g_stats_overview_avg_per_day">Denný priemer</string>
     <string name="presentation_batch_g_stats_overview_top_track">Najhranejšia skladba</string>
-    <string name="presentation_batch_g_stats_overview_top_track_line">%1$s • Prehratia: %2$d</string>
+    <plurals name="presentation_batch_g_stats_overview_top_track_line">
+        <item quantity="one">%1$s • Prehratia: %2$d</item>
+        <item quantity="few">%1$s • Prehratia: %2$d</item>
+        <item quantity="many">%1$s • Prehratia: %2$d</item>
+        <item quantity="other">%1$s • Prehratia: %2$d</item>
+    </plurals>
     <string name="presentation_batch_g_recently_played_title">Nedávno prehrané</string>
     <string name="presentation_batch_g_lyrics_offset_minus_half">−0,5</string>
     <string name="presentation_batch_g_lyrics_offset_minus_point_one">−0,1</string>
@@ -236,12 +244,11 @@
     <string name="presentation_batch_g_changelog_title">Zmeny vo verziách</string>
     <string name="presentation_batch_g_changelog_view_github">Zobraziť na GitHube</string>
     <string name="presentation_batch_g_presets_saved_title">Uložené predvoľby</string>
-    <string name="presentation_batch_g_presets_empty">Zatiaľ nie sú uložené žiadne vlastné predvoľby.</string>
     <string name="presentation_batch_g_presets_cd_unpin">Odopnúť</string>
     <string name="presentation_batch_g_presets_cd_pin">Pripnúť</string>
     <string name="presentation_batch_g_presets_cd_rename">Premenovať</string>
     <string name="presentation_batch_g_presets_cd_delete">Odstrániť</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_title">Vitajte v aplikácii PixelPlayerOSS %1$s</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_title">Vitajte v aplikácii PixelPlayer %1$s</string>
     <string name="presentation_batch_g_beta_sheet_welcome_body">Používate skúšobnú verziu, ktorá môže obsahovať chyby a experimentálne funkcie alebo sa nečakane ukončiť. Pomôžte nám ju zlepšiť hlásením problémov.</string>
     <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Používate stabilné vydanie. Pozrite si novinky v prehľade zmien a nahláste, ak niečo nefunguje správne.</string>
     <string name="presentation_batch_g_beta_sheet_expect_title">Čo môžete očakávať</string>
@@ -258,7 +265,7 @@
     <string name="presentation_batch_g_beta_sheet_report_summary">Čo skontrolovať pred vytvorením hlásenia.</string>
     <string name="presentation_batch_g_beta_sheet_before_title">Pred vytvorením hlásenia</string>
     <string name="presentation_batch_g_beta_sheet_before_1">Prehľadajte otvorené aj uzavreté hlásenia, aby ste predišli duplicitám.</string>
-    <string name="presentation_batch_g_beta_sheet_before_2">Aktualizujte PixelPlayerOSS na najnovšiu verziu a overte, či problém stále pretrváva.</string>
+    <string name="presentation_batch_g_beta_sheet_before_2">Aktualizujte PixelPlayer na najnovšiu verziu a overte, či problém stále pretrváva.</string>
     <string name="presentation_batch_g_beta_sheet_before_3">Spustite aplikáciu znova a overte, či problém pretrváva.</string>
     <string name="presentation_batch_g_beta_sheet_before_4">Pokúste sa problém zopakovať a zapíšte presné kroky.</string>
     <string name="presentation_batch_g_beta_sheet_issue_type_title">Aký typ hlásenia vybrať?</string>
@@ -274,9 +281,9 @@
     <string name="presentation_batch_g_beta_sheet_bug_steps">Kroky na zopakovanie problému: 1. 2. 3.</string>
     <string name="presentation_batch_g_beta_sheet_bug_frequency">Ako často sa to stáva? Vždy / Niekedy / Zriedka.</string>
     <string name="presentation_batch_g_beta_sheet_bug_screenshot">Snímka obrazovky alebo video, ak je k dispozícii:</string>
-    <string name="presentation_batch_g_beta_sheet_bug_logs">Záznamy alebo zásobník volaní, ak sú k dispozícii:</string>
+    <string name="presentation_batch_g_beta_sheet_bug_logs">Záznamy alebo výpis zásobníka, ak sú k dispozícii:</string>
     <string name="presentation_batch_g_beta_sheet_env_title">Prostredie</string>
-    <string name="presentation_batch_g_beta_sheet_env_version">Verzia PixelPlayerOSS:</string>
+    <string name="presentation_batch_g_beta_sheet_env_version">Verzia PixelPlayer:</string>
     <string name="presentation_batch_g_beta_sheet_env_source">Zdroj inštalácie: vydanie z GitHubu, ladiaca zostava, nočná zostava atď.</string>
     <string name="presentation_batch_g_beta_sheet_env_android">Verzia Androidu:</string>
     <string name="presentation_batch_g_beta_sheet_env_device">Model zariadenia:</string>
@@ -306,8 +313,6 @@
     <string name="presentation_batch_g_beta_sheet_nightly_access">Ak sú dostupné, nájdete ich medzi výstupmi pracovného postupu GitHub Actions v repozitári.</string>
     <string name="presentation_batch_g_beta_sheet_nightly_report_title">Hlásenie problémov v nočných zostavách</string>
     <string name="presentation_batch_g_beta_sheet_nightly_report_body">Pri hlásení vždy uveďte, že problém nastal v nočnej zostave, nie v oficiálnom vydaní. Ak je to možné, doplňte dátum zostavy, názov či číslo behu pracovného postupu alebo identifikátor zmeny (SHA). Overte tiež, či sa problém vyskytuje aj v najnovšom oficiálnom vydaní.</string>
-    <string name="presentation_batch_g_album_sel_count">ALBUMY: %1$d</string>
-    <string name="presentation_batch_g_album_sel_selected">vybrané</string>
     <string name="presentation_batch_g_album_sel_queue_hint">Pri pridaní do frontu a prehrávaní sa zachová poradie výberu.</string>
     <string name="presentation_batch_g_album_sel_limit">Maximálny počet albumov na výber: %1$d.</string>
     <string name="presentation_batch_g_app_tagline">Hudobný prehrávač</string>
@@ -344,7 +349,6 @@
     <string name="presentation_batch_g_backup_transfer_progress">Prebieha prenos…</string>
     <string name="presentation_batch_g_backup_cd_select_all">Vybrať všetko</string>
     <string name="presentation_batch_g_backup_cd_clear_selection">Zrušiť výber</string>
-    <string name="presentation_batch_g_backup_entries_will_replace">Počet položiek: %1$d · Nahradia aktuálne údaje</string>
     <string name="presentation_batch_g_player_cd_cloud_stream">Prehrávanie z cloudu</string>
     <string name="presentation_batch_g_player_cd_collapse">Zbaliť prehrávač</string>
     <string name="presentation_batch_g_player_cd_queue">Front</string>
@@ -449,7 +453,7 @@
         <item>Opravené viaceré chyby spôsobujúce pády aplikácie.</item>
     </string-array>
     <string-array name="presentation_batch_g_changelog_070_whats_new">
-        <item>Prvé verejné vydanie PixelPlayerOSS s otvoreným zdrojovým kódom.</item>
+        <item>Prvé verejné vydanie PixelPlayer s otvoreným zdrojovým kódom.</item>
         <item>Obsahuje miestne prehrávanie, zoznamy skladieb, obľúbené, texty, štatistiky počúvania, dynamické motívy Material 3, miniaplikácie, zálohovanie a obnovenie.</item>
         <item>Naďalej podporuje vlastné servery Navidrome, Subsonic a Jellyfin, ako aj voliteľné vyhľadávanie textov cez LRCLIB a fotografií interpretov cez Deezer.</item>
     </string-array>
@@ -485,4 +489,17 @@
         <item>Pri otočení obrazovky sa už nestrácajú udalosti zálohovania, obnovy ani úvodného nastavenia.</item>
         <item>Odstránil sa nepoužívaný kód, zastarané rozhrania sa nahradili a závislosti sa aktualizovali.</item>
     </string-array>
+    <string name="presentation_batch_g_stats_em_dash">—</string>
+    <string name="presentation_batch_g_stats_avatar_placeholder">\?</string>
+    <string name="presentation_batch_g_device_value_hz">%1$d Hz</string>
+    <string name="presentation_batch_g_device_key_model">Model</string>
+    <string name="device_capabilities_unknown_short">--</string>
+    <string name="presentation_batch_g_artist_example_arrow">" → "</string>
+    <string name="presentation_batch_g_artist_ex_2_out">Drake, Rihanna</string>
+    <string name="presentation_batch_g_artist_ex_3_out">Marshmello, Bastille</string>
+    <string name="presentation_batch_g_artist_ex_4_out">A, B</string>
+    <string name="presentation_batch_g_selection_overflow_count">+%1$d</string>
+    <string name="presentation_batch_g_list_song_artist_album">%1$s • %2$s</string>
+    <string name="presentation_batch_g_genre_sort_album">Album</string>
+    <string name="device_capabilities_format_built_in">Dekodér zabudovaný v aplikácii</string>
 </resources>

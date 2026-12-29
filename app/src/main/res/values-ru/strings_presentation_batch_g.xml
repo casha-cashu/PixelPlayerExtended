@@ -9,20 +9,20 @@
     <string name="device_capabilities_finding_clear_body">Треки в вашей медиатеке соответствуют декодерам, доступным на этом устройстве Android.</string>
     <string name="device_capabilities_finding_clear_title">Серьёзных проблем совместимости не обнаружено</string>
     <string name="device_capabilities_finding_resample_body">В медиатеке есть треки с частотой до %1$d Гц, что выше текущей частоты вывода.</string>
-    <string name="device_capabilities_finding_resample_title">%1$d локальных треков могут подвергаться ресемплингу</string>
+    <string name="device_capabilities_finding_resample_title">Локальные треки, которые могут передискретизироваться: %1$d</string>
     <string name="device_capabilities_finding_unknown_body">Полное повторное сканирование медиатеки может заполнить отсутствующие данные MIME-типа, битрейта и частоты дискретизации.</string>
-    <string name="device_capabilities_finding_unknown_title">%1$d треков имеют неизвестные метаданные</string>
+    <string name="device_capabilities_finding_unknown_title">Треки с неизвестными метаданными: %1$d</string>
     <string name="device_capabilities_finding_unsupported_body">Форматы для проверки: %1$s.</string>
-    <string name="device_capabilities_finding_unsupported_title">%1$d треков могут не декодироваться штатно</string>
+    <string name="device_capabilities_finding_unsupported_title">Треки, которые могут не воспроизводиться: %1$d</string>
     <string name="device_capabilities_findings_title">Результаты проверки совместимости</string>
     <string name="device_capabilities_format_hardware">Аппаратный декодер</string>
     <string name="device_capabilities_format_library_count">%1$d в медиатеке</string>
     <string name="device_capabilities_format_offload">Offload</string>
     <string name="device_capabilities_format_software">Программный декодер</string>
     <string name="device_capabilities_format_unsupported">Декодер не найден</string>
-    <string name="device_capabilities_formats_supported_count">%1$d поддерживаемых треков</string>
+    <string name="device_capabilities_formats_supported_count">Поддерживаемых треков: %1$d</string>
     <string name="device_capabilities_formats_title">Совместимость форматов</string>
-    <string name="device_capabilities_formats_unknown_count">%1$d неизвестных форматов</string>
+    <string name="device_capabilities_formats_unknown_count">Неизвестный формат: %1$d</string>
     <string name="device_capabilities_hifi_pcm_float">Hi-Fi PCM Float</string>
     <string name="device_capabilities_hifi_pcm_float_supporting">32-битный тракт вывода с плавающей точкой</string>
     <string name="device_capabilities_memory_available_of">доступно из %1$s</string>
@@ -54,27 +54,25 @@
     <string name="device_capabilities_report_title">Отчёт о производительности</string>
     <string name="device_capabilities_review_title">Требуется проверка воспроизведения</string>
     <string name="device_capabilities_storage_available">Доступно</string>
-    <string name="device_capabilities_storage_cloud_count">%1$d облачных треков</string>
+    <string name="device_capabilities_storage_cloud_count">Облачных треков: %1$d</string>
     <string name="device_capabilities_storage_device_used">Использовано на устройстве</string>
     <string name="device_capabilities_storage_less_than_one_percent">&lt;1%</string>
-    <string name="device_capabilities_storage_music_count">%1$d локальных треков</string>
+    <string name="device_capabilities_storage_music_count">Локальных треков: %1$d</string>
     <string name="device_capabilities_storage_music_footprint">Занято музыкой</string>
     <string name="device_capabilities_storage_music_size">Размер музыки</string>
     <string name="device_capabilities_storage_percent">%1$d%%</string>
     <string name="device_capabilities_storage_title">Локальное хранилище музыки</string>
     <string name="device_capabilities_storage_total">Всего %1$s</string>
-    <string name="device_capabilities_storage_unavailable_count">%1$d файлов недоступно для чтения</string>
+    <string name="device_capabilities_storage_unavailable_count">Нечитаемых файлов: %1$d</string>
     <string name="device_capabilities_unknown_short">--</string>
-    <string name="presentation_batch_g_album_sel_count">%1$d АЛЬБОМОВ</string>
     <string name="presentation_batch_g_album_sel_limit">Лимит: %1$d альбомов за одно выделение.</string>
     <string name="presentation_batch_g_album_sel_queue_hint">Очередь + воспроизведение сохраняют порядок вашего выбора.</string>
-    <string name="presentation_batch_g_album_sel_selected">выбрано</string>
     <string name="presentation_batch_g_app_tagline">Музыкальный плеер</string>
     <string name="sidebar_edit_shortcuts">Изменить ярлыки</string>
     <string name="sidebar_shortcuts_dialog_title">Ярлыки боковой панели</string>
     <string name="sidebar_open">Открыть меню</string>
     <string name="presentation_batch_g_artist_cd_configure">Настроить</string>
-    <string name="presentation_batch_g_artist_ex_1_in">"Artist1/Artist2"</string>
+    <string name="presentation_batch_g_artist_ex_1_in">"Artist1; Artist2"</string>
     <string name="presentation_batch_g_artist_ex_1_out">Artist1, Artist2</string>
     <string name="presentation_batch_g_artist_ex_2_in">"Drake feat. Rihanna"</string>
     <string name="presentation_batch_g_artist_ex_2_out">Drake, Rihanna</string>
@@ -82,18 +80,18 @@
     <string name="presentation_batch_g_artist_ex_3_out">Marshmello, Bastille</string>
     <string name="presentation_batch_g_artist_ex_4_in">"Song (ft. B)" by A</string>
     <string name="presentation_batch_g_artist_ex_4_out">A, B</string>
-    <string name="presentation_batch_g_artist_ex_5_in">"AC\\DC"</string>
-    <string name="presentation_batch_g_artist_ex_5_out">AC/DC (экранировано)</string>
-    <string name="presentation_batch_g_artist_example_arrow"> → </string>
+    <string name="presentation_batch_g_artist_ex_5_in">\"Hall\\, Oates\"</string>
+    <string name="presentation_batch_g_artist_ex_5_out">Hall, Oates (экранировано)</string>
+    <string name="presentation_batch_g_artist_example_arrow">" → "</string>
     <string name="presentation_batch_g_artist_examples_title">Примеры</string>
     <string name="presentation_batch_g_artist_extract_from_title">Извлекать исполнителей из названия</string>
     <string name="presentation_batch_g_artist_extract_from_title_sub">Определять feat., ft., with в названиях песен</string>
     <string name="presentation_batch_g_artist_group_by_album_artist">Группировать по исполнителю альбома</string>
-    <string name="presentation_batch_g_artist_group_by_album_artist_sub">Группировать вкладку «Исполнители» и альбомы по исполнителю альбома, чтобы приглашённые исполнители и сборники не засоряли список</string>
-    <string name="presentation_batch_g_artist_info_title">О поддержке нескольких исполнителей</string>
+    <string name="presentation_batch_g_artist_group_by_album_artist_sub">Группировать вкладку «Исполнители» и альбомы по исполнителю альбома, чтобы приглашённые исполнители и исполнители сборников не засоряли список</string>
+    <string name="presentation_batch_g_artist_info_title">О разборе нескольких исполнителей</string>
     <string name="presentation_batch_g_artist_item_char_delimiters">Символьные разделители</string>
     <string name="presentation_batch_g_artist_item_char_delimiters_current">Текущие: %1$s</string>
-    <string name="presentation_batch_g_artist_item_word_delimiters">Словесные разделители</string>
+    <string name="presentation_batch_g_artist_item_word_delimiters">Слова-разделители</string>
     <string name="presentation_batch_g_artist_rescan">Пересканировать</string>
     <string name="presentation_batch_g_artist_rescan_banner_body">Настройки исполнителей изменены. Пересканируйте медиатеку для применения изменений.</string>
     <string name="presentation_batch_g_artist_rescan_banner_title">Требуется повторное сканирование</string>
@@ -108,9 +106,8 @@
     <string name="presentation_batch_g_backup_created">Создано</string>
     <string name="presentation_batch_g_backup_details">Сведения о резервной копии</string>
     <string name="presentation_batch_g_backup_device">Устройство</string>
-    <string name="presentation_batch_g_backup_entries_will_replace">%1$d записей · Текущие данные будут заменены</string>
     <string name="presentation_batch_g_backup_modules_selected">Выбрано модулей: %1$d из %2$d</string>
-    <string name="presentation_batch_g_backup_restore_modules">Модули восстановления</string>
+    <string name="presentation_batch_g_backup_restore_modules">Восстановить модули</string>
     <string name="presentation_batch_g_backup_restore_selected">Восстановить выбранное</string>
     <string name="presentation_batch_g_backup_restoring">Восстановление</string>
     <string name="presentation_batch_g_backup_schema">Схема</string>
@@ -176,8 +173,8 @@
     <string name="presentation_batch_g_beta_sheet_title_example_2">Поиск: список истории не отображается при пустом запросе</string>
     <string name="presentation_batch_g_beta_sheet_title_example_3">Функция: добавить сортировку плейлиста «Недавно добавленные»</string>
     <string name="presentation_batch_g_beta_sheet_title_examples_title">Примеры хороших заголовков</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body">Отладочная сборка PixelPlayer Extended — самостоятельного форка с ИИ-переводом Gemini, пословной синхронизацией текстов из 6 источников и доработанным интерфейсом Material 3 Expressive.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Стабильная сборка PixelPlayer Extended — самостоятельного форка с ИИ-переводом Gemini, пословной синхронизацией текстов из 6 источников и доработанным интерфейсом Material 3 Expressive.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body">Вы используете бета-версию, которая может содержать ошибки, сбои или экспериментальные функции. Помогите нам улучшить приложение, сообщая о проблемах.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Вы используете стабильную сборку. Загляните в список изменений, чтобы узнать о новом, и сообщайте о любых неполадках.</string>
     <string name="presentation_batch_g_brick_cd_close">Закрыть</string>
     <string name="presentation_batch_g_brick_drag_paddle">Перетаскивайте платформу</string>
     <string name="presentation_batch_g_brick_game_over">ИГРА ОКОНЧЕНА</string>
@@ -185,8 +182,8 @@
     <string name="presentation_batch_g_brick_high_score">РЕКОРД %1$d</string>
     <string name="presentation_batch_g_brick_level_complete">УРОВЕНЬ ПРОЙДЕН!</string>
     <string name="presentation_batch_g_brick_next_level">Следующий уровень</string>
-    <string name="presentation_batch_g_brick_play">Воспроизвести</string>
-    <string name="presentation_batch_g_brick_play_random">Случайная музыка</string>
+    <string name="presentation_batch_g_brick_play">Играть</string>
+    <string name="presentation_batch_g_brick_play_random">Воспроизвести случайную музыку</string>
     <string name="presentation_batch_g_brick_restart">Начать заново</string>
     <string name="presentation_batch_g_brick_score_line">Очки: %1$d</string>
     <string name="presentation_batch_g_brick_stat_lives">ЖИЗНИ</string>
@@ -205,11 +202,10 @@
     <string name="presentation_batch_g_changelog_sec_under_the_hood">Под капотом</string>
     <string name="presentation_batch_g_changelog_sec_whats_new">Что нового</string>
     <string name="presentation_batch_g_changelog_title">Список изменений</string>
-    <string name="presentation_batch_g_changelog_view_github">На GitHub</string>
+    <string name="presentation_batch_g_changelog_view_github">Открыть на GitHub</string>
     <string name="presentation_batch_g_daily_mix_based_on_history">На основе истории</string>
-    <string name="presentation_batch_g_daily_mix_heading">DAILY MIX</string>
-    <string name="presentation_batch_g_daily_mix_queue_name">Daily Mix</string>
-    <string name="presentation_batch_g_daily_mix_see_all">Посмотреть весь Daily Mix</string>
+    <string name="presentation_batch_g_daily_mix_queue_name">Ежедневный микс</string>
+    <string name="presentation_batch_g_daily_mix_see_all">Посмотреть весь ежедневный микс</string>
     <string name="presentation_batch_g_device_info_title">Информация об устройстве</string>
     <string name="presentation_batch_g_device_key_android_version">Версия Android</string>
     <string name="presentation_batch_g_device_key_brand">Бренд</string>
@@ -230,7 +226,7 @@
     <string name="presentation_batch_g_file_explorer_cd_refresh">Обновить</string>
     <string name="presentation_batch_g_file_explorer_done">Готово</string>
     <string name="presentation_batch_g_file_explorer_empty_folders">Подпапок нет</string>
-    <string name="presentation_batch_g_file_explorer_hint">Все разрешено по умолчанию. Нажмите на папку, чтобы исключить её из сканирования.</string>
+    <string name="presentation_batch_g_file_explorer_hint">По умолчанию включено всё. Исключите папку, чтобы пропустить её, или откройте исключённую папку и включите вложенную папку, чтобы переопределить исключение.</string>
     <string name="presentation_batch_g_file_explorer_mode_folders">Папки</string>
     <string name="presentation_batch_g_file_explorer_mode_all_subfolders">Все подпапки</string>
     <string name="presentation_batch_g_file_explorer_loading_all_subfolders">Собираем все папки с музыкой…</string>
@@ -246,8 +242,8 @@
     <string name="presentation_batch_g_list_cd_selected">Выбрано</string>
     <string name="presentation_batch_g_list_song_artist_album">%1$s • %2$s</string>
     <string name="presentation_batch_g_lyrics_cd_options">Параметры текста песни</string>
-    <string name="presentation_batch_g_lyrics_mode_static">Текст</string>
-    <string name="presentation_batch_g_lyrics_mode_synced">Синхронно</string>
+    <string name="presentation_batch_g_lyrics_mode_static">Статический</string>
+    <string name="presentation_batch_g_lyrics_mode_synced">Синхронизированный</string>
     <string name="presentation_batch_g_lyrics_offset_minus_half">−.5</string>
     <string name="presentation_batch_g_lyrics_offset_minus_point_one">−.1</string>
     <string name="presentation_batch_g_lyrics_offset_plus_half">+.5</string>
@@ -263,13 +259,12 @@
     <string name="presentation_batch_g_presets_cd_pin">Закрепить</string>
     <string name="presentation_batch_g_presets_cd_rename">Переименовать</string>
     <string name="presentation_batch_g_presets_cd_unpin">Открепить</string>
-    <string name="presentation_batch_g_presets_empty">Пользовательские пресеты ещё не сохранены.</string>
     <string name="presentation_batch_g_presets_saved_title">Сохранённые пресеты</string>
     <string name="presentation_batch_g_recently_played_title">Недавно прослушанные</string>
     <string name="presentation_batch_g_selection_all">Все</string>
-    <string name="presentation_batch_g_selection_cd_like">Лайкнуть</string>
+    <string name="presentation_batch_g_selection_cd_like">Лайкнуть выбранные треки</string>
     <string name="presentation_batch_g_selection_cd_more">Дополнительные параметры</string>
-    <string name="presentation_batch_g_selection_cd_share">Поделиться</string>
+    <string name="presentation_batch_g_selection_cd_share">Поделиться выбранными треками</string>
     <string name="presentation_batch_g_selection_deselect">Снять выбор</string>
     <string name="presentation_batch_g_selection_n_songs">песен выбрано</string>
     <string name="presentation_batch_g_selection_one_song">песня выбрана</string>
@@ -282,7 +277,7 @@
     <string name="presentation_batch_g_sort_source">Источник</string>
     <string name="presentation_batch_g_stats_avatar_placeholder">\?</string>
     <string name="presentation_batch_g_stats_hero_per_day">%1$s / день</string>
-    <string name="presentation_batch_g_stats_section_heavy_rotation">На повторе</string>
+    <string name="presentation_batch_g_stats_section_heavy_rotation">Самые прослушиваемые</string>
     <string name="presentation_batch_g_stats_heavy_rotation_subtitle">То, к чему вы возвращались чаще всего за этот период.</string>
     <string name="presentation_batch_g_stats_tab_tracks">Треки</string>
     <string name="presentation_batch_g_stats_tab_artists">Исполнители</string>
@@ -291,7 +286,7 @@
     <string name="presentation_batch_g_stats_top_pick">Фаворит</string>
     <string name="presentation_batch_g_stats_section_listening_variety">Разнообразие</string>
     <string name="presentation_batch_g_stats_habit_longest_streak">Самая длинная серия</string>
-    <string name="presentation_batch_g_stats_avg_plays_per_track">Среднее воспроизведений на трек</string>
+    <string name="presentation_batch_g_stats_avg_plays_per_track">Среднее число воспроизведений на трек</string>
     <string name="presentation_batch_g_stats_cd_refresh">Обновить статистику прослушивания</string>
     <string name="presentation_batch_g_stats_em_dash">—</string>
     <string name="presentation_batch_g_stats_empty_no_albums_subtitle">Альбомы, к которым вы часто возвращаетесь, появятся здесь.</string>
@@ -304,6 +299,8 @@
     <string name="presentation_batch_g_stats_empty_no_concentration_title">Пока нет данных о концентрации</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_subtitle">Нажмите «Воспроизвести», чтобы начать формировать историю прослушивания</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_title">Пока нет данных о прослушивании</string>
+    <string name="stats_empty_range_title">За этот период ничего не прослушано</string>
+    <string name="stats_empty_range_subtitle">Выберите другой период, чтобы увидеть более ранние прослушивания.</string>
     <string name="presentation_batch_g_stats_empty_no_tracks_subtitle">Слушайте любимые треки, чтобы они появились здесь.</string>
     <string name="presentation_batch_g_stats_empty_no_tracks_title">Нет популярных треков</string>
     <string name="presentation_batch_g_stats_grouped_4h">Сгруппировано по 4-часовым интервалам</string>
@@ -318,11 +315,21 @@
     <string name="presentation_batch_g_stats_habit_sessions_per_day">Сессий в день</string>
     <string name="presentation_batch_g_stats_hero_listening">Прослушивание</string>
     <string name="presentation_batch_g_stats_hero_plays">Воспроизведения</string>
-    <string name="presentation_batch_g_stats_n_plays">%1$d воспроизведений</string>
+    <plurals name="presentation_batch_g_stats_n_plays">
+        <item quantity="one">%1$d воспроизведение</item>
+        <item quantity="few">%1$d воспроизведения</item>
+        <item quantity="many">%1$d воспроизведений</item>
+        <item quantity="other">%1$d воспроизведений</item>
+    </plurals>
     <string name="presentation_batch_g_stats_overview_avg_per_day">Среднее в день</string>
     <string name="presentation_batch_g_stats_overview_title">Статистика прослушивания</string>
     <string name="presentation_batch_g_stats_overview_top_track">Топ-трек</string>
-    <string name="presentation_batch_g_stats_overview_top_track_line">%1$s • %2$d прослушиваний</string>
+    <plurals name="presentation_batch_g_stats_overview_top_track_line">
+        <item quantity="one">%1$s • %2$d прослушивание</item>
+        <item quantity="few">%1$s • %2$d прослушивания</item>
+        <item quantity="many">%1$s • %2$d прослушиваний</item>
+        <item quantity="other">%1$s • %2$d прослушиваний</item>
+    </plurals>
     <string name="presentation_batch_g_stats_overview_total_plays">Всего воспроизведений</string>
     <string name="presentation_batch_g_stats_peak_segment">Пиковый период</string>
     <string name="presentation_batch_g_stats_percent">%1$d%%</string>
@@ -347,7 +354,7 @@
     <string name="presentation_batch_g_stats_timeline_metric_listening_time">Время прослушивания</string>
     <string name="presentation_batch_g_stats_timeline_metric_listening_time_desc">Общее время прослушивания за выбранный период.</string>
     <string name="presentation_batch_g_stats_timeline_metric_play_count">Количество воспроизведений</string>
-    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">Сколько сессий прослушивания было завершено за каждый период.</string>
+    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">Сколько воспроизведений начато в каждом периоде.</string>
     <string name="presentation_batch_g_stats_timeline_support_all">Годовые столбцы суммируют всю историю прослушивания.</string>
     <string name="presentation_batch_g_stats_timeline_support_day">Разделено на 4-часовые интервалы, чтобы показать ваш ежедневный ритм.</string>
     <string name="presentation_batch_g_stats_timeline_support_month">Еженедельные столбцы показывают тенденции месяца.</string>
@@ -358,19 +365,12 @@
     <string name="presentation_batch_g_stats_track_concentration_subtitle">Как распределяется время прослушивания между вашими самыми популярными треками.</string>
     <string name="presentation_batch_g_streaming_subtitle">Слушайте музыку из своих облачных аккаунтов</string>
     <string name="presentation_batch_g_streaming_title">Облачный стриминг</string>
-    <string name="presentation_batch_g_sync_percent">%1$d%%</string>
-    <string name="presentation_batch_g_topbar_build_debug">Отладочная</string>
-    <string name="presentation_batch_g_topbar_build_stable">Стабильная</string>
     <string name="presentation_batch_g_topbar_cd_changelog">Список изменений</string>
     <string name="presentation_batch_g_yes">Да</string>
-    <string name="presentation_batch_g_artist_info_body">PixelPlayer Extended разделяет теги исполнителей по символам-разделителям (/, ;, &amp;) и по словам-разделителям (feat., ft., vs., x). Слова-разделители сопоставляются без учёта регистра.
-
-«Извлекать исполнителей из названия» находит шаблоны вида (feat. Artist) в названиях треков.
-
-Обратную косую черту (\) можно использовать для экранирования символов-разделителей.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_title">PixelPlayer Extended %1$s</string>
-    <string name="presentation_batch_g_beta_sheet_before_2">Обновитесь до последней версии PixelPlayer Extended и убедитесь, что проблема сохраняется.</string>
-    <string name="presentation_batch_g_beta_sheet_env_version">Версия PixelPlayer Extended:</string>
+    <string name="presentation_batch_g_artist_info_body">PixelPlayer разделяет теги исполнителей по символам-разделителям (;, ,, &amp;) и по словам-разделителям (feat., ft., vs., x). Слова-разделители сопоставляются без учёта регистра.\n\n«Извлекать исполнителей из названия» находит шаблоны вида (feat. Artist) в названиях треков.\n\nОбратную косую черту (\\) можно использовать для экранирования символов-разделителей.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_title">Добро пожаловать в PixelPlayer %1$s</string>
+    <string name="presentation_batch_g_beta_sheet_before_2">Обновитесь до последней версии PixelPlayer и убедитесь, что проблема сохраняется.</string>
+    <string name="presentation_batch_g_beta_sheet_env_version">Версия PixelPlayer:</string>
     <string-array name="presentation_batch_g_changelog_060_whats_new">
         <item>«Недавно прослушанные» и восстановление сохранённой очереди помогают быстро вернуться к прослушиванию.</item>
         <item>Теперь доступны резервное копирование и восстановление v3, а также инструменты управления аккаунтами.</item>
@@ -463,7 +463,7 @@
         <item>Исправлено несколько ошибок, приводивших к сбоям приложения.</item>
     </string-array>
     <string-array name="presentation_batch_g_changelog_070_whats_new">
-        <item>Первый публичный FOSS-выпуск PixelPlayerOSS.</item>
+        <item>Первый публичный FOSS-выпуск PixelPlayer.</item>
         <item>Включает локальное воспроизведение, плейлисты, избранное, тексты песен, статистику прослушивания, динамическую тему Material 3, виджеты и резервное копирование/восстановление.</item>
         <item>Сохраняет поддержку собственных серверов Navidrome/Subsonic и Jellyfin, а также необязательный поиск текстов в LRCLIB и обложек исполнителей в Deezer.</item>
     </string-array>
@@ -499,26 +499,6 @@
         <item>События резервного копирования, восстановления и настройки больше не могут потеряться при повороте экрана.</item>
         <item>Весенняя уборка: удалён мёртвый код, выполнен переход с устаревших API и обновлены зависимости.</item>
     </string-array>
-    <string name="selection_select_between">Выбрать все треки между выделенными</string>
-    <string name="extended_info_highlights_title">Чем отличается Extended</string>
-    <string name="extended_info_highlights_summary">Главные возможности этого форка.</string>
-    <string name="extended_info_highlight_1">ИИ-перевод и транслитерация через Gemini с выбором модели, уровня ризонинга, отправкой аудио трека и веб-поиском.</string>
-    <string name="extended_info_highlight_2">6 провайдеров текстов песен (LRCLIB, BetterLyrics, NetEase, KuGou и др.) с пословной синхронизацией и локальным кэшем.</string>
-    <string name="extended_info_highlight_3">Надёжное сохранение текстов при редактировании тегов, пересканировании, смене трека и переносе файлов (Room + диск + RAM-кэш).</string>
-    <string name="extended_info_highlight_4">Гибридный округлый шрифт с кириллицей и иероглифами, размытый фон обложки в плеере и кэш цветовых палитр.</string>
-    <string name="extended_info_highlight_5">Актуальные улучшения апстрима: номера треков в альбомах, метки Explicit, запуск с кнопки гарнитуры и быстрая синхронизация.</string>
-    <string-array name="presentation_batch_g_changelog_ext100_whats_new">
-        <item>ИИ-перевод и транслитерация через Gemini с выбором модели, уровня размышлений (от минимального до высокого), отправкой аудио и веб-поиском.</item>
-        <item>Поиск и пословная синхронизация текстов из 6 источников (LRCLIB, BetterLyrics, NetEase, KuGou и др.) с ручным редактированием запроса и управлением переводом.</item>
-        <item>Размытый фон обложки в плеере, номера треков в альбомах, метки Explicit и экспорт иконки Material 3.</item>
-    </string-array>
-    <string-array name="presentation_batch_g_changelog_ext100_improvements">
-        <item>Гибридный округлый шрифт (Google Sans Flex + Nunito для кириллицы + чёткий фолбэк для CJK) в заголовках, интерфейсе и текстах песен.</item>
-        <item>Кэширование цветовых палитр, плавные 60fps-анимации и оптимизированная отрисовка плеера.</item>
-        <item>Адаптация под узкие экраны (360dp): верхняя панель на главной, заголовок и отступы в медиатеке, меню трека.</item>
-    </string-array>
-    <string-array name="presentation_batch_g_changelog_ext100_under_the_hood">
-        <item>Инкрементальное сканирование медиатеки (пропуск неизменённых треков) и обновлённый Baseline Profile.</item>
-        <item>Надёжный запуск воспроизведения с кнопки гарнитуры из фона и безопасные миграции базы без потери кэша текстов.</item>
-    </string-array>
+    <string name="selection_select_between">Выбрать все треки между выбранными</string>
+    <string name="device_capabilities_format_built_in">Встроенный в приложение декодер</string>
 </resources>

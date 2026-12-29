@@ -20,13 +20,18 @@
     <string name="presentation_batch_g_stats_timeline_metric_listening_time">Listening time</string>
     <string name="presentation_batch_g_stats_timeline_metric_listening_time_desc">Total listening captured in the selected range.</string>
     <string name="presentation_batch_g_stats_timeline_metric_play_count">Play count</string>
-    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">How many sessions you completed per segment.</string>
+    <string name="presentation_batch_g_stats_timeline_metric_play_count_desc">How many plays started in each segment.</string>
     <string name="presentation_batch_g_stats_timeline_metric_avg_session">Avg. session</string>
     <string name="presentation_batch_g_stats_timeline_metric_avg_session_desc">Average listening length for each segment.</string>
-    <string name="presentation_batch_g_stats_n_plays">%1$d plays</string>
+    <plurals name="presentation_batch_g_stats_n_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
     <string name="presentation_batch_g_stats_section_listening_timeline">Listening timeline</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_title">No listening data yet</string>
     <string name="presentation_batch_g_stats_empty_no_timeline_subtitle">Press play to start building your listening timeline</string>
+    <string name="stats_empty_range_title">Nothing played in this period</string>
+    <string name="stats_empty_range_subtitle">Choose another period to see your earlier listening.</string>
     <string name="presentation_batch_g_stats_rhythm_daily">Daily rhythm</string>
     <string name="presentation_batch_g_stats_rhythm_weekly">Weekly rhythm</string>
     <string name="presentation_batch_g_stats_rhythm_monthly">Monthly rhythm</string>
@@ -94,15 +99,15 @@
     <string name="device_capabilities_metric_local_music">Local songs</string>
     <string name="device_capabilities_storage_title">Local Music Storage</string>
     <string name="device_capabilities_storage_music_size">Music size</string>
-    <string name="device_capabilities_storage_music_count">%1$d local songs</string>
+    <string name="device_capabilities_storage_music_count">Local songs: %1$d</string>
     <string name="device_capabilities_storage_available">Available</string>
     <string name="device_capabilities_storage_total">%1$s total</string>
     <string name="device_capabilities_storage_music_footprint">Music footprint</string>
     <string name="device_capabilities_storage_device_used">Device used</string>
     <string name="device_capabilities_storage_percent">%1$d%%</string>
     <string name="device_capabilities_storage_less_than_one_percent">&lt;1%</string>
-    <string name="device_capabilities_storage_cloud_count">%1$d cloud songs</string>
-    <string name="device_capabilities_storage_unavailable_count">%1$d files not readable</string>
+    <string name="device_capabilities_storage_cloud_count">Cloud songs: %1$d</string>
+    <string name="device_capabilities_storage_unavailable_count">Unreadable files: %1$d</string>
     <string name="device_capabilities_playback_path_title">Playback Path</string>
     <string name="device_capabilities_buffer_frames">%1$d frames per buffer</string>
     <string name="device_capabilities_hifi_pcm_float">Hi-Fi PCM Float</string>
@@ -115,8 +120,8 @@
     <string name="device_capabilities_outputs_empty">No output routes were reported by Android.</string>
     <string name="device_capabilities_renderers_count">%1$s renderers</string>
     <string name="device_capabilities_formats_title">Format Compatibility</string>
-    <string name="device_capabilities_formats_supported_count">%1$d supported tracks</string>
-    <string name="device_capabilities_formats_unknown_count">%1$d unknown format</string>
+    <string name="device_capabilities_formats_supported_count">Supported tracks: %1$d</string>
+    <string name="device_capabilities_formats_unknown_count">Unknown format: %1$d</string>
     <string name="device_capabilities_format_unsupported">No decoder reported</string>
     <string name="device_capabilities_format_hardware">Hardware decoder</string>
     <string name="device_capabilities_format_software">Software decoder</string>
@@ -125,11 +130,11 @@
     <string name="device_capabilities_findings_title">Compatibility Findings</string>
     <string name="device_capabilities_finding_clear_title">No major incompatibilities</string>
     <string name="device_capabilities_finding_clear_body">Your indexed tracks match the decoders Android reports on this device.</string>
-    <string name="device_capabilities_finding_unsupported_title">%1$d tracks may not decode natively</string>
+    <string name="device_capabilities_finding_unsupported_title">Tracks that may not play: %1$d</string>
     <string name="device_capabilities_finding_unsupported_body">Formats to review: %1$s.</string>
-    <string name="device_capabilities_finding_resample_title">%1$d local tracks may be resampled</string>
+    <string name="device_capabilities_finding_resample_title">Local tracks that may be resampled: %1$d</string>
     <string name="device_capabilities_finding_resample_body">The library reaches %1$d Hz, above the current output sample rate.</string>
-    <string name="device_capabilities_finding_unknown_title">%1$d tracks have unknown metadata</string>
+    <string name="device_capabilities_finding_unknown_title">Tracks with unknown metadata: %1$d</string>
     <string name="device_capabilities_finding_unknown_body">A full library rescan can fill missing MIME, bitrate, and sample-rate data.</string>
     <string name="device_capabilities_more_count">+%1$d more</string>
     <string name="device_capabilities_output_builtin">Built-in output</string>
@@ -164,14 +169,10 @@
     <string name="presentation_batch_g_artist_group_by_album_artist">Group by Album Artist</string>
     <string name="presentation_batch_g_artist_group_by_album_artist_sub">Group the Artists tab and albums by album artist, so featured and compilation artists don\'t clutter the list</string>
     <string name="presentation_batch_g_artist_info_title">About Multi-Artist Parsing</string>
-    <string name="presentation_batch_g_artist_info_body">PixelPlayer Extended splits artist tags using character delimiters (/, ;, &amp;) and word delimiters (feat., ft., vs., x). Word delimiters are matched case-insensitively.
-
-"Extract Artists from Title" detects patterns like (feat. Artist) in song titles.
-
-Backslash (\) can be used to escape character delimiters.</string>
-    <string name="presentation_batch_g_artist_example_arrow"> → </string>
+    <string name="presentation_batch_g_artist_info_body">PixelPlayer splits artist tags using character delimiters (;, ,, &amp;) and word delimiters (feat., ft., vs., x). Word delimiters are matched case-insensitively.\n\n\"Extract Artists from Title\" detects patterns like (feat. Artist) in song titles.\n\nBackslash (\\) can be used to escape character delimiters.</string>
+    <string name="presentation_batch_g_artist_example_arrow">" → "</string>
     <string name="presentation_batch_g_artist_examples_title">Examples</string>
-    <string name="presentation_batch_g_artist_ex_1_in">\"Artist1/Artist2\"</string>
+    <string name="presentation_batch_g_artist_ex_1_in">\"Artist1; Artist2\"</string>
     <string name="presentation_batch_g_artist_ex_1_out">Artist1, Artist2</string>
     <string name="presentation_batch_g_artist_ex_2_in">\"Drake feat. Rihanna\"</string>
     <string name="presentation_batch_g_artist_ex_2_out">Drake, Rihanna</string>
@@ -179,14 +180,12 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_artist_ex_3_out">Marshmello, Bastille</string>
     <string name="presentation_batch_g_artist_ex_4_in">\"Song (ft. B)\" by A</string>
     <string name="presentation_batch_g_artist_ex_4_out">A, B</string>
-    <string name="presentation_batch_g_artist_ex_5_in">\"AC\\DC\"</string>
-    <string name="presentation_batch_g_artist_ex_5_out">AC/DC (escaped)</string>
+    <string name="presentation_batch_g_artist_ex_5_in">\"Hall\\, Oates\"</string>
+    <string name="presentation_batch_g_artist_ex_5_out">Hall, Oates (escaped)</string>
     <string name="presentation_batch_g_artist_rescan_banner_title">Rescan Required</string>
     <string name="presentation_batch_g_artist_rescan_banner_body">Artist settings have changed. Rescan your library to apply.</string>
     <string name="presentation_batch_g_artist_rescan_scanning">Scanning…</string>
     <string name="presentation_batch_g_artist_rescan">Rescan</string>
-    <string name="presentation_batch_g_topbar_build_stable">Stable</string>
-    <string name="presentation_batch_g_topbar_build_debug">Debug</string>
     <string name="presentation_batch_g_topbar_cd_changelog">Changelog</string>
     <string name="presentation_batch_g_lyrics_mode_synced">Synced</string>
     <string name="presentation_batch_g_lyrics_mode_static">Static</string>
@@ -211,7 +210,6 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_file_explorer_mode_all_subfolders">All subfolders</string>
     <string name="presentation_batch_g_file_explorer_loading_all_subfolders">Collecting every music folder…</string>
     <string name="presentation_batch_g_daily_mix_queue_name">Daily Mix</string>
-    <string name="presentation_batch_g_daily_mix_heading">DAILY MIX</string>
     <string name="presentation_batch_g_daily_mix_based_on_history">Based on History</string>
     <string name="presentation_batch_g_daily_mix_see_all">Check all of Daily Mix</string>
     <string name="presentation_batch_g_selection_one_song">song selected</string>
@@ -229,12 +227,14 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_list_cd_more_for_title">More options for %1$s</string>
     <string name="presentation_batch_g_list_cd_album_art_for">Album art for %1$s</string>
     <string name="presentation_batch_g_list_cd_playing">Playing</string>
-    <string name="presentation_batch_g_sync_percent">%1$d%%</string>
     <string name="presentation_batch_g_stats_overview_title">Listening stats</string>
     <string name="presentation_batch_g_stats_overview_total_plays">Total plays</string>
     <string name="presentation_batch_g_stats_overview_avg_per_day">Avg per day</string>
     <string name="presentation_batch_g_stats_overview_top_track">Top track</string>
-    <string name="presentation_batch_g_stats_overview_top_track_line">%1$s • %2$d plays</string>
+    <plurals name="presentation_batch_g_stats_overview_top_track_line">
+        <item quantity="one">%1$s • %2$d play</item>
+        <item quantity="other">%1$s • %2$d plays</item>
+    </plurals>
     <string name="presentation_batch_g_recently_played_title">Recently Played</string>
     <string name="presentation_batch_g_lyrics_offset_minus_half">−.5</string>
     <string name="presentation_batch_g_lyrics_offset_minus_point_one">−.1</string>
@@ -252,14 +252,13 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_changelog_title">Changelog</string>
     <string name="presentation_batch_g_changelog_view_github">View on GitHub</string>
     <string name="presentation_batch_g_presets_saved_title">Saved Presets</string>
-    <string name="presentation_batch_g_presets_empty">No custom presets saved yet.</string>
     <string name="presentation_batch_g_presets_cd_unpin">Unpin</string>
     <string name="presentation_batch_g_presets_cd_pin">Pin</string>
     <string name="presentation_batch_g_presets_cd_rename">Rename</string>
     <string name="presentation_batch_g_presets_cd_delete">Delete</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_title">PixelPlayer Extended %1$s</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body">Debug build of PixelPlayer Extended — an independent fork with Gemini AI lyrics, multi-provider word sync, and custom Material 3 Expressive polish.</string>
-    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">Stable build of PixelPlayer Extended — an independent fork with Gemini AI lyrics, multi-provider word sync, and custom Material 3 Expressive polish.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_title">Welcome to PixelPlayer %1$s</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body">You\'re using a beta build that may contain bugs, crashes, or experimental features. Help us improve by reporting issues.</string>
+    <string name="presentation_batch_g_beta_sheet_welcome_body_stable">You\'re running the stable release build. Check the changelog to see what\'s new, and report anything that misbehaves.</string>
     <string name="presentation_batch_g_beta_sheet_expect_title">What to expect</string>
     <string name="presentation_batch_g_beta_sheet_expect_1">Bugs, crashes, or incomplete features may occur unexpectedly.</string>
     <string name="presentation_batch_g_beta_sheet_expect_2">Some features may change or be removed without notice.</string>
@@ -274,7 +273,7 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_beta_sheet_report_summary">A quick checklist before opening a new issue.</string>
     <string name="presentation_batch_g_beta_sheet_before_title">Before opening an issue</string>
     <string name="presentation_batch_g_beta_sheet_before_1">Search existing open and closed issues to avoid duplicates.</string>
-    <string name="presentation_batch_g_beta_sheet_before_2">Update to the latest PixelPlayer Extended version and confirm the problem still happens.</string>
+    <string name="presentation_batch_g_beta_sheet_before_2">Update to the latest PixelPlayer version and confirm the problem still happens.</string>
     <string name="presentation_batch_g_beta_sheet_before_3">Restart the app and confirm the problem persists.</string>
     <string name="presentation_batch_g_beta_sheet_before_4">Try to reproduce it and write down the exact steps.</string>
     <string name="presentation_batch_g_beta_sheet_issue_type_title">Which issue type?</string>
@@ -292,7 +291,7 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_beta_sheet_bug_screenshot">Screenshot / video: if available.</string>
     <string name="presentation_batch_g_beta_sheet_bug_logs">Logs / stack trace: if available.</string>
     <string name="presentation_batch_g_beta_sheet_env_title">Environment</string>
-    <string name="presentation_batch_g_beta_sheet_env_version">PixelPlayer Extended version:</string>
+    <string name="presentation_batch_g_beta_sheet_env_version">PixelPlayer version:</string>
     <string name="presentation_batch_g_beta_sheet_env_source">Install source: GitHub Release, debug build, nightly build, etc.</string>
     <string name="presentation_batch_g_beta_sheet_env_android">Android version:</string>
     <string name="presentation_batch_g_beta_sheet_env_device">Device model:</string>
@@ -322,11 +321,9 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_beta_sheet_nightly_access">Access them from the repository\'s GitHub Actions workflow artifacts if available.</string>
     <string name="presentation_batch_g_beta_sheet_nightly_report_title">Reporting nightly issues</string>
     <string name="presentation_batch_g_beta_sheet_nightly_report_body">When reporting an issue from a nightly build, always mention that it happened on a nightly build, not on the official release. Include the build date, workflow run name or number, or commit SHA if possible. Also check if the same problem happens on the latest official release.</string>
-    <string name="presentation_batch_g_album_sel_count">%1$d ALBUMS</string>
-    <string name="presentation_batch_g_album_sel_selected">selected</string>
     <string name="presentation_batch_g_album_sel_queue_hint">Queue + play respects your selection order.</string>
     <string name="presentation_batch_g_album_sel_limit">Limit: %1$d albums per selection.</string>
-    <string name="presentation_batch_g_app_name" translatable="false">PixelPlayer Extended</string>
+    <string name="presentation_batch_g_app_name" translatable="false">PixelPlayer</string>
     <string name="presentation_batch_g_app_tagline">Music Player</string>
     <string name="sidebar_edit_shortcuts">Edit shortcuts</string>
     <string name="sidebar_shortcuts_dialog_title">Sidebar shortcuts</string>
@@ -361,7 +358,6 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_backup_transfer_progress">Transfer in progress…</string>
     <string name="presentation_batch_g_backup_cd_select_all">Select all</string>
     <string name="presentation_batch_g_backup_cd_clear_selection">Clear selection</string>
-    <string name="presentation_batch_g_backup_entries_will_replace">%1$d entries · Will replace current data</string>
     <string name="presentation_batch_g_player_cd_cloud_stream">Cloud stream</string>
     <string name="presentation_batch_g_player_cd_collapse">Collapse player</string>
     <string name="presentation_batch_g_player_cd_queue">Queue</string>
@@ -463,7 +459,7 @@ Backslash (\) can be used to escape character delimiters.</string>
         <item>Fixed several bugs that caused the app to crash.</item>
     </string-array>
     <string-array name="presentation_batch_g_changelog_070_whats_new">
-        <item>First public FOSS release of PixelPlayerOSS.</item>
+        <item>First public FOSS release of PixelPlayer.</item>
         <item>Includes local playback, playlists, favorites, lyrics, listening stats, dynamic Material 3 theming, widgets, and backup/restore.</item>
         <item>Keeps self-hosted Navidrome/Subsonic and Jellyfin support, plus optional LRCLIB lyrics and Deezer artist artwork lookup.</item>
     </string-array>
@@ -503,25 +499,5 @@ Backslash (\) can be used to escape character delimiters.</string>
         <item>Backup, restore, and setup events can no longer be lost during screen rotation.</item>
         <item>Spring cleaning: dead code removed, deprecated APIs migrated, and dependencies updated.</item>
     </string-array>
-    <string name="extended_info_highlights_title">What makes Extended different</string>
-    <string name="extended_info_highlights_summary">Key additions built on top of PixelPlayer.</string>
-    <string name="extended_info_highlight_1">Gemini AI lyrics translation &amp; romanization with selectable model, reasoning level, optional track audio, and Google Search.</string>
-    <string name="extended_info_highlight_2">6 parallel lyrics providers (LRCLIB, BetterLyrics, NetEase, KuGou, etc.) with word-by-word sync and local caching.</string>
-    <string name="extended_info_highlight_3">Robust lyrics persistence across tag edits, sync, track switches, and file moves (Room + disk + RAM cache).</string>
-    <string name="extended_info_highlight_4">Hybrid rounded display typography with full Cyrillic &amp; CJK support, blurred player art background, and cached color palettes.</string>
-    <string name="extended_info_highlight_5">Upstream improvements included: album track numbers, Explicit badges, headset cold-start playback fix, and incremental sync.</string>
-    <string-array name="presentation_batch_g_changelog_ext100_whats_new">
-        <item>Gemini AI translation &amp; romanization with model picker, selectable reasoning depth (Minimal to High), optional audio context, and web search.</item>
-        <item>Multi-provider word-synced lyrics (LRCLIB, BetterLyrics, NetEase, KuGou, etc.) with manual query editing and per-track translation controls.</item>
-        <item>Blurred album art player background, album track numbers, Explicit badges, and Material 3 icon export.</item>
-    </string-array>
-    <string-array name="presentation_batch_g_changelog_ext100_improvements">
-        <item>Hybrid rounded font (Google Sans Flex + Nunito Cyrillic + crisp CJK fallback) across display headers, UI, and lyrics.</item>
-        <item>Cached dynamic color palettes, faster 60 fps animations, and CPU-mask-free player clipping.</item>
-        <item>Polished 360dp layouts for Home top bar, Library header &amp; list spacing, and Song Info action sheet.</item>
-    </string-array>
-    <string-array name="presentation_batch_g_changelog_ext100_under_the_hood">
-        <item>Incremental library sync skipping unchanged files and install-time Baseline Profile optimization.</item>
-        <item>Reliable headset Play/Pause cold start from background and safe Room database migrations preserving cached lyrics.</item>
-    </string-array>
+    <string name="device_capabilities_format_built_in">Built-in software decoder</string>
 </resources>

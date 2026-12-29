@@ -43,7 +43,6 @@
     <string name="error_name_empty">Name cannot be empty</string>
     <string name="action_save">Save</string>
     <string name="equalizer_action_save_new">Save New</string>
-    <string name="equalizer_flat_hint">Flat — the sound is unchanged until you move a band or pick a preset.</string>
     <string name="action_rename">Rename</string>
 
     <string name="song_field_title">Title</string>
@@ -63,8 +62,6 @@
     <string name="song_field_disc_number">Disc number</string>
     <string name="song_field_replaygain_track_db">ReplayGain track (dB)</string>
     <string name="song_field_replaygain_album_db">ReplayGain album (dB)</string>
-    <string name="placeholder_replaygain_track_example">-6.50</string>
-    <string name="placeholder_replaygain_album_example">-8.20</string>
     <string name="cd_replaygain_track">ReplayGain track</string>
     <string name="cd_replaygain_album">ReplayGain album</string>
     <string name="cd_song_title_icon">Title</string>
@@ -75,10 +72,6 @@
     <string name="edit_song_cover_art_hint">Select a square image and fine-tune it so your cover art looks great across the app.</string>
     <string name="edit_song_change_cover_art">Change cover art</string>
     <string name="edit_song_delete_cover_art">Delete cover art</string>
-    <string name="edit_song_export_cover_art">Export cover art</string>
-    <string name="edit_song_cover_art_exported">Cover art exported</string>
-    <string name="edit_song_cover_art_export_failed">Could not export cover art</string>
-    <string name="edit_song_no_cover_art_to_export">No cover art to export</string>
     <string name="cd_cover_art_preview">Preview of the new cover art</string>
     <string name="cd_current_song_cover_art">Current song cover art</string>
     <string name="edit_song_crop_dialog_title">Adjust your cover art</string>
@@ -103,12 +96,10 @@
     <string name="cd_play_next_in_queue">Play next in queue</string>
     <string name="cd_add_to_playlist">Add to playlist</string>
     <string name="action_add_to_queue">Add to queue</string>
-    <string name="action_queue_next">Next</string>
-    <string name="song_info_set_as_short">Set as</string>
     <string name="song_info_choose_tone">Set as sound</string>
     <string name="cd_choose_song_tone">Choose how to use this song as a system sound</string>
     <string name="song_info_tone_picker_title">Use this song as</string>
-    <string name="song_info_tone_picker_body">Choose where PixelPlayer Extended should install this sound.</string>
+    <string name="song_info_tone_picker_body">Choose where PixelPlayer should install this sound.</string>
     <string name="song_info_tone_ringtone_title">Phone ringtone</string>
     <string name="song_info_tone_ringtone_subtitle">Incoming calls</string>
     <string name="song_info_tone_notification_title">Notification sound</string>
@@ -122,7 +113,7 @@
     <string name="song_info_tone_ringtone_label">ringtone</string>
     <string name="song_info_tone_notification_label">notification sound</string>
     <string name="song_info_tone_alarm_label">alarm sound</string>
-    <string name="song_info_ringtone_permission_prompt">Enable Modify system settings, then return to PixelPlayer Extended to finish automatically.</string>
+    <string name="song_info_ringtone_permission_prompt">Enable Modify system settings, then return to PixelPlayer to finish automatically.</string>
     <string name="song_info_ringtone_permission_missing">Modify system settings was not enabled.</string>
     <string name="song_info_ringtone_local_only">Only local songs can be used as ringtones.</string>
     <string name="song_info_ringtone_missing_file">Couldn\'t prepare this audio file for ringtone.</string>
@@ -140,13 +131,8 @@
     <string name="cd_remove_from_favorites">Remove from favorites</string>
     <string name="cd_add_to_favorites">Add to favorites</string>
     <string name="song_info_tab_options">Options</string>
-    <string name="song_info_tab_options_badge">OPTIONS</string>
     <string name="song_info_tab_details">Details</string>
-    <string name="song_info_tab_info_badge">INFO</string>
-    <string name="cd_details_tab">Details</string>
 
-    <string name="multi_selection_songs_count_upper">%1$d SONGS</string>
-    <string name="multi_selection_selected">selected</string>
     <string name="cd_play_all">Play all</string>
     <string name="action_play_all">Play all</string>
     <string name="cd_like_all">Like all</string>
@@ -167,8 +153,6 @@
     <string name="playlist_picker_select_playlists">Select playlists</string>
     <string name="search_playlists_hint">Search for playlists…</string>
 
-    <string name="multi_selection_playlists_count_upper">%1$d PLAYLISTS</string>
-    <string name="multi_selection_genres_count_upper">%1$d GENRES</string>
     <string name="multi_selection_genres_queue_hint">Perform batch operations on all songs within these genres.</string>
     <string name="cd_export_all">Export all</string>
     <string name="cd_merge_all">Merge all</string>
@@ -179,7 +163,6 @@
     <string name="reorder_tabs_sheet_title">Reorder library tabs</string>
     <string name="reorder_tabs_reset_dialog_title">Reset order</string>
     <string name="reorder_tabs_reset_dialog_body">Reset tab order to the default?</string>
-    <string name="reorder_tabs_reordering">Reordering tabs…</string>
     <string name="reorder_tabs_visible_title">Visible tabs</string>
     <string name="reorder_tabs_hidden_title">Hidden tabs</string>
     <string name="reorder_tabs_hide_action">Hide tab</string>
@@ -195,5 +178,4 @@
     <string name="playlist_saved_toast">Saved</string>
     <string name="folder_state_excluded">Excluded</string>
     <string name="folder_state_included">Included</string>
-    <string name="file_explorer_scanning_subfolders">This can take a moment while PixelPlayer Extended scans the available subfolders.</string>
 </resources>

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="setcat_cue_sheets_title">CUE sheets</string>
-    <string name="setcat_cue_sheets_subtitle">Play albums ripped as one audio image plus a .cue file as separate tracks. Pick the folder that holds the .cue files; Android hides them from the normal scan.</string>
-    <string name="setcat_cue_sheets_selected_subtitle">%1$d folder(s) linked. Tap to link another folder.</string>
-    <string name="setcat_cue_sheets_clear_title">Unlink CUE folders</string>
-    <string name="setcat_cue_sheets_clear_subtitle">Album images go back to being indexed as one long track.</string>
-    <string name="setcat_cue_sheets_folder_error">Could not open that folder. Pick a folder on the device, such as Music or your SD card root.</string>
-</resources>

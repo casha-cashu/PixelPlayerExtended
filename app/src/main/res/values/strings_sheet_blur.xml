@@ -5,13 +5,4 @@
     <string name="sheet_blur_needs_android_12">Blurring behind menus and panels needs Android 12 or newer.</string>
     <string name="sheet_blur_nav_bar_title">Navigation Bar Blur</string>
     <string name="sheet_blur_nav_bar_subtitle">Blur what scrolls behind the navigation bar.</string>
-    <string name="blur_settings_title">Blur Settings</string>
-    <string name="blur_settings_subtitle">Customize blur effects across the app</string>
-    <string name="blur_settings_use_blur_effects">Use blur effects</string>
-    <string name="blur_settings_use_blur_effects_subtitle">Turn off to remove every blur, including the lyrics blur.</string>
-    <string name="blur_settings_player_expansion_title">Player Expansion Blur</string>
-    <string name="blur_settings_player_expansion_subtitle">Apply a progressive blur to the app content when opening the player.</string>
-    <string name="blur_settings_navigation_title">Navigation Blur</string>
-    <string name="blur_settings_navigation_subtitle">Blur the screen behind while you navigate and during back gestures. When off, a plain dark layer keeps the screens apart.</string>
-    <string name="blur_settings_unsupported">Blurring while the player opens and between screens needs Android 12 or newer. On this device the switch only affects the blurred cover behind the player.</string>
 </resources>

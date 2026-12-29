@@ -18,13 +18,6 @@ val keystoreProperties = Properties().apply {
     }
 }
 
-val localProperties = Properties().apply {
-    val propFile = rootProject.file("local.properties")
-    if (propFile.exists()) {
-        propFile.inputStream().use { load(it) }
-    }
-}
-
 val releaseSigningStoreFile = rootProject.file(
     keystoreProperties.getProperty("storeFile") ?: "vz-pixelplay.jks"
 )
@@ -45,14 +38,28 @@ val enableComposeCompilerReports = providers.gradleProperty("pixelplayer.enableC
     .getOrElse("false")
     .toBoolean()
 
+val benchmarkAppIdSuffix = providers.gradleProperty("pixelplayer.benchmarkAppIdSuffix")
+    .getOrElse("")
+
 @Suppress("DEPRECATION")
 android {
-    namespace = "com.lostf1sh.pixelplayeross"
-    compileSdk = 37
+    namespace = "com.pixel.player"
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     sourceSets {
         getByName("androidTest") {
             assets.directories.add(file("$projectDir/schemas").path)
+            assets.directories.add(file("$projectDir/src/test/resources/tagged-audio").path)
         }
     }
 
@@ -90,7 +97,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.cashacashu.pixelplayer.extended"
+        applicationId = "com.pixel.player"
         minSdk = 30
         targetSdk = 37
         versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toInt() ?: 1
@@ -116,10 +123,8 @@ android {
         }
 
         release {
-            signingConfig = if (hasReleaseSigningConfig) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -128,16 +133,9 @@ android {
                 "proguard-rules.pro"
             )
         }
-
-        create("benchmark") {
-            initWith(getByName("release"))
-            matchingFallbacks += listOf("release")
-            isDebuggable = false
-        }
     }
 
     compileOptions {
-        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
@@ -154,8 +152,6 @@ android {
 
     lint {
         checkReleaseBuilds = false
-        disable += "MissingTranslation"
-        abortOnError = false
     }
 
     splits {
@@ -193,10 +189,7 @@ abstract class EmbedArtProfileTask : DefaultTask() {
 
     @TaskAction
     fun embed() {
-        val header = byteArrayOf(
-            'p'.code.toByte(), 'r'.code.toByte(), 'o'.code.toByte(), 0,
-            '0'.code.toByte(), '1'.code.toByte(), '5'.code.toByte(), 0
-        )
+        val header = "pro\u0000015\u0000".toByteArray()
         val profile = compiledArtProfile.asFileTree.files
             .filter { it.extension == "dm" }
             .map { dexMetadata ->
@@ -212,7 +205,51 @@ abstract class EmbedArtProfileTask : DefaultTask() {
     }
 }
 
+/**
+ * Writes `res/xml/shortcuts.xml` for the variant's application ID. The target package of a static
+ * shortcut has to be spelled out: Android does not resolve string resources in its intent.
+ */
+@CacheableTask
+abstract class GenerateShortcutsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val template: RegularFileProperty
+
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:OutputDirectory
+    abstract val resDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        resDirectory.file("xml/shortcuts.xml").get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(template.get().asFile.readText().replace("\${applicationId}", applicationId.get()))
+        }
+    }
+}
+
 androidComponents {
+    // The Baseline Profile plugin creates both build types from release, copying its settings over
+    // anything set in buildTypes. Measure with benchmarkRelease: it has release's profiles.
+    onVariants { variant ->
+        if (benchmarkAppIdSuffix.isNotBlank() &&
+            (variant.buildType == "benchmarkRelease" || variant.buildType == "nonMinifiedRelease")
+        ) {
+            variant.applicationId.set("${android.defaultConfig.applicationId}$benchmarkAppIdSuffix")
+        }
+    }
+
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar(Char::uppercase)
+        val generateShortcuts = tasks.register<GenerateShortcutsTask>("generate${variantName}Shortcuts") {
+            template.set(layout.projectDirectory.file("src/main/shortcuts.xml"))
+            applicationId.set(variant.applicationId)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(generateShortcuts, GenerateShortcutsTask::resDirectory)
+    }
+
     onVariants { variant ->
         // ART does not compile debuggable apps, and a profile recorded from a build that already
         // embeds one would keep all of its old rules.
@@ -248,7 +285,6 @@ ksp {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
-        freeCompilerArgs.add("-Xannotation-default-target=param-property")
 
         if (enableComposeCompilerReports) {
             val buildDir = project.layout.buildDirectory.get().asFile.absolutePath
@@ -265,11 +301,11 @@ kotlin {
 }
 
 dependencies {
-    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.profileinstaller)
     "baselineProfile"(project(":baselineprofile"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.documentfile)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.lifecycleprocess)
@@ -282,21 +318,22 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.material.icons.core)
     implementation(libs.androidx.material.icons.extended)
-    implementation(libs.androidx.constraintlayout.compose)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.animation)
-    implementation(libs.androidx.palette.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.material)
     implementation(libs.androidx.appcompat)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    // Hilt's own version of this library cannot read classes from a newer Kotlin compiler.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.navigationevent.compose)
     implementation(libs.androidx.navigation.runtime.ktx)
 
     implementation(libs.androidx.room.runtime)
@@ -308,17 +345,14 @@ dependencies {
     implementation(libs.androidx.paging.common)
 
     implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.exoplayer.ffmpeg)
     implementation(libs.androidx.media3.exoplayer.midi)
-    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media)
     implementation(libs.coil.compose)
     implementation(libs.taglib)
     implementation(libs.jaudiotagger)
-    implementation(libs.vorbisjava.core)
-    implementation(libs.wavy.slider)
     implementation(libs.androidx.graphics.shapes)
 
     implementation(libs.retrofit)
@@ -327,11 +361,11 @@ dependencies {
     implementation(libs.logging.interceptor)
     implementation(libs.gson)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.snakeyaml)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
 
+    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.security.crypto)
 
@@ -341,17 +375,8 @@ dependencies {
     implementation(libs.androidx.glance)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
-    implementation(libs.kuromoji.ipadic)
+    implementation(libs.kuromoji.core)
     implementation(libs.pinyin4j.core)
-    implementation(libs.accompanist.drawablepainter)
-    implementation(libs.accompanist.permissions)
-    implementation(libs.capturable) {
-        exclude(group = "androidx.compose.animation")
-        exclude(group = "androidx.compose.foundation")
-        exclude(group = "androidx.compose.material")
-        exclude(group = "androidx.compose.runtime")
-        exclude(group = "androidx.compose.ui")
-    }
 
     testImplementation(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.params)
@@ -364,6 +389,7 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.truth)
     testImplementation(libs.org.json)
+    testImplementation(libs.vorbisjava.core)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.junit)
     testImplementation(kotlin("test"))
@@ -385,6 +411,8 @@ dependencies {
     debugImplementation(libs.androidx.ui.test.manifest)
 
     constraints {
+        // Media3 brings a Guava version with CVE-2026-102554.
+        implementation(libs.guava)
         implementation(libs.netty.common)
         implementation(libs.netty.handler)
         implementation(libs.netty.codec.http)
@@ -400,4 +428,6 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The view model tests keep hundreds of recorded mocks alive; the default 512 MB ends in GC thrashing.
+    maxHeapSize = "2g"
 }

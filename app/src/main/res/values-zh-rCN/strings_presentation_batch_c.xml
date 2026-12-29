@@ -11,13 +11,9 @@
     <string name="library_error_loading_artists">加载艺术家出错</string>
     <string name="library_retry">重试</string>
 
-    <string name="library_no_songs_in_library_message">音乐库内未找到歌曲。</string>
-    <string name="library_no_songs_rescan_hint">设备内存有音乐的话，请前往设置重新扫描音乐库。</string>
-    <string name="cd_no_songs_in_library">未找到歌曲</string>
 
     <string name="library_action_new">新建</string>
     <string name="cd_create_new_playlist">新建歌单</string>
-    <string name="cd_import_m3u_playlist">导入 M3U 歌单</string>
     <string name="cd_locate_current_song">定位当前播放歌曲</string>
     <string name="library_storage_filter_all_songs">全部歌曲</string>
     <string name="library_storage_filter_online">云端</string>
