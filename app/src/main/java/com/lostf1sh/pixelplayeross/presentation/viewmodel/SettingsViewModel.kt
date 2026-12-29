@@ -16,6 +16,9 @@ import com.lostf1sh.pixelplayeross.data.backup.model.RestoreResult
 import com.lostf1sh.pixelplayeross.data.backup.model.ValidationError
 import com.lostf1sh.pixelplayeross.data.model.AudioOutputMode
 import com.lostf1sh.pixelplayeross.data.preferences.AppLanguage
+import timber.log.Timber
+import com.lostf1sh.pixelplayeross.data.preferences.BlurPreferences
+import com.lostf1sh.pixelplayeross.data.preferences.CueFoldersPreferences
 import com.lostf1sh.pixelplayeross.data.preferences.AppThemeMode
 import com.lostf1sh.pixelplayeross.data.preferences.CarouselStyle
 import com.lostf1sh.pixelplayeross.data.preferences.LibraryNavigationMode
@@ -73,6 +76,7 @@ data class SettingsUiState(
     val appThemeMode: String = AppThemeMode.FOLLOW_SYSTEM,
     val globalNowPlayingThemeEnabled: Boolean = false,
     val playerCoverBackground: Boolean = false,
+    val blurPreferences: BlurPreferences = BlurPreferences(),
     val themePreset: String = ThemePreset.DEFAULT,
     val interfaceAppearance: InterfaceAppearance = InterfaceAppearance(),
     val playerThemePreference: String = ThemePreference.ALBUM_ART,
@@ -103,6 +107,7 @@ data class SettingsUiState(
     val playFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
     val pauseFadeDurationMs: Int = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS,
     val lyricsAlwaysKeepScreenOn: Boolean = false,
+    val chapterSkipEnabled: Boolean = true,
     val persistentShuffleEnabled: Boolean = false,
     val folderBackGestureNavigation: Boolean = true,
     val lyricsSourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
@@ -230,6 +235,7 @@ class SettingsViewModel @Inject constructor(
     private val playlistPreferencesRepository: com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepository,
     private val backupManager: BackupManager,
     private val folderArtworkSettingsCoordinator: FolderArtworkSettingsCoordinator,
+    private val cueFoldersPreferences: CueFoldersPreferences,
     @ApplicationContext private val context: Context,
     @AppScope private val appScope: CoroutineScope
 ) : ViewModel() {
@@ -379,6 +385,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             themePreferencesRepository.playerCoverBackgroundFlow.collect { enabled ->
                 _uiState.update { it.copy(playerCoverBackground = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            themePreferencesRepository.blurPreferencesFlow.collect { prefs ->
+                _uiState.update { it.copy(blurPreferences = prefs) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.chapterSkipEnabledFlow.collect { enabled ->
+                _uiState.update { it.copy(chapterSkipEnabled = enabled) }
             }
         }
     }
@@ -781,6 +799,67 @@ class SettingsViewModel @Inject constructor(
     fun setPlayerCoverBackground(enabled: Boolean) {
         viewModelScope.launch {
             themePreferencesRepository.setPlayerCoverBackground(enabled)
+        }
+    }
+
+    fun setBlurEnabled(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setBlurEnabled(enabled) }
+    }
+
+    fun setPlayerExpansionBlur(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setPlayerExpansionBlur(enabled) }
+    }
+
+    fun setNavigationBlur(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setNavigationBlur(enabled) }
+    }
+
+    fun setBottomSheetBlur(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setBottomSheetBlur(enabled) }
+    }
+
+    fun setNavBarBlur(enabled: Boolean) {
+        viewModelScope.launch { themePreferencesRepository.setNavBarBlur(enabled) }
+    }
+
+    fun setChapterSkipEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setChapterSkipEnabled(enabled) }
+    }
+
+    val cueFolders: StateFlow<List<String>> = cueFoldersPreferences.foldersFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addCueFolder(uri: Uri): Boolean {
+        return try {
+            require(android.provider.DocumentsContract.isTreeUri(uri))
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            appScope.launch {
+                cueFoldersPreferences.addFolder(uri.toString())
+                syncManager.forceRefresh()
+            }
+            true
+        } catch (e: Exception) {
+            Timber.w(e, "Could not link CUE folder")
+            false
+        }
+    }
+
+    fun removeCueFolders() {
+        appScope.launch {
+            val folders = cueFoldersPreferences.folders()
+            cueFoldersPreferences.clear()
+            folders.forEach { folder ->
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(
+                        Uri.parse(folder),
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
+            syncManager.forceRefresh()
         }
     }
 

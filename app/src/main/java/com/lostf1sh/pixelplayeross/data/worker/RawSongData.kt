@@ -22,7 +22,10 @@ internal data class RawSongData(
     val year: Int,
     val dateAdded: Long,
     val dateModified: Long,
-    val genre: String?
+    val genre: String?,
+    val cueStartMs: Long? = null,
+    val cueEndMs: Long? = null,
+    val cueImageId: Long? = null
 )
 
 /**
@@ -60,7 +63,9 @@ internal fun RawSongData.toSongEntity(
     mimeType = mimeType,
     sourceType = SourceType.LOCAL,
     mediaStoreDateAdded = dateAdded,
-    mediaStoreDateModified = dateModified
+    mediaStoreDateModified = dateModified,
+    cueStartMs = cueStartMs,
+    cueEndMs = cueEndMs
 )
 
 /**
@@ -79,6 +84,8 @@ internal fun isSongUnchanged(
 ): Boolean = stored != null &&
     stored.filePath == raw.filePath &&
     stored.duration == raw.duration &&
+    stored.cueStartMs == raw.cueStartMs &&
+    stored.cueEndMs == raw.cueEndMs &&
     stored.mediaStoreDateAdded == raw.dateAdded &&
     stored.mediaStoreDateModified == raw.dateModified &&
     !(metadataCharsetRepairPending && mayHaveDamagedText(raw, stored))

@@ -146,7 +146,8 @@ internal fun MiniPlayerContentInternal(
                 text = if (isPreparingPlayback) {
                     stringResource(R.string.mini_player_loading_audio)
                 } else {
-                    song.displayArtist
+                    com.lostf1sh.pixelplayeross.presentation.components.player.currentChapterName(song.id)
+                        ?: song.displayArtist
                 },
                 style = artistStyle,
                 gradientEdgeColor = LocalMaterialTheme.current.primaryContainer,

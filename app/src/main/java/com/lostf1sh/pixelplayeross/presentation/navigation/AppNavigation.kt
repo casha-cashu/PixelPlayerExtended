@@ -64,6 +64,7 @@ import com.lostf1sh.pixelplayeross.presentation.screens.DuplicateSongsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.SettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.SettingsCategoryScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.EqualizerScreen
+import com.lostf1sh.pixelplayeross.presentation.screens.BlurSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.HomeSectionsSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.screens.ThemePresetSettingsScreen
 import com.lostf1sh.pixelplayeross.presentation.visualizer.VisualizerScreen
@@ -749,6 +750,22 @@ fun AppNavigation(
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
                     HomeSectionsSettingsScreen(
                         onBackClick = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable(
+                Screen.BlurSettings.route,
+                arguments = listOf(navArgument("highlightKey") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                enterTransition = { enterTransition() },
+                exitTransition = { exitTransition() },
+                popEnterTransition = { popEnterTransition() },
+                popExitTransition = { popExitTransition() },
+            ) { entry ->
+                val highlightKey = entry.arguments?.getString("highlightKey")
+                ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
+                    BlurSettingsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        highlightKey = highlightKey
                     )
                 }
             }

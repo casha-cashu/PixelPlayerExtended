@@ -195,6 +195,7 @@ constructor(
         val PAUSE_FADE_DURATION = intPreferencesKey("pause_fade_duration_ms")
         val SHOW_REMAINING_TIME = booleanPreferencesKey("show_remaining_time")
         val LYRICS_ALWAYS_KEEP_SCREEN_ON = booleanPreferencesKey("lyrics_always_keep_screen_on")
+        val CHAPTER_SKIP_ENABLED = booleanPreferencesKey("chapter_skip_enabled")
         val PLAYBACK_SPEED = androidx.datastore.preferences.core.floatPreferencesKey("playback_speed")
         val CUSTOM_GENRES = androidx.datastore.preferences.core.stringSetPreferencesKey("custom_genres")
         val CUSTOM_GENRE_ICONS = stringPreferencesKey("custom_genre_icons")
@@ -500,6 +501,17 @@ constructor(
     suspend fun setLyricsAlwaysKeepScreenOn(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.LYRICS_ALWAYS_KEEP_SCREEN_ON] = enabled
+        }
+    }
+
+    val chapterSkipEnabledFlow: Flow<Boolean> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.CHAPTER_SKIP_ENABLED] ?: true
+        }.distinctUntilChanged()
+
+    suspend fun setChapterSkipEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CHAPTER_SKIP_ENABLED] = enabled
         }
     }
 

@@ -150,6 +150,7 @@ import com.lostf1sh.pixelplayeross.data.database.AudioBookmarkEntity
 import com.lostf1sh.pixelplayeross.data.database.backupSongIdOfRestoredBookmark
 import com.lostf1sh.pixelplayeross.data.model.Song
 import androidx.compose.material3.ModalBottomSheet
+import com.lostf1sh.pixelplayeross.presentation.components.AppModalBottomSheet
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.lostf1sh.pixelplayeross.presentation.components.CollapsibleCommonTopBar
 import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerHeight
@@ -1991,7 +1992,7 @@ private fun BookmarkMomentActionsBottomSheet(
     val sheetState = rememberModalSheetState(skipPartiallyExpanded = true)
     val formattedTime = remember(bookmark.timestampMs) { formatBookmarkTime(bookmark.timestampMs) }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),

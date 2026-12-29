@@ -92,6 +92,10 @@ sealed class Screen(val route: String) {
     object VisualizerSettings : Screen("visualizer_settings")
     object ThemePresetSettings : Screen("theme_preset_settings")
     object HomeSectionsSettings : Screen("home_sections_settings")
+    object BlurSettings : Screen("blur_settings?highlightKey={highlightKey}") {
+        fun createRoute(highlightKey: String? = null) =
+            if (highlightKey != null) "blur_settings?highlightKey=$highlightKey" else "blur_settings"
+    }
 
     object AudioBookmarks : Screen("audio_bookmarks")
     object AudioBookmarkFolder : Screen("audio_bookmarks/{songId}") {

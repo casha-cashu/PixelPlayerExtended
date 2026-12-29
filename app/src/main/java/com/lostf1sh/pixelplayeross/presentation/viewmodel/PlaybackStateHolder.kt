@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import com.lostf1sh.pixelplayeross.data.service.player.DualPlayerEngine
 import com.lostf1sh.pixelplayeross.data.preferences.PreviousButtonBehavior
+import com.lostf1sh.pixelplayeross.data.preferences.restartsAtPosition
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.shouldRestartCurrentTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,6 +40,7 @@ class PlaybackStateHolder @Inject constructor(
     private val dualPlayerEngine: DualPlayerEngine,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val queueStateHolder: QueueStateHolder,
+    private val chapterController: com.lostf1sh.pixelplayeross.data.chapters.ChapterController,
     @param:ApplicationContext private val appContext: Context
 ) {
     companion object {
@@ -385,10 +387,26 @@ class PlaybackStateHolder @Inject constructor(
     /** The "Previous button" preference as last read, for event-time decisions in the UI. */
     fun currentPreviousButtonBehavior(): PreviousButtonBehavior = previousButtonBehavior
 
+    fun nextChapterStartMs(songId: String?, positionMs: Long): Long? =
+        chapterController.chaptersOf(songId)?.nextStartMs(positionMs)
+
+    fun previousChapterStartMs(songId: String?, positionMs: Long): Long? =
+        chapterController.chaptersOf(songId)?.previousStartMs(positionMs, previousButtonBehavior::restartsAtPosition)
+
     fun previousSong() {
         val controller = activeLocalPlayer()
-        val behavior = previousButtonBehavior
         val positionMs = controller.currentPosition
+        val songId = controller.currentMediaItem?.mediaId
+        val chapterStartMs = previousChapterStartMs(songId, positionMs)
+        if (chapterStartMs != null) {
+            val restartsChapter =
+                chapterController.chaptersOf(songId)?.chapterAt(positionMs)?.startMs == chapterStartMs
+            val wasPaused = !controller.playWhenReady
+            seekTo(chapterStartMs)
+            if (!restartsChapter) resumeAfterSkip(controller, wasPaused)
+            return
+        }
+        val behavior = previousButtonBehavior
         val hasPrevious = controller.hasPreviousMediaItem()
         if (behavior.shouldRestartCurrentTrack(positionMs, hasPrevious)) {
             Timber.tag(TAG).d("Previous restarts the track (behavior=%s, position=%d ms)", behavior, positionMs)
@@ -416,6 +434,14 @@ class PlaybackStateHolder @Inject constructor(
 
     fun nextSong() {
         val player = activeLocalPlayer()
+        val chapterStartMs = nextChapterStartMs(
+            player.currentMediaItem?.mediaId,
+            player.currentPosition
+        )
+        if (chapterStartMs != null) {
+            seekTo(chapterStartMs)
+            return
+        }
         val wasPaused = !player.playWhenReady
         // On the last item with repeat off the seek is a no-op; resuming there would only
         // unpause the song the user tried to leave.

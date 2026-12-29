@@ -1,5 +1,7 @@
 package com.lostf1sh.pixelplayeross.presentation.navidrome.dashboard
 
+import com.lostf1sh.pixelplayeross.presentation.components.AppModalBottomSheet
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -720,7 +722,7 @@ private fun LibrarySelectorSheet(
     val availableIds = remember(musicFolders) { musicFolders.map { it.id }.toSet() }
     val effectiveSelectedIds = selectedNavidromeMusicFolderIds(musicFolders, selectedMusicFolderIds)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

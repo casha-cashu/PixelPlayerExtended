@@ -55,7 +55,7 @@ fun GenreSortBottomSheet(
         skipPartiallyExpanded = true
     )
     
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
 

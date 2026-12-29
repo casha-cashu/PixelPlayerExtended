@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheet_blur_title">Размытие за нижними панелями</string>
+    <string name="sheet_blur_subtitle">Размывает приложение за меню и панелями, которые открываются снизу.</string>
+    <string name="sheet_blur_needs_android_12">Для размытия за меню и панелями нужен Android 12 или новее.</string>
+    <string name="sheet_blur_nav_bar_title">Размытие панели навигации</string>
+    <string name="sheet_blur_nav_bar_subtitle">Размывает то, что прокручивается за панелью навигации.</string>
+    <string name="blur_settings_title">Настройки размытия</string>
+    <string name="blur_settings_subtitle">Настройте эффекты размытия во всём приложении</string>
+    <string name="blur_settings_use_blur_effects">Использовать эффекты размытия</string>
+    <string name="blur_settings_use_blur_effects_subtitle">Отключите, чтобы убрать всё размытие, включая размытие текста песни.</string>
+    <string name="blur_settings_player_expansion_title">Размытие при раскрытии плеера</string>
+    <string name="blur_settings_player_expansion_subtitle">Постепенно размывает содержимое приложения при открытии плеера.</string>
+    <string name="blur_settings_navigation_title">Размытие при навигации</string>
+    <string name="blur_settings_navigation_subtitle">Размывает экран позади при навигации и во время жестов «назад». Если выключено, экраны разделяет обычный тёмный слой.</string>
+    <string name="blur_settings_unsupported">Для размытия при открытии плеера и между экранами нужен Android 12 или новее. На этом устройстве переключатель влияет только на размытую обложку за плеером.</string>
+</resources>

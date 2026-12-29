@@ -28,7 +28,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OfflineTrackEntity::class,
         GeminiLyricsCacheEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class PixelPlayerDatabase : RoomDatabase() {

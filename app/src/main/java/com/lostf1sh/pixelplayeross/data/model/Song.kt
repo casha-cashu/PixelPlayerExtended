@@ -38,7 +38,13 @@ data class Song(
     val sampleRate: Int?,
     val navidromeId: String? = null,
     val jellyfinId: String? = null,
+    /** Start of a CUE sheet track inside [path]; null for ordinary songs. */
+    val cueStartMs: Long? = null,
+    /** End of a CUE sheet track inside [path]; null for ordinary songs. */
+    val cueEndMs: Long? = null,
 ) : Parcelable {
+    val isCueTrack: Boolean
+        get() = cueStartMs != null && cueEndMs != null
     /**
      * Returns the display string for artists.
      * If multiple artists exist (populated during sync), joins them with ", ".

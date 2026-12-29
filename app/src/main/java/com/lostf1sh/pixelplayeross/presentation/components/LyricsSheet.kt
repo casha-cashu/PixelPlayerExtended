@@ -376,7 +376,10 @@ fun LyricsSheet(
     val playbackSpeed by playbackSpeedFlow.collectAsStateWithLifecycle(initialValue = 1f)
 
     val animatedLyricsBlurEnabledFlow = remember(context) {
-        context.dataStore.data.map { it[booleanPreferencesKey("animated_lyrics_blur_enabled")] ?: true }
+        context.dataStore.data.map { prefs ->
+            val masterEnabled = prefs[com.lostf1sh.pixelplayeross.data.preferences.BlurPreferences.DISABLE_BLUR_ALL_OVER] != true
+            masterEnabled && (prefs[booleanPreferencesKey("animated_lyrics_blur_enabled")] ?: true)
+        }
     }
     val animatedLyricsBlurEnabled by animatedLyricsBlurEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
 

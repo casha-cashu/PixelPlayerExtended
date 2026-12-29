@@ -98,7 +98,7 @@ fun PlaylistBottomSheet(
         PlaylistPickerSelection(initialPlaylistIds, edits, songs.size)
     }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetGesturesEnabled = false,

@@ -21,6 +21,28 @@ object SettingsRegistry {
                 keywordsStatic = listOf("folder", "ignore", "exclude", "blacklist", "directories", "hidden")
             ),
             SettingSpec(
+                id = "library_cue_sheets",
+                itemKey = "item_library_cue_sheets",
+                titleRes = R.string.setcat_cue_sheets_title,
+                subtitleRes = R.string.setcat_cue_sheets_subtitle,
+                category = SettingsCategory.LIBRARY,
+                subscreenRoute = Screen.SettingsCategory.createRoute("library"),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("cue", "sheet", "image", "flac", "ape", "tracks", "split")
+            ),
+            SettingSpec(
+                id = "playback_chapter_skip",
+                itemKey = "item_playback_chapter_skip",
+                titleRes = R.string.settings_chapter_skip_title,
+                subtitleRes = R.string.settings_chapter_skip_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("chapter", "chapters", "skip", "next", "previous", "audiobook", "mix"),
+                getValue = { it.chapterSkipEnabled },
+                onToggle = { viewModel, checked -> viewModel.setChapterSkipEnabled(checked) }
+            ),
+            SettingSpec(
                 id = "library_artists",
                 itemKey = "item_library_artists",
                 titleRes = R.string.setcat_artists_title,
@@ -845,6 +867,64 @@ object SettingsRegistry {
                 subscreenRoute = Screen.HomeSectionsSettings.route,
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf("home", "sections", "order", "hide", "show", "reorder", "layout")
+            ),
+            SettingSpec(
+                id = "appearance_blur_settings",
+                itemKey = "item_appearance_blur_settings",
+                titleRes = R.string.blur_settings_title,
+                subtitleRes = R.string.blur_settings_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.BlurSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("blur", "glass", "frost", "backdrop", "bottom sheet", "nav bar")
+            ),
+            SettingSpec(
+                id = "appearance_player_expansion_blur",
+                itemKey = "item_appearance_player_expansion_blur",
+                titleRes = R.string.blur_settings_player_expansion_title,
+                subtitleRes = R.string.blur_settings_player_expansion_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.BlurSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "player", "expansion", "opening"),
+                getValue = { it.blurPreferences.playerExpansionBlur },
+                onToggle = { viewModel, checked -> viewModel.setPlayerExpansionBlur(checked) }
+            ),
+            SettingSpec(
+                id = "appearance_navigation_blur",
+                itemKey = "item_appearance_navigation_blur",
+                titleRes = R.string.blur_settings_navigation_title,
+                subtitleRes = R.string.blur_settings_navigation_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.BlurSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "navigation", "transition", "back gesture"),
+                getValue = { it.blurPreferences.navigationBlur },
+                onToggle = { viewModel, checked -> viewModel.setNavigationBlur(checked) }
+            ),
+            SettingSpec(
+                id = "appearance_bottom_sheet_blur",
+                itemKey = "item_appearance_bottom_sheet_blur",
+                titleRes = R.string.sheet_blur_title,
+                subtitleRes = R.string.sheet_blur_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.BlurSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "sheet", "bottom sheet", "menu", "dialog"),
+                getValue = { it.blurPreferences.bottomSheetBlur },
+                onToggle = { viewModel, checked -> viewModel.setBottomSheetBlur(checked) }
+            ),
+            SettingSpec(
+                id = "appearance_nav_bar_blur",
+                itemKey = "item_appearance_nav_bar_blur",
+                titleRes = R.string.sheet_blur_nav_bar_title,
+                subtitleRes = R.string.sheet_blur_nav_bar_subtitle,
+                category = SettingsCategory.APPEARANCE,
+                subscreenRoute = Screen.BlurSettings.createRoute(),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "navigation bar", "nav bar", "bottom bar"),
+                getValue = { it.blurPreferences.navBarBlur },
+                onToggle = { viewModel, checked -> viewModel.setNavBarBlur(checked) }
             ),
             SettingSpec(
                 id = "playback_surround_downmix",

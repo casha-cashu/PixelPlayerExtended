@@ -109,6 +109,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import com.lostf1sh.pixelplayeross.presentation.components.AppModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -307,6 +308,18 @@ fun SettingsCategoryScreen(
         }
         exportPassphrase = null
     }
+    val cueFolders by settingsViewModel.cueFolders.collectAsStateWithLifecycle()
+    val cueFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null && !settingsViewModel.addCueFolder(uri)) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.setcat_cue_sheets_folder_error),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     val importFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -425,6 +438,26 @@ fun SettingsCategoryScreen(
                                     modifier = Modifier.settingHighlight("item_library_excluded_directories", highlightKey),
                                     onClick = { navController.navigateSafely(Screen.ExcludedDirectories.route) }
                                 )
+                                SettingsItem(
+                                    title = stringResource(R.string.setcat_cue_sheets_title),
+                                    subtitle = if (cueFolders.isEmpty()) {
+                                        stringResource(R.string.setcat_cue_sheets_subtitle)
+                                    } else {
+                                        stringResource(R.string.setcat_cue_sheets_selected_subtitle, cueFolders.size)
+                                    },
+                                    leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.cd_open), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    modifier = Modifier.settingHighlight("item_library_cue_sheets", highlightKey),
+                                    onClick = { cueFolderLauncher.launch(null) }
+                                )
+                                if (cueFolders.isNotEmpty()) {
+                                    SettingsItem(
+                                        title = stringResource(R.string.setcat_cue_sheets_clear_title),
+                                        subtitle = stringResource(R.string.setcat_cue_sheets_clear_subtitle),
+                                        leadingIcon = { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.error) },
+                                        onClick = { settingsViewModel.removeCueFolders() }
+                                    )
+                                }
                                 SettingsItem(
                                     title = stringResource(R.string.setcat_artists_title),
                                     subtitle = stringResource(R.string.setcat_artists_subtitle),
@@ -702,6 +735,14 @@ fun SettingsCategoryScreen(
                                     trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     onClick = { navController.navigateSafely(Screen.HomeSectionsSettings.route) },
                                     modifier = Modifier.settingHighlight("item_appearance_home_sections", highlightKey)
+                                )
+                                SettingsItem(
+                                    title = stringResource(R.string.blur_settings_title),
+                                    subtitle = stringResource(R.string.blur_settings_subtitle),
+                                    leadingIcon = { Icon(Icons.Rounded.BlurOn, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    trailingIcon = { Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    onClick = { navController.navigateSafely(Screen.BlurSettings.createRoute()) },
+                                    modifier = Modifier.settingHighlight("item_appearance_blur_settings", highlightKey)
                                 )
                                 SwitchSettingItem(
                                     title = stringResource(R.string.setcat_system_font_title),
@@ -1204,6 +1245,14 @@ fun SettingsCategoryScreen(
                                     )
                                 )
                                 SurroundDownmixSettings(highlightKey = highlightKey)
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.settings_chapter_skip_title),
+                                    subtitle = stringResource(R.string.settings_chapter_skip_subtitle),
+                                    checked = uiState.chapterSkipEnabled,
+                                    onCheckedChange = settingsViewModel::setChapterSkipEnabled,
+                                    leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_playback_chapter_skip", highlightKey)
+                                )
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     modifier = Modifier
@@ -1618,7 +1667,7 @@ fun SettingsCategoryScreen(
     BackupTransferProgressDialogHost(progress = dataTransferProgress)
 
     if (showPaletteRegenerateSheet) {
-        ModalBottomSheet(
+        AppModalBottomSheet(
             onDismissRequest = {
                 if (!isAnyPaletteRegenerateRunning) {
                     showPaletteRegenerateSheet = false

@@ -126,6 +126,19 @@ import com.lostf1sh.pixelplayeross.data.worker.SyncManager
 import com.lostf1sh.pixelplayeross.data.worker.SyncProgress
 import com.lostf1sh.pixelplayeross.presentation.components.AllFilesAccessDialog
 import com.lostf1sh.pixelplayeross.presentation.components.AppSidebarDrawer
+import com.lostf1sh.pixelplayeross.presentation.components.BottomSheetBlurHost
+import com.lostf1sh.pixelplayeross.presentation.components.LocalSheetContentBlur
+import com.lostf1sh.pixelplayeross.presentation.components.NavBarBackdropTintAlpha
+import com.lostf1sh.pixelplayeross.presentation.components.blurRadiusInside
+import com.lostf1sh.pixelplayeross.presentation.components.halfResolutionBlur
+import com.lostf1sh.pixelplayeross.presentation.components.navBarBackdrop
+import com.lostf1sh.pixelplayeross.presentation.components.rememberNavBarBackdrop
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import com.lostf1sh.pixelplayeross.presentation.components.CrashReportDialog
 import com.lostf1sh.pixelplayeross.presentation.components.DismissUndoBar
 import com.lostf1sh.pixelplayeross.presentation.components.DrawerDestination
@@ -739,7 +752,8 @@ class MainActivity : ComponentActivity() {
                 Screen.ThemePresetSettings.route,
                 Screen.HomeSectionsSettings.route,
                 Screen.VisualizerSettings.route,
-                Screen.Visualizer.route
+                Screen.Visualizer.route,
+                Screen.BlurSettings.route
             )
         }
         val shouldHideNavigationBar by remember(currentRoute, isSearchBarActive) {
@@ -844,12 +858,14 @@ class MainActivity : ComponentActivity() {
         }
 
         val showScrollbar by userPreferencesRepository.showScrollbarFlow.collectAsStateWithLifecycle(initialValue = true)
+        val blurPreferences by playerViewModel.blurPreferences.collectAsStateWithLifecycle()
 
         CompositionLocalProvider(
             LocalAppHapticsConfig provides appHapticsConfig,
             LocalHapticFeedback provides scopedHapticFeedback,
             LocalShowScrollbar provides showScrollbar
         ) {
+            BottomSheetBlurHost(isEnabled = blurPreferences.bottomSheetBlurActive) {
             val sidebarShortcuts by userPreferencesRepository.sidebarShortcutsFlow
                 .collectAsStateWithLifecycle(initialValue = SidebarShortcutKeys.DEFAULT)
             AppSidebarDrawer(
@@ -916,6 +932,21 @@ class MainActivity : ComponentActivity() {
 
                 val miniPlayerH = with(density) { MiniPlayerHeight.toPx() }
                 val totalSheetHeightWhenContentCollapsedPx = if (showPlayerContentInitially && !shouldHideMiniPlayer) miniPlayerH else 0f
+                val navBarBackdrop = rememberNavBarBackdrop(
+                    isActive = blurPreferences.navBarBlurActive && !useNavigationRail && shouldRenderNavigationBar
+                )
+                val sheetBlurRadiusPx = LocalSheetContentBlur.current.radiusPx
+                val expansionBlurRadiusPx = remember(playerViewModel, sheetBlurRadiusPx, density) {
+                    derivedStateOf {
+                        val fraction = playerViewModel.playerContentExpansionFraction.value
+                        val maxBlurPx = with(density) { 24.dp.toPx() }
+                        val radius = blurRadiusInside(sheetBlurRadiusPx.value, fraction * maxBlurPx)
+                        (radius / 2f).roundToInt() * 2f
+                    }
+                }
+                val playerFullyCoversContent = remember(playerViewModel) {
+                    derivedStateOf { playerViewModel.playerContentExpansionFraction.value >= 0.99f }
+                }
 
                 val bottomMargin = miniPlayerBottomMargin
 
@@ -931,7 +962,21 @@ class MainActivity : ComponentActivity() {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (blurPreferences.playerExpansionBlurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                remember(expansionBlurRadiusPx, playerFullyCoversContent) {
+                                    Modifier
+                                        .drawWithContent {
+                                            if (!playerFullyCoversContent.value) drawContent()
+                                        }
+                                        .halfResolutionBlur(expansionBlurRadiusPx)
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
                         .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .then(navBarBackdrop?.source ?: Modifier)
                 ) {
                     if (useNavigationRail) {
                         AnimatedVisibility(
@@ -1149,6 +1194,11 @@ class MainActivity : ComponentActivity() {
                             with(density) { navBarElevation.toPx() }
                         }
                         val navBarShapeCache = remember { NavBarShapeCache() }
+                        val navBarColor = NavigationBarDefaults.containerColor
+                        val layoutDirection = LocalLayoutDirection.current
+                        val navBarContainerHeightPx = remember(navBarOccupiedHeight, density) {
+                            with(density) { navBarOccupiedHeight.toPx() }
+                        }
 
                         Box(
                             modifier = Modifier
@@ -1198,8 +1248,45 @@ class MainActivity : ComponentActivity() {
                                         shape = navBarShapeCache.get(this, topDp.toPx(), bottomDp.toPx(), useSmoothCorners)
                                         clip = true
                                         shadowElevation = navBarElevationPx
-                                    },
-                                color = NavigationBarDefaults.containerColor
+                                    }
+                                    .then(
+                                        if (navBarBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            remember(
+                                                navBarBackdrop,
+                                                navBarColor,
+                                                sheetBlurRadiusPx,
+                                                horizontalPadding,
+                                                bottomBarPadding,
+                                                containerWidth,
+                                                navBarContainerHeightPx,
+                                                layoutDirection
+                                            ) {
+                                                Modifier.navBarBackdrop(
+                                                    backdrop = navBarBackdrop,
+                                                    tint = navBarColor.copy(alpha = NavBarBackdropTintAlpha),
+                                                    outerBlurRadiusPx = sheetBlurRadiusPx
+                                                ) {
+                                                    val sidePx = horizontalPadding.toPx()
+                                                    Offset(
+                                                        x = if (layoutDirection == LayoutDirection.Ltr) {
+                                                            sidePx
+                                                        } else {
+                                                            containerWidth.toPx() - sidePx - size.width
+                                                        },
+                                                        y = navBarContainerHeightPx - size.height -
+                                                            bottomBarPadding.toPx()
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                                color = if (navBarBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    Color.Transparent
+                                } else {
+                                    navBarColor
+                                }
                             ) {
                                 PlayerInternalNavigationBar(
                                     navController = navController,
@@ -1217,6 +1304,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+            }
         }
     }
 

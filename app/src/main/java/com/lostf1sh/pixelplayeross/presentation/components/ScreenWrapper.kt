@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavController
@@ -98,6 +99,9 @@ internal fun ScreenSurface(
     // previousBackStackEntry is a plain property; reading currentBackStackEntry makes Compose
     // re-read it whenever the back stack changes.
     val previousEntryId = navController.previousBackStackEntry?.id.also { _ -> currentBackStackEntry }
+    val blurPreferences by playerViewModel.blurPreferences.collectAsStateWithLifecycle()
+    val navigationBlur = blurPreferences.navigationBlurActive
+    val blurEffectCache = remember { BlurEffectCache() }
     val shouldDim = myEntry != null && previousEntryId == myEntry.id
 
     val transition = animatedVisibilityScope?.transition
@@ -156,6 +160,11 @@ internal fun ScreenSurface(
                     this.clip = true
                 } else {
                     this.clip = false
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    val blurDp = if (navigationBlur && shouldRunDepthEffects) 16f * (dimAlpha / 0.4f).coerceIn(0f, 1f) else 0f
+                    val quantizedPx = (blurDp.dp.toPx() / 2f).roundToInt() * 2f
+                    renderEffect = blurEffectCache.get(quantizedPx)
                 }
             }
             .background(MaterialTheme.colorScheme.background)

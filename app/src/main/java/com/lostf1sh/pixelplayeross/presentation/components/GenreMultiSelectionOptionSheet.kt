@@ -69,7 +69,7 @@ fun GenreMultiSelectionOptionSheet(
 ) {
     val sheetState = rememberModalSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {

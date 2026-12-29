@@ -229,3 +229,13 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+/**
+ * v8 -> v9: Add nullable `cue_start_ms` and `cue_end_ms` columns for virtual CUE sheet tracks.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.addColumnIfMissing("songs", "cue_start_ms", "`cue_start_ms` INTEGER DEFAULT NULL")
+        db.addColumnIfMissing("songs", "cue_end_ms", "`cue_end_ms` INTEGER DEFAULT NULL")
+    }
+}
+

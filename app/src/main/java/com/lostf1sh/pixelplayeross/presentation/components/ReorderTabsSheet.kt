@@ -154,7 +154,7 @@ fun ReorderTabsSheet(
 
     val hiddenTabs = remember(localTabs) { hiddenLibraryTabs(localTabs) }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = { onDismiss() },
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface

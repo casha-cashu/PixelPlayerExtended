@@ -72,6 +72,8 @@ private const val SONG_DETAIL_PROJECTION = """
     songs.mb_recording_id AS mb_recording_id,
     songs.mb_release_id AS mb_release_id,
     songs.mb_artist_id AS mb_artist_id,
+    songs.cue_start_ms AS cue_start_ms,
+    songs.cue_end_ms AS cue_end_ms,
     songs.is_explicit AS is_explicit
 """
 
@@ -82,7 +84,7 @@ private const val SONG_LIST_PROJECTION = """
     year, date_added, mime_type, bitrate, sample_rate, artists_json, source_type,
     media_store_date_added, media_store_date_modified, title_user_edited,
     artist_user_edited, album_user_edited, genre_user_edited,
-    mb_recording_id, mb_release_id, mb_artist_id, is_explicit
+    mb_recording_id, mb_release_id, mb_artist_id, is_explicit, cue_start_ms, cue_end_ms
 """
 
 private const val LIBRARY_SONG_ORDER = """

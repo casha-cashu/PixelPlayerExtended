@@ -55,6 +55,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.ThemePreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
 import com.lostf1sh.pixelplayeross.data.service.player.AudioDecoderPolicy
+import com.lostf1sh.pixelplayeross.data.service.player.ChapterPlayer
 import com.lostf1sh.pixelplayeross.data.service.player.DualPlayerEngine
 import com.lostf1sh.pixelplayeross.data.service.player.FadingPlayer
 import com.lostf1sh.pixelplayeross.data.service.player.MappingPlayer
@@ -211,6 +212,9 @@ class MusicService : MediaSessionService() {
     lateinit var listeningStatsTracker: ListeningStatsTracker
     @Inject
     lateinit var sleepTimerSession: SleepTimerSession
+
+    @Inject
+    lateinit var chapterController: com.lostf1sh.pixelplayeross.data.chapters.ChapterController
     @Inject
     @AppScope
     lateinit var appScope: CoroutineScope
@@ -341,6 +345,10 @@ class MusicService : MediaSessionService() {
         replayGainProcessor.onTransitionFinished()
     }
 
+    private fun Player.unwrapChapterPlayer(): Player {
+        return (this as? ChapterPlayer)?.innerPlayer ?: this
+    }
+
     private fun Player.unwrapPreviousButtonPlayer(): Player {
         return (this as? PreviousButtonPlayer)?.innerPlayer ?: this
     }
@@ -368,14 +376,20 @@ class MusicService : MediaSessionService() {
             innerPlayer = fadingPlayer,
             context = this
         )
-        return PreviousButtonPlayer(
+        val previousButtonPlayer = PreviousButtonPlayer(
             innerPlayer = mappingPlayer,
             behaviorProvider = { previousButtonBehavior }
+        )
+        return ChapterPlayer(
+            innerPlayer = previousButtonPlayer,
+            chapterController = chapterController,
+            previousBehaviorProvider = { previousButtonBehavior },
+            untitledName = { index -> getString(R.string.chapter_numbered, index + 1) }
         )
     }
 
     private fun Player.unwrapSessionPlayer(): Player =
-        unwrapPreviousButtonPlayer().unwrapMappingPlayer().unwrapFadingPlayer()
+        unwrapChapterPlayer().unwrapPreviousButtonPlayer().unwrapMappingPlayer().unwrapFadingPlayer()
 
     private fun publishMediaSessionPlayer(player: Player, logMessage: String) {
         val session = mediaSession ?: return
@@ -517,6 +531,10 @@ class MusicService : MediaSessionService() {
             userPreferencesRepository.previousButtonBehaviorFlow.collect { behavior ->
                 previousButtonBehavior = behavior
             }
+        }
+        chapterController.attach(serviceScope)
+        serviceScope.launch {
+            chapterController.chapters.collect { (mediaSession?.player as? ChapterPlayer)?.onChaptersChanged() }
         }
 
         serviceScope.launch {
@@ -1118,6 +1136,7 @@ class MusicService : MediaSessionService() {
         replayGainProcessor.cancel()
 
         sleepTimerController.release()
+        chapterController.detach()
         engine.removePlayerSwapListener(playerSwapListener)
         engine.removeTransitionDisplayPlayerListener(transitionDisplayPlayerListener)
         engine.removeTransitionFinishedListener(transitionFinishedListener)

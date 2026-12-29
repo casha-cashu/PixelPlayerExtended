@@ -46,6 +46,28 @@ class ThemePreferencesRepository @Inject constructor(
         preferences[Keys.PLAYER_COVER_BACKGROUND] ?: false
     }
 
+    val blurPreferencesFlow: Flow<BlurPreferences> = dataStore.data.map(BlurPreferences::from)
+
+    suspend fun setBlurEnabled(enabled: Boolean) = dataStore.edit { preferences ->
+        preferences[BlurPreferences.DISABLE_BLUR_ALL_OVER] = !enabled
+    }
+
+    suspend fun setPlayerExpansionBlur(enabled: Boolean) = dataStore.edit { preferences ->
+        preferences[BlurPreferences.PLAYER_EXPANSION_BLUR] = enabled
+    }
+
+    suspend fun setNavigationBlur(enabled: Boolean) = dataStore.edit { preferences ->
+        preferences[BlurPreferences.NAVIGATION_BLUR_ENABLED] = enabled
+    }
+
+    suspend fun setBottomSheetBlur(enabled: Boolean) = dataStore.edit { preferences ->
+        preferences[BlurPreferences.BOTTOM_SHEET_BLUR] = enabled
+    }
+
+    suspend fun setNavBarBlur(enabled: Boolean) = dataStore.edit { preferences ->
+        preferences[BlurPreferences.NAV_BAR_BLUR] = enabled
+    }
+
     val themePresetFlow: Flow<String> = dataStore.data.map { preferences ->
         ThemePreset.sanitize(preferences[Keys.THEME_PRESET])
     }.distinctUntilChanged()

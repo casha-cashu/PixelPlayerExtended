@@ -122,18 +122,32 @@ object MediaItemBuilder {
     const val EXTERNAL_EXTRA_SAMPLE_RATE = EXTERNAL_EXTRA_PREFIX + "SAMPLE_RATE"
     const val EXTERNAL_EXTRA_FILE_PATH = EXTERNAL_EXTRA_PREFIX + "FILE_PATH"
     const val EXTERNAL_EXTRA_NAVIDROME_ID = EXTERNAL_EXTRA_PREFIX + "NAVIDROME_ID"
+    const val EXTERNAL_EXTRA_CUE_START_MS = EXTERNAL_EXTRA_PREFIX + "CUE_START_MS"
+    const val EXTERNAL_EXTRA_CUE_END_MS = EXTERNAL_EXTRA_PREFIX + "CUE_END_MS"
 
     fun build(song: Song): MediaItem {
-        return MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setMediaId(song.id)
             .setUri(playbackUri(song))
             .setMimeType(playbackMimeType(song))
             .setMediaMetadata(buildMediaMetadataForSong(song))
+        cueClippingConfiguration(song)?.let(builder::setClippingConfiguration)
+        return builder.build()
+    }
+
+    fun cueClippingConfiguration(song: Song): MediaItem.ClippingConfiguration? =
+        cueClippingConfiguration(song.cueStartMs, song.cueEndMs)
+
+    fun cueClippingConfiguration(startMs: Long?, endMs: Long?): MediaItem.ClippingConfiguration? {
+        if (startMs == null || endMs == null || startMs < 0L || endMs <= startMs) return null
+        return MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(startMs)
+            .setEndPositionMs(endMs)
             .build()
     }
 
     fun buildForExternalController(context: Context, song: Song): MediaItem {
-        return MediaItem.Builder()
+        val builder = MediaItem.Builder()
             .setMediaId(song.id)
             .setUri(playbackUri(song))
             .setMimeType(playbackMimeType(song))
@@ -143,7 +157,8 @@ object MediaItemBuilder {
                     exposedArtworkUri = externalControllerArtworkUri(context, song.albumArtUriString)
                 )
             )
-            .build()
+        cueClippingConfiguration(song)?.let(builder::setClippingConfiguration)
+        return builder.build()
     }
 
     fun playbackUri(song: Song): Uri = playbackUri(
@@ -332,6 +347,8 @@ object MediaItemBuilder {
             putInt(EXTERNAL_EXTRA_SAMPLE_RATE, song.sampleRate ?: 0)
             putString(EXTERNAL_EXTRA_FILE_PATH, song.path)
             song.navidromeId?.let { putString(EXTERNAL_EXTRA_NAVIDROME_ID, it) }
+            song.cueStartMs?.let { putLong(EXTERNAL_EXTRA_CUE_START_MS, it) }
+            song.cueEndMs?.let { putLong(EXTERNAL_EXTRA_CUE_END_MS, it) }
         }
 
         metadataBuilder.setExtras(extras)

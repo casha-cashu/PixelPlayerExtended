@@ -75,7 +75,7 @@ fun CloudLibraryPickerSheet(
     }
     var selectedIds by remember(items) { mutableStateOf(selectableIds) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

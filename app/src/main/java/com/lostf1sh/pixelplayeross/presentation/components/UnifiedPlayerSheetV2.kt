@@ -585,7 +585,8 @@ fun UnifiedPlayerSheetV2(
     val miniReadyAlpha = sheetThemeState.miniReadyAlpha
     val miniAppearScale = sheetThemeState.miniAppearScale
     val playerAreaBackground = sheetThemeState.playerAreaBackground
-    val playerCoverBackground by playerViewModel.playerCoverBackground.collectAsStateWithLifecycle()
+    val blurPreferences by playerViewModel.blurPreferences.collectAsStateWithLifecycle()
+    val playerCoverBackground = blurPreferences.playerCoverBackgroundActive
     val coverBackdrop = if (playerCoverBackground) {
         rememberPlayerCoverBackdrop(
             artworkUri = infrequentPlayerState.currentSong?.albumArtUriString,

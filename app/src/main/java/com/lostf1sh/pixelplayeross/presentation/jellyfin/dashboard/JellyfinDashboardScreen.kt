@@ -1,5 +1,7 @@
 package com.lostf1sh.pixelplayeross.presentation.jellyfin.dashboard
 
+import com.lostf1sh.pixelplayeross.presentation.components.AppModalBottomSheet
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -734,7 +736,7 @@ private fun JellyfinLibrarySelectorSheet(
     val availableMusicIds = remember(musicLibraries) { musicLibraries.map { it.id }.toSet() }
     val effectiveSelectedIds = selectedJellyfinLibraryIds(musicLibraries, selectedLibraryIds)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

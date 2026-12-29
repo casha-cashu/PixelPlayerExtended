@@ -99,7 +99,7 @@ fun PlaylistMultiSelectionBottomSheet(
         cornerRadiusBL = evenCornerRadius, smoothnessAsPercentTR = 60
     )
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {

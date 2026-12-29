@@ -663,6 +663,7 @@ fun FullPlayerContent(
             chipContentColor = playerAccentColor,
             onQueueClick = onSongMetadataQueueClick,
             onArtistClick = onSongMetadataArtistClick,
+            onSeek = onSeek,
             isPlayingProvider = isPlayingProvider,
             isLyricsActive = isFoldableTwoPane && foldableRightPane == FoldableRightPane.LYRICS
         )
@@ -687,6 +688,7 @@ fun FullPlayerContent(
             chipContentColor = playerAccentColor,
             onQueueClick = onSongMetadataQueueClick,
             onArtistClick = onSongMetadataArtistClick,
+            onSeek = onSeek,
             isPlayingProvider = isPlayingProvider
         )
     }
@@ -1434,6 +1436,7 @@ private fun FullPlayerSongMetadataSection(
     chipContentColor: Color,
     onQueueClick: () -> Unit,
     onArtistClick: () -> Unit,
+    onSeek: (Long) -> Unit = {},
     isPlayingProvider: () -> Boolean = { true },
     isLyricsActive: Boolean = false
 ) {
@@ -1468,6 +1471,7 @@ private fun FullPlayerSongMetadataSection(
             modifier = Modifier
                 .padding(start = 0.dp),
             onClickLyrics = onLyricsClick,
+            onSeek = onSeek,
             song = song,
             currentSongArtists = currentSongArtists,
             expansionFractionProvider = expansionFractionProvider,
@@ -1712,6 +1716,7 @@ private fun SongMetadataDisplaySection(
     chipColor: Color,
     chipContentColor: Color,
     onClickLyrics: () -> Unit,
+    onSeek: (Long) -> Unit = {},
     showQueueButton: Boolean,
     onClickQueue: () -> Unit,
     onClickArtist: () -> Unit,
@@ -1728,6 +1733,7 @@ private fun SongMetadataDisplaySection(
     ) {
         song?.let { currentSong ->
             PlayerSongInfo(
+                songId = currentSong.id,
                 title = currentSong.title,
                 artist = currentSong.displayArtist,
                 isExplicit = currentSong.isExplicit,
@@ -1735,6 +1741,7 @@ private fun SongMetadataDisplaySection(
                 artists = currentSongArtists,
                 expansionFractionProvider = expansionFractionProvider,
                 textColor = textColor,
+                onSeek = onSeek,
                 artistTextColor = artistTextColor,
                 gradientEdgeColor = gradientEdgeColor,
                 playerViewModel = playerViewModel,
@@ -2387,6 +2394,7 @@ private data class DelayedContentFrame(
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun PlayerSongInfo(
+    songId: String,
     title: String,
     artist: String,
     isExplicit: Boolean,
@@ -2394,6 +2402,7 @@ private fun PlayerSongInfo(
     artists: ImmutableList<Artist>,
     expansionFractionProvider: () -> Float,
     textColor: Color,
+    onSeek: (Long) -> Unit,
     artistTextColor: Color,
     gradientEdgeColor: Color,
     playerViewModel: PlayerViewModel,
@@ -2483,6 +2492,14 @@ private fun PlayerSongInfo(
                 canScroll = isPlayingProvider()
             )
         }
+        PlayerChapterLine(
+            songId = songId,
+            style = MaterialTheme.typography.bodySmall.copy(color = artistTextColor),
+            gradientEdgeColor = gradientEdgeColor,
+            expansionFractionProvider = expansionFractionProvider,
+            isPlayingProvider = isPlayingProvider,
+            onSeek = onSeek
+        )
     }
 }
 

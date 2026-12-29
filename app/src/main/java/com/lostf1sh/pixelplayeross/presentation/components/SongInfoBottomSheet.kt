@@ -347,7 +347,7 @@ fun SongInfoBottomSheet(
         heightAnimationEnabled = true
     }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = {
             if (!showEditSheet) {
                 onDismiss()

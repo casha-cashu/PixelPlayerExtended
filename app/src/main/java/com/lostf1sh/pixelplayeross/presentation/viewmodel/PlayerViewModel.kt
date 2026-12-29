@@ -339,6 +339,14 @@ class PlayerViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = false
         )
+
+    val blurPreferences: StateFlow<com.lostf1sh.pixelplayeross.data.preferences.BlurPreferences> =
+        themePreferencesRepository.blurPreferencesFlow
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = com.lostf1sh.pixelplayeross.data.preferences.BlurPreferences()
+            )
     /**
      * High-frequency playback position should not force global UI recomposition.
      * Keep a dedicated position flow for real-time UI elements (seek bars, lyrics timing).
@@ -1562,6 +1570,17 @@ class PlayerViewModel @Inject constructor(
     /** Only the album pick is random; its tracks play in album order. */
     fun playRandomAlbum() {
         libraryStateHolder.albums.value.randomOrNull()?.let(::playAlbum)
+    }
+
+    /** Picks a random non-empty playlist and shuffles its tracks. */
+    fun shuffleRandomPlaylist(playlists: List<com.lostf1sh.pixelplayeross.data.model.Playlist>) {
+        val picked = playlists.filter { it.songIds.isNotEmpty() }.randomOrNull() ?: return
+        viewModelScope.launch {
+            val songs = musicRepository.getSongsByIdsOnce(picked.songIds)
+            if (songs.isNotEmpty()) {
+                playSongsShuffled(songs, picked.name, startAtZero = true)
+            }
+        }
     }
 
     fun shuffleRandomGenre() {

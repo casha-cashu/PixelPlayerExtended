@@ -48,6 +48,7 @@ class PlaybackStateHolderTest {
     private val dualPlayerEngine: DualPlayerEngine = mockk(relaxed = true)
     private val userPreferencesRepository: UserPreferencesRepository = mockk(relaxed = true)
     private val queueStateHolder: QueueStateHolder = mockk(relaxed = true)
+    private val chapterController: com.lostf1sh.pixelplayeross.data.chapters.ChapterController = mockk(relaxed = true)
     private val appContext: Context = mockk(relaxed = true)
     private val powerManager: PowerManager = mockk(relaxed = true)
 
@@ -57,6 +58,7 @@ class PlaybackStateHolderTest {
         dualPlayerEngine = dualPlayerEngine,
         userPreferencesRepository = userPreferencesRepository,
         queueStateHolder = queueStateHolder,
+        chapterController = chapterController,
         appContext = appContext
     )
 
@@ -78,6 +80,7 @@ class PlaybackStateHolderTest {
     init {
         every { appContext.getSystemService(Context.POWER_SERVICE) } returns powerManager
         every { powerManager.isInteractive } returns true
+        every { chapterController.chaptersOf(any()) } returns null
     }
 
     @Test

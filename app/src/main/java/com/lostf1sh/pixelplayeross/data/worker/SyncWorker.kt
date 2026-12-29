@@ -27,6 +27,9 @@ import com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader
 import com.lostf1sh.pixelplayeross.data.media.normalizeArtistMetadataValues
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.preferences.LocalAlbumGroupingSettings
+import com.lostf1sh.pixelplayeross.data.cue.CueLibraryScanner
+import com.lostf1sh.pixelplayeross.data.cue.CueScanResult
+import com.lostf1sh.pixelplayeross.data.preferences.CueFoldersPreferences
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.LyricsRepository
 import com.lostf1sh.pixelplayeross.data.repository.ArtistImageRepository
@@ -172,7 +175,9 @@ constructor(
         private val lyricsRepository: LyricsRepository,
         private val cloudSyncCoordinator: CloudSyncCoordinator,
         private val artistImageRepository: ArtistImageRepository,
-        private val localLibraryChangeTracker: LocalLibraryChangeTracker
+        private val localLibraryChangeTracker: LocalLibraryChangeTracker,
+        private val cueFoldersPreferences: CueFoldersPreferences,
+        private val cueLibraryScanner: CueLibraryScanner
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val contentResolver: ContentResolver = appContext.contentResolver
@@ -288,11 +293,28 @@ constructor(
                     // point may be missing from this run and gets a follow-up sync.
                     localLibraryChangeTracker.onLocalScanStarted()
 
+                    val cueScan = try {
+                        val folders = cueFoldersPreferences.folders()
+                        if (folders.isEmpty()) {
+                            CueScanResult.EMPTY
+                        } else {
+                            cueLibraryScanner.scan(
+                                treeUris = folders,
+                                isBlocked = { path -> directoryResolver.isBlocked(path) }
+                            )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "Failed to read CUE sheets; images stay indexed as ordinary songs")
+                        CueScanResult.EMPTY
+                    }
+
                     var hasUnindexedSongs = false
                     if (syncMode != SyncMode.REBUILD) {
                         val localSongIds = musicDao.getAllMediaStoreSongIds().toHashSet()
-                        val mediaStoreSnapshot = fetchMediaStoreIds(directoryResolver)
-                        val mediaStoreIds = mediaStoreSnapshot.ids
+                        val mediaStoreSnapshot = fetchMediaStoreIds(directoryResolver, cueScan.claimedImagePaths)
+                        val mediaStoreIds = mediaStoreSnapshot.ids + cueScan.songs.map { it.id }
                         hasUnindexedSongs = mediaStoreIds.any { it !in localSongIds }
 
                         // An incomplete ID snapshot cannot tell a deleted file from a
@@ -372,6 +394,7 @@ constructor(
                         embeddedTagScanRequired,
                         albumGrouping.requiresReindex && !syncPlan.forceMetadata &&
                             !metadataCharsetRepairPending && !embeddedTagScanRequired,
+                        cueScan,
                         progressBatchSize
                     ) { current, total, phaseOrdinal ->
                         setProgress(
@@ -977,6 +1000,7 @@ constructor(
             metadataCharsetRepairPending: Boolean,
             embeddedTagScanRequired: Boolean,
             keepUnchangedAlbumTags: Boolean,
+            cueScan: CueScanResult,
             progressBatchSize: Int,
             onProgress: suspend (current: Int, total: Int, phaseOrdinal: Int) -> Unit
     ): LocalScanFetch = traceAsyncSection("SyncWorker.fetchMusicFromMediaStore") {
@@ -1064,6 +1088,9 @@ constructor(
                                     continue
                                 }
                             }
+                            if (data in cueScan.claimedImagePaths) {
+                                continue
+                            }
 
                             val parentDir = if (lastSlash > 0) data.substring(0, lastSlash) else ""
                             rawDataList.add(
@@ -1111,6 +1138,8 @@ constructor(
                         }
                     }
                 } ?: error("Unable to query MediaStore audio")
+
+        rawDataList.addAll(cueScan.songs)
 
         if (rawDataList.isEmpty()) {
             Timber.tag(TAG).i("MediaStore cursor produced 0 raw songs after directory filtering")
@@ -1252,7 +1281,7 @@ constructor(
     ): ScannedSong {
 
         val contentUriString =
-                ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, raw.id)
+                ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, raw.cueImageId ?: raw.id)
                         .toString()
 
         // Scan-time artwork resolution is intentionally lightweight: it never extracts
@@ -1263,7 +1292,7 @@ constructor(
         val albumArtUriString = try {
             AlbumArtUtils.getAlbumArtUriForLibraryScan(
                 applicationContext,
-                raw.id,
+                raw.cueImageId ?: raw.id,
                 forceAlbumArtRefresh
             )
         } catch (e: CancellationException) {
@@ -1304,7 +1333,8 @@ constructor(
         var mbReleaseId: String? = null
         var mbArtistId: String? = null
 
-        val shouldAugmentMetadata = shouldReadEmbeddedMetadata(
+        val isCueTrack = raw.cueStartMs != null && raw.cueEndMs != null
+        val shouldAugmentMetadata = !isCueTrack && shouldReadEmbeddedMetadata(
             filePath = raw.filePath,
             deepScan = deepScan || forceEmbeddedTagRead,
             rawArtist = raw.artist,
@@ -1384,7 +1414,10 @@ constructor(
      * [MediaStoreIdSnapshot.complete] is false when a row's ID could not be read: that
      * snapshot must not be used to decide which stored songs were deleted.
      */
-    private fun fetchMediaStoreIds(directoryResolver: DirectoryRuleResolver): MediaStoreIdSnapshot {
+    private fun fetchMediaStoreIds(
+        directoryResolver: DirectoryRuleResolver,
+        claimedImagePaths: Set<String> = emptySet()
+    ): MediaStoreIdSnapshot {
         val ids = mutableSetOf<Long>()
         var complete = true
         val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA)
@@ -1416,6 +1449,9 @@ constructor(
                     null
                 }
                 if (data != null) {
+                    if (data in claimedImagePaths) {
+                        continue
+                    }
                     val parentPath = File(data).parent
                     if (parentPath != null && directoryResolver.isBlocked(File(parentPath).absolutePath)) {
                         continue

@@ -12,6 +12,8 @@ data class PlaybackQueueItemSnapshot(
     val artworkUri: String? = null,
     val durationMs: Long? = null,
     val playlistId: String? = null,
+    val cueStartMs: Long? = null,
+    val cueEndMs: Long? = null,
 )
 
 @Serializable

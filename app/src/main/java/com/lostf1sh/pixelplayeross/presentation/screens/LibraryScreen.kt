@@ -248,6 +248,7 @@ import kotlinx.coroutines.CancellationException
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.ModalBottomSheet
+import com.lostf1sh.pixelplayeross.presentation.components.AppModalBottomSheet
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -1276,6 +1277,11 @@ fun LibraryScreen(
                                                 playerViewModel.playSongs(songs, first, folder.name)
                                             }
                                         }
+                                    },
+                                    showPlaylistShuffleButton = visibleCurrentTabId == LibraryTabId.PLAYLISTS &&
+                                        visiblePlaylists.any { it.songIds.isNotEmpty() },
+                                    onPlaylistShuffleClick = {
+                                        playerViewModel.shuffleRandomPlaylist(visiblePlaylists)
                                     }
                                 )
                             }
@@ -2668,7 +2674,7 @@ private fun LibraryTabSwitcherSheet(
 ) {
     val sheetState = rememberModalSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,

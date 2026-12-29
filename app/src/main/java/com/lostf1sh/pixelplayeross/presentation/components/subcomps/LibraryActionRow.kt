@@ -112,7 +112,8 @@ private data class LibraryToolbarContent(
     val folderRootLabel: String,
     val currentStorageFilter: StorageFilter,
     val iconRotation: Float,
-    val showFolderPlayAllButton: Boolean
+    val showFolderPlayAllButton: Boolean,
+    val showPlaylistShuffleButton: Boolean
 ) {
     val mode: LibraryToolbarMode
         get() = when {
@@ -145,7 +146,9 @@ fun LibraryActionRow(
     currentStorageFilter: StorageFilter = StorageFilter.ALL,
     onStorageFilterClick: () -> Unit = {},
     showFolderPlayAllButton: Boolean = false,
-    onFolderPlayAllClick: () -> Unit = {}
+    onFolderPlayAllClick: () -> Unit = {},
+    showPlaylistShuffleButton: Boolean = false,
+    onPlaylistShuffleClick: () -> Unit = {}
 ) {
     // Animate complete arrangements so departing controls keep their tab's labels and width.
     AnimatedContent(
@@ -161,7 +164,8 @@ fun LibraryActionRow(
             folderRootLabel = folderRootLabel,
             currentStorageFilter = currentStorageFilter,
             iconRotation = iconRotation,
-            showFolderPlayAllButton = showFolderPlayAllButton
+            showFolderPlayAllButton = showFolderPlayAllButton,
+            showPlaylistShuffleButton = showPlaylistShuffleButton
         ),
         contentKey = { it.mode },
         contentAlignment = Alignment.CenterStart,
@@ -184,7 +188,8 @@ fun LibraryActionRow(
             onFolderClick = onFolderClick,
             onNavigateBack = onNavigateBack,
             onStorageFilterClick = onStorageFilterClick,
-            onFolderPlayAllClick = onFolderPlayAllClick
+            onFolderPlayAllClick = onFolderPlayAllClick,
+            onPlaylistShuffleClick = onPlaylistShuffleClick
         )
     }
 }
@@ -200,7 +205,8 @@ private fun LibraryActionRowContent(
     onFolderClick: (String) -> Unit,
     onNavigateBack: () -> Unit,
     onStorageFilterClick: () -> Unit,
-    onFolderPlayAllClick: () -> Unit
+    onFolderPlayAllClick: () -> Unit,
+    onPlaylistShuffleClick: () -> Unit
 ) {
     val isPlaylistTab = content.isPlaylistTab
     val showSortButton = content.showSortButton
@@ -389,6 +395,24 @@ private fun LibraryActionRowContent(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (isPlaylistTab && content.showPlaylistShuffleButton) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        FilledTonalIconButton(
+                            onClick = onPlaylistShuffleClick,
+                            shape = RoundedCornerShape(26.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            ),
+                            modifier = Modifier.size(genHeight)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shuffle,
+                                contentDescription = stringResource(R.string.cd_shuffle_play),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }

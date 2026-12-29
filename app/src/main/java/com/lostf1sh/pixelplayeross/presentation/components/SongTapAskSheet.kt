@@ -33,7 +33,7 @@ fun SongTapAskSheet(playerViewModel: PlayerViewModel) {
     val tap = pending ?: return
     val sheetState = rememberModalBottomSheetState()
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = { playerViewModel.dismissPendingSongTap() },
         sheetState = sheetState
     ) {
