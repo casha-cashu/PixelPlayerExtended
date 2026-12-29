@@ -77,7 +77,8 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
     onQueueDrag: (Float) -> Unit,
     onQueueRelease: (Float, Float) -> Unit,
     onSongInfoClick: (Song) -> Unit = {},
-    onEqualizerClick: () -> Unit = {}
+    onEqualizerClick: () -> Unit = {},
+    onVisualizerClick: () -> Unit = {}
 ) {
     currentSong?.let { currentSongNonNull ->
         // Below both players. It comes in with the expansion, so the mini player keeps its color.
@@ -270,7 +271,8 @@ internal fun BoxScope.UnifiedPlayerMiniAndFullLayers(
                         onRepeatToggle = onRepeatToggle,
                         onFavoriteToggle = onFavoriteToggle,
                         onSongInfoClick = onSongInfoClick,
-                        onEqualizerClick = onEqualizerClick
+                        onEqualizerClick = onEqualizerClick,
+                        onVisualizerClick = onVisualizerClick
                     )
                 }
             }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -88,7 +89,11 @@ private const val SCREEN_AWAKE_REQUESTER = "VisualizerScreen"
  * shows the controls for a few seconds.
  */
 @Composable
-fun VisualizerScreen(onBackClick: () -> Unit, playerViewModel: PlayerViewModel) {
+fun VisualizerScreen(
+    onBackClick: () -> Unit,
+    onSettingsClick: () -> Unit = {},
+    playerViewModel: PlayerViewModel
+) {
     val viewModel: VisualizerViewModel = hiltViewModel()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val stableState by playerViewModel.stablePlayerState.collectAsStateWithLifecycle()
@@ -109,6 +114,7 @@ fun VisualizerScreen(onBackClick: () -> Unit, playerViewModel: PlayerViewModel) 
             song = stableState.currentSong,
             playerViewModel = playerViewModel,
             onStyleChange = viewModel::setStyle,
+            onSettingsClick = onSettingsClick,
             onBackClick = onBackClick
         )
     }
@@ -122,6 +128,7 @@ private fun VisualizerContent(
     song: Song?,
     playerViewModel: PlayerViewModel,
     onStyleChange: (VisualizerStyle) -> Unit,
+    onSettingsClick: () -> Unit,
     onBackClick: () -> Unit
 ) {
     val showPauseButton = isPlaying
@@ -204,6 +211,7 @@ private fun VisualizerContent(
                     uses++
                     onStyleChange(preferences.style.next)
                 },
+                onSettingsClick = onSettingsClick,
                 modifier = Modifier
                     .windowInsetsPadding(insets)
                     .padding(16.dp)
@@ -258,6 +266,7 @@ private fun TopControls(
     style: VisualizerStyle,
     onBackClick: () -> Unit,
     onStyleClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -276,21 +285,40 @@ private fun TopControls(
         ) {
             Icon(painterResource(R.drawable.rounded_arrow_back_24), stringResource(R.string.auth_cd_back))
         }
-        FilledTonalButton(
-            onClick = onStyleClick,
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = ControlsColor,
-                contentColor = Color.White
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Rounded.AutoAwesome,
-                stringResource(R.string.visualizer_change_style),
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(style.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FilledTonalButton(
+                onClick = onStyleClick,
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = ControlsColor,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    stringResource(R.string.visualizer_change_style),
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(style.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FilledIconButton(
+                onClick = onSettingsClick,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = ControlsColor,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.Tune,
+                    stringResource(R.string.visualizer_title)
+                )
+            }
         }
     }
 }

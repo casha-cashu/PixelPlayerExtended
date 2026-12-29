@@ -708,6 +708,7 @@ fun AppNavigation(
             ) {
                 VisualizerScreen(
                     onBackClick = { navController.popBackStack() },
+                    onSettingsClick = { navController.navigateSafely(Screen.VisualizerSettings.route) },
                     playerViewModel = playerViewModel
                 )
             }

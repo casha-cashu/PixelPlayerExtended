@@ -26,7 +26,8 @@ internal data class SheetActionHandlers(
     val onNavigateToAlbum: (Song) -> Unit,
     val onNavigateToArtist: (Song) -> Unit,
     val onNavigateToGenre: (Song) -> Unit,
-    val onNavigateToEqualizer: () -> Unit
+    val onNavigateToEqualizer: () -> Unit,
+    val onNavigateToVisualizer: () -> Unit
 )
 
 @OptIn(UnstableApi::class)
@@ -140,6 +141,18 @@ internal fun rememberSheetActionHandlers(
         }
     }
 
+    val onNavigateToVisualizer: () -> Unit = remember(scope, navController) {
+        {
+            scope.launch {
+                sheetMotionControllerState.value.snapCollapsed(sheetCollapsedTargetYState.value)
+            }
+            playerViewModelState.value.collapsePlayerSheet()
+            queueSheetControllerState.value.animate(false)
+            sheetModalOverlayControllerState.value.updateSelectedSongForInfo(null)
+            navController.navigateSafely(Screen.Visualizer.route)
+        }
+    }
+
     return SheetActionHandlers(
         openQueueSheet = openQueueSheet,
         animateQueueSheet = animateQueueSheet,
@@ -151,6 +164,7 @@ internal fun rememberSheetActionHandlers(
         onNavigateToAlbum = onNavigateToAlbum,
         onNavigateToArtist = onNavigateToArtist,
         onNavigateToGenre = onNavigateToGenre,
-        onNavigateToEqualizer = onNavigateToEqualizer
+        onNavigateToEqualizer = onNavigateToEqualizer,
+        onNavigateToVisualizer = onNavigateToVisualizer
     )
 }

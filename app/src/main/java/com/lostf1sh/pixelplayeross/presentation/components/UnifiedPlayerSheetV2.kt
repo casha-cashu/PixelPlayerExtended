@@ -808,7 +808,8 @@ fun UnifiedPlayerSheetV2(
                                 onQueueDrag = sheetActionHandlers.dragQueueBy,
                                 onQueueRelease = sheetActionHandlers.endQueueDrag,
                                 onSongInfoClick = { song -> sheetActionHandlers.onSelectedSongForInfoChange(song) },
-                                onEqualizerClick = sheetActionHandlers.onNavigateToEqualizer
+                                onEqualizerClick = sheetActionHandlers.onNavigateToEqualizer,
+                                onVisualizerClick = sheetActionHandlers.onNavigateToVisualizer
                             )
                         }
                     }

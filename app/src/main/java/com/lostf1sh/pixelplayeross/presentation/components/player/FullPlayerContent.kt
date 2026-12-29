@@ -117,6 +117,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Speaker
@@ -255,7 +256,8 @@ fun FullPlayerContent(
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onSongInfoClick: (Song) -> Unit = {},
-    onEqualizerClick: () -> Unit = {}
+    onEqualizerClick: () -> Unit = {},
+    onVisualizerClick: () -> Unit = {}
 ) {
     var retainedSong by remember { mutableStateOf(currentSong) }
     LaunchedEffect(currentSong?.id) {
@@ -637,6 +639,7 @@ fun FullPlayerContent(
             isFavoriteProvider = isFavoriteProvider,
             onShuffleToggle = onShuffleToggle,
             onRepeatToggle = onRepeatToggle,
+            onVisualizerClick = onVisualizerClick,
             onFavoriteToggle = onFavoriteToggle
         )
     }
@@ -1233,6 +1236,7 @@ private fun FullPlayerControlsSection(
     isFavoriteProvider: () -> Boolean,
     onShuffleToggle: () -> Unit,
     onRepeatToggle: () -> Unit,
+    onVisualizerClick: () -> Unit,
     onFavoriteToggle: () -> Unit
 ) {
     val stableControlAnimationSpec = remember {
@@ -1297,6 +1301,7 @@ private fun FullPlayerControlsSection(
                 isFavoriteProvider = isFavoriteProvider,
                 onShuffleToggle = onShuffleToggle,
                 onRepeatToggle = onRepeatToggle,
+                onVisualizerClick = onVisualizerClick,
                 onFavoriteToggle = onFavoriteToggle
             )
         }
@@ -2808,6 +2813,7 @@ private fun BottomToggleRow(
     isFavoriteProvider: () -> Boolean,
     onShuffleToggle: () -> Unit,
     onRepeatToggle: () -> Unit,
+    onVisualizerClick: () -> Unit,
     onFavoriteToggle: () -> Unit
 ) {
     val isFavorite = isFavoriteProvider()
@@ -2884,6 +2890,21 @@ private fun BottomToggleRow(
                 iconId = repeatIcon,
                 contentDesc = stringResource(R.string.cd_repeat)
             )
+            Box(
+                modifier = commonModifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(rowCorners))
+                    .background(inactiveBg)
+                    .clickable(onClick = onVisualizerClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BubbleChart,
+                    contentDescription = stringResource(R.string.visualizer_title),
+                    tint = inactiveContentColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             ToggleSegmentButton(
                 modifier = commonModifier,
                 active = isFavorite,

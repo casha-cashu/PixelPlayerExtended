@@ -735,7 +735,11 @@ class MainActivity : ComponentActivity() {
                 Screen.ExcludedDirectories.route,
                 Screen.AudioBookmarks.route,
                 Screen.AudioBookmarkFolder.route,
-                Screen.Updates.route
+                Screen.Updates.route,
+                Screen.ThemePresetSettings.route,
+                Screen.HomeSectionsSettings.route,
+                Screen.VisualizerSettings.route,
+                Screen.Visualizer.route
             )
         }
         val shouldHideNavigationBar by remember(currentRoute, isSearchBarActive) {
@@ -904,7 +908,7 @@ class MainActivity : ComponentActivity() {
                 // The recap story is full screen; its own Play button closes it so the
                 // player shows up again.
                 val routesWithHiddenMiniPlayer = remember {
-                    setOf(Screen.NavBarCrRad.route, Screen.Recap.route)
+                    setOf(Screen.NavBarCrRad.route, Screen.Recap.route, Screen.Visualizer.route)
                 }
                 val shouldHideMiniPlayer by remember(currentRoute) {
                     derivedStateOf { currentRoute in routesWithHiddenMiniPlayer }
