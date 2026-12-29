@@ -1098,3 +1098,19 @@ private fun List<PathNode>.transform(matrix: Matrix): MutableList<PathNode> {
         }
     }.toMutableList()
 }
+
+fun resolveLyricsProviderName(remoteProvider: String?): String =
+    remoteProvider?.trim()?.takeIf { it.isNotEmpty() } ?: "LRCLIB"
+
+fun resolveLyricsProviderUri(providerName: String?): String? {
+    val name = providerName?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
+    return when {
+        name.isEmpty() || name == "lrclib" -> "https://lrclib.net/"
+        "better lyrics" in name -> "https://lyrics-api.boidu.dev/"
+        "lyricsplus" in name -> "https://lyricsplus.binimum.org/"
+        "binimum" in name -> "https://lyrics-api.binimum.org/"
+        "lrcmux" in name -> "https://lrcmux.dev/"
+        "paxsenix" in name -> "https://lyrics.paxsenix.org/"
+        else -> null
+    }
+}

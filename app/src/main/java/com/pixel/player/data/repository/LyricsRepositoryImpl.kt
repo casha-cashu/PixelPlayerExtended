@@ -6,6 +6,8 @@ import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import com.kyant.taglib.TagLib
 import com.pixel.player.R
+import com.pixel.player.data.database.GeminiLyricsCacheEntity
+import com.pixel.player.data.database.GeminiLyricsDao
 import com.pixel.player.data.database.LyricsDao
 import com.pixel.player.data.database.LyricsEntity
 import com.pixel.player.data.database.LyricsLookupEntity
@@ -14,14 +16,23 @@ import com.pixel.player.data.database.rejects
 import com.pixel.player.data.media.AudioMetadataReader
 import com.pixel.player.data.model.EmbeddedLyricsFallbackPolicy
 import com.pixel.player.data.model.EmbeddedLyricsIssue
+import com.pixel.player.data.model.GeminiLyricItem
 import com.pixel.player.data.model.Lyrics
 import com.pixel.player.data.model.LyricsResolution
 import com.pixel.player.data.model.LyricsSourcePreference
 import com.pixel.player.data.model.OfflineLyrics
 import com.pixel.player.data.model.Song
 import com.pixel.player.data.model.SyncedLine
+import com.pixel.player.data.model.matchesTargetLanguageScript
+import com.pixel.player.data.model.requiresNonLatinTargetScript
+import com.pixel.player.data.model.resolveTargetLanguageCode
+import com.pixel.player.data.model.withoutTranslations
+import com.pixel.player.data.network.gemini.GeminiLyricsClient
+import com.pixel.player.data.network.gemini.GeminiTrackContext
+import com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient
 import com.pixel.player.data.network.lyrics.LrcLibApiService
 import com.pixel.player.data.network.lyrics.LrcLibResponse
+import java.security.MessageDigest
 import com.pixel.player.data.offline.CloudOfflineRepository
 import com.pixel.player.data.preferences.UserPreferencesRepository
 import com.pixel.player.utils.EmbeddedLyricsInspector
@@ -134,8 +145,16 @@ class LyricsRepositoryImpl @Inject constructor(
     private val lrcLibApiServiceProvider: dagger.Lazy<LrcLibApiService>,
     private val lyricsDao: LyricsDao,
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val cloudSongLyrics: CloudSongLyricsSource
+    private val cloudSongLyrics: CloudSongLyricsSource,
+    private val geminiLyricsClient: GeminiLyricsClient? = null,
+    private val geminiLyricsDao: GeminiLyricsDao? = null,
+    private val externalLyricsClient: ExternalLyricsProvidersClient? = null,
+    private val gson: com.google.gson.Gson? = null
 ) : LyricsRepository {
+
+    init {
+        runCatching { externalLyricsClient?.warmUpAppleToken() }
+    }
 
     private val lrcLibApiService: LrcLibApiService
         get() = lrcLibApiServiceProvider.get()
@@ -391,11 +410,15 @@ class LyricsRepositoryImpl @Inject constructor(
         embeddedFallback: EmbeddedLyricsFallbackPolicy
     ): LyricsResolution = withContext(Dispatchers.IO) {
         val lookup = LyricsLookup(song, store.lyrics(song.id), store.lookup(song.id), mayAskServer = true)
-        lookup.userChoice()?.let { return@withContext LyricsResolution.Found(it) }
+        lookup.userChoice()?.let {
+            return@withContext LyricsResolution.Found(applyCachedGeminiTranslation(song, it))
+        }
 
         val order = sourcePreference.lookupOrder
         for (source in order) {
-            lookup.find(source)?.let { return@withContext LyricsResolution.Found(it) }
+            lookup.find(source)?.let {
+                return@withContext LyricsResolution.Found(applyCachedGeminiTranslation(song, it))
+            }
             if (source != LyricsSource.ONLINE || lookup.hasUserChoice || !canSearchAutomatically(song, lookup.memory)) {
                 continue
             }
@@ -410,10 +433,10 @@ class LyricsRepositoryImpl @Inject constructor(
             }
             val timeoutMs = if (source == order.last()) ONLINE_LOOKUP_TIMEOUT_MS else ONLINE_FIRST_TIMEOUT_MS
             lookup.clean(searchAutomatically(song, lookup.memory, timeoutMs))
-                ?.let { return@withContext LyricsResolution.Found(it) }
+                ?.let { return@withContext LyricsResolution.Found(applyCachedGeminiTranslation(song, it)) }
         }
 
-        lookup.damaged?.let { LyricsResolution.Found(it) } ?: LyricsResolution.NotFound
+        lookup.damaged?.let { LyricsResolution.Found(applyCachedGeminiTranslation(song, it)) } ?: LyricsResolution.NotFound
     }
 
     override suspend fun findOfflineLyrics(
@@ -421,7 +444,9 @@ class LyricsRepositoryImpl @Inject constructor(
         sourcePreference: LyricsSourcePreference
     ): OfflineLyrics = withContext(Dispatchers.IO) {
         val lookup = LyricsLookup(song, store.lyrics(song.id), store.lookup(song.id), mayAskServer = false)
-        lookup.userChoice()?.let { return@withContext OfflineLyrics.Found(it, OfflineLyrics.Origin.SAVED) }
+        lookup.userChoice()?.let {
+            return@withContext OfflineLyrics.Found(applyCachedGeminiTranslation(song, it), OfflineLyrics.Origin.SAVED)
+        }
 
         for (source in sourcePreference.lookupOrder) {
             val lyrics = lookup.find(source)
@@ -431,7 +456,7 @@ class LyricsRepositoryImpl @Inject constructor(
                     LyricsSource.EMBEDDED -> OfflineLyrics.Origin.EMBEDDED
                     LyricsSource.LOCAL_FILE -> OfflineLyrics.Origin.LOCAL_FILE
                 }
-                return@withContext OfflineLyrics.Found(lyrics, origin)
+                return@withContext OfflineLyrics.Found(applyCachedGeminiTranslation(song, lyrics), origin)
             }
             // What ranks below an online search is no reason to skip it.
             if (source == LyricsSource.ONLINE) break
@@ -441,10 +466,11 @@ class LyricsRepositoryImpl @Inject constructor(
 
     override suspend fun currentLyrics(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         val lookup = LyricsLookup(song, store.lyrics(song.id), store.lookup(song.id), mayAskServer = false)
-        lookup.userChoice()
+        val raw = lookup.userChoice()
             ?: userPreferencesRepository.lyricsSourcePreferenceFlow.first().lookupOrder
                 .firstNotNullOfOrNull { lookup.find(it) }
             ?: lookup.damaged
+        raw?.let { applyCachedGeminiTranslation(song, it) }
     }
 
     /** One walk through a song's sources. Nothing in here goes to LRCLIB. */
@@ -552,12 +578,34 @@ class LyricsRepositoryImpl @Inject constructor(
     private suspend fun searchAutomatically(song: Song, memory: LyricsLookupEntity?, timeoutMs: Long): Lyrics? = try {
         val search = withTimeoutOrNull(timeoutMs) {
             val answers = RemoteAnswers()
-            suspend fun searchAs(named: Song): RemoteSearch<LyricsSearchResult> {
+            suspend fun searchAs(named: Song): RemoteSearch<LyricsSearchResult> = coroutineScope {
                 awaitRateLimit()
-                return searchInRounds(automaticSearchRounds(named), answers) { responses ->
+                val externalDeferred = async {
+                    runCatching {
+                        withTimeoutOrNull(minOf(timeoutMs, 5_000L)) {
+                            externalLyricsClient?.searchForSong(song = named, fastAutoMode = true)
+                        }.orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+                val lrclibSearch = searchInRounds(automaticSearchRounds(named), answers) { responses ->
                     rankRemoteLyricsMatches(named, responses, RemoteLyricsMatchMode.AUTOMATIC)
                         .firstNotNullOfOrNull { it.response.toSearchResult()?.takeUnless { found -> memory.rejects(found.rawLyrics) } }
                 }
+                val externalResponses = externalDeferred.await()
+                val bestExternal = rankRemoteLyricsMatches(named, externalResponses, RemoteLyricsMatchMode.AUTOMATIC)
+                    .firstNotNullOfOrNull { it.response.toSearchResult()?.takeUnless { found -> memory.rejects(found.rawLyrics) } }
+                val lrclibMatch = lrclibSearch.match
+                val winner = when {
+                    bestExternal != null && lrclibMatch == null -> bestExternal
+                    bestExternal != null && lrclibMatch != null &&
+                        bestExternal.record.hasWordSyncedContent && !lrclibMatch.record.hasWordSyncedContent -> bestExternal
+                    lrclibMatch != null -> lrclibMatch
+                    else -> null
+                }
+                RemoteSearch(
+                    match = winner,
+                    failure = if (winner != null) null else lrclibSearch.failure
+                )
             }
 
             var latest = searchAs(song)
@@ -707,7 +755,10 @@ class LyricsRepositoryImpl @Inject constructor(
 
     private fun LrcLibResponse.toSearchResult(): LyricsSearchResult? {
         val rawLyrics = preferredLyricsContent() ?: return null
-        val lyrics = LyricsUtils.parseLyrics(rawLyrics).copy(areFromRemote = true)
+        val lyrics = LyricsUtils.parseLyrics(rawLyrics).copy(
+            areFromRemote = true,
+            remoteProvider = providerName?.takeIf { it.isNotBlank() } ?: "LRCLIB"
+        )
         return if (lyrics.isValid()) LyricsSearchResult(this, lyrics, rawLyrics) else null
     }
 
@@ -1169,14 +1220,42 @@ class LyricsRepositoryImpl @Inject constructor(
                 ?: throw NoLyricsFoundException(query)
         }
 
-    /** The results for [song] under the artist it names, if any. */
-    private suspend fun searchForUser(song: Song, known: RemoteAnswers): List<LyricsSearchResult> {
+    /** The results for [song] under the artist it names, querying LRCLIB and external providers in parallel. */
+    private suspend fun searchForUser(song: Song, known: RemoteAnswers): List<LyricsSearchResult> = coroutineScope {
         val strategies = readingsToRequest(song)
             .flatMap { userSearchStrategies(it, artistIsKnown = !isUnknownArtist(song.artist)) }
-        return searchForUser(strategies, known) { responses ->
-            rankRemoteLyricsMatches(song, responses, RemoteLyricsMatchMode.CANDIDATE)
-                .mapNotNull { it.response.toSearchResult() }
+        val externalDeferred = async {
+            runCatching {
+                withTimeoutOrNull(ONLINE_FIRST_TIMEOUT_MS) {
+                    externalLyricsClient?.searchForSong(song = song, fastAutoMode = false)
+                }.orEmpty()
+            }.getOrDefault(emptyList())
         }
+        val lrclibResults = runCatching {
+            searchForUser(strategies, known) { responses ->
+                rankRemoteLyricsMatches(song, responses, RemoteLyricsMatchMode.CANDIDATE)
+                    .mapNotNull { it.response.toSearchResult() }
+            }
+        }
+        val externalResponses = externalDeferred.await()
+        val lrclibList = lrclibResults.getOrNull().orEmpty()
+        if (lrclibList.isEmpty() && externalResponses.isEmpty()) {
+            lrclibResults.exceptionOrNull()?.let { throw it }
+            return@coroutineScope emptyList()
+        }
+        val mergedResponses = (lrclibList.map { it.record } + externalResponses).distinctBy {
+            "${it.providerName.orEmpty()}:${it.id}:${it.rawContentFingerprint()}"
+        }
+        rankRemoteLyricsMatches(song, mergedResponses, RemoteLyricsMatchMode.CANDIDATE)
+            .mapNotNull { it.response.toSearchResult() }
+            .sortedWith(
+                compareByDescending<LyricsSearchResult> { it.record.hasWordSyncedContent }
+                    .thenByDescending { it.record.hasSyncedContent }
+                    .thenBy { providerSortPriority(it.record.providerName) }
+                    .thenBy { it.record.name.lowercase(Locale.ROOT) }
+                    .thenBy { it.record.artistName.lowercase(Locale.ROOT) }
+                    .thenBy { it.record.id }
+            )
     }
 
     /** The query and results of the first composer of [song] with any; null when none has. */
@@ -1230,10 +1309,38 @@ class LyricsRepositoryImpl @Inject constructor(
                 }
             }
 
-            query to searchForUser(strategies, RemoteAnswers()) { responses ->
-                responses.mapNotNull { it.toSearchResult() }
-                    .sortedByDescending { it.record.hasSyncedContent }
-            }.ifEmpty { throw NoLyricsFoundException(query) }
+            val merged = coroutineScope {
+                val externalDeferred = async {
+                    runCatching {
+                        withTimeoutOrNull(ONLINE_FIRST_TIMEOUT_MS) {
+                            externalLyricsClient?.searchByQuery(title = cleanTitle, artist = cleanArtist)
+                        }.orEmpty()
+                    }.getOrDefault(emptyList())
+                }
+                val lrclibResult = runCatching {
+                    searchForUser(strategies, RemoteAnswers()) { responses ->
+                        responses.mapNotNull { it.toSearchResult() }
+                    }
+                }
+                val externalResponses = externalDeferred.await()
+                val lrclibList = lrclibResult.getOrNull().orEmpty()
+                if (lrclibList.isEmpty() && externalResponses.isEmpty()) {
+                    lrclibResult.exceptionOrNull()?.let { throw it }
+                }
+                (lrclibList.map { it.record } + externalResponses)
+                    .distinctBy { "${it.providerName.orEmpty()}:${it.id}:${it.rawContentFingerprint()}" }
+                    .sortedWith(
+                        compareByDescending<LrcLibResponse> { it.hasWordSyncedContent }
+                            .thenByDescending { it.hasSyncedContent }
+                            .thenBy { providerSortPriority(it.providerName) }
+                            .thenBy { it.name.lowercase(Locale.ROOT) }
+                            .thenBy { it.artistName.lowercase(Locale.ROOT) }
+                            .thenBy { it.id }
+                    )
+                    .mapNotNull { it.toSearchResult() }
+            }
+
+            query to merged.ifEmpty { throw NoLyricsFoundException(query) }
         }
 
     /** The results of the first answer with any. Throws when LRCLIB failed to answer. */
@@ -1299,12 +1406,223 @@ class LyricsRepositoryImpl @Inject constructor(
 
     override suspend fun resetLyrics(songId: String): Unit = withContext(Dispatchers.IO) {
         store.reset(songId)
+        runCatching {
+            val prefix = geminiSongPrefix(songId)
+            geminiLyricsDao?.deleteCacheByPrefix("$prefix%")
+        }
         userPreferencesRepository.setLyricsSyncOffset(songId, 0)
     }
 
     override suspend fun resetAllLyrics(): Unit = withContext(Dispatchers.IO) {
         store.clear()
+        runCatching { geminiLyricsDao?.clearAll() }
         userPreferencesRepository.clearLyricsSyncOffsets()
+    }
+
+    private sealed class SyncedGeminiSlot {
+        abstract val lineIndex: Int
+        abstract val text: String
+
+        data class Main(override val lineIndex: Int, override val text: String) : SyncedGeminiSlot()
+        data class Background(override val lineIndex: Int, override val text: String) : SyncedGeminiSlot()
+    }
+
+    private fun extractSyncedGeminiSlots(synced: List<SyncedLine>): List<SyncedGeminiSlot> = buildList {
+        synced.forEachIndexed { index, line ->
+            if (line.line.isNotBlank()) add(SyncedGeminiSlot.Main(index, line.line))
+            val bg = line.background?.text
+            if (!bg.isNullOrBlank()) add(SyncedGeminiSlot.Background(index, bg))
+        }
+    }
+
+    private fun providerSortPriority(providerName: String?): Int = when (providerName?.lowercase(Locale.ROOT)) {
+        "apple music", "paxsenix" -> 0
+        "better lyrics" -> 1
+        "lyricsplus" -> 2
+        "binimum" -> 3
+        "lrcmux" -> 4
+        "lrclib", null, "" -> 5
+        else -> 6
+    }
+
+    private fun sha256Hex(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun geminiSongPrefix(songId: String): String = "gemini_${sha256Hex(songId)}_"
+
+    private fun geminiTrackKey(songId: String, targetLanguage: String): String {
+        val langKey = resolveTargetLanguageCode(targetLanguage) ?: targetLanguage.trim().lowercase(Locale.ROOT)
+        return "${geminiSongPrefix(songId)}${sha256Hex("lang:$langKey")}_v2"
+    }
+
+    private suspend fun resolveGeminiTargetLanguage(explicit: String): String {
+        if (explicit.isNotBlank()) return explicit.trim()
+        val stored = userPreferencesRepository.geminiTargetLanguageFlow.first()
+        if (stored.isNotBlank()) return stored
+        return Locale.getDefault().displayLanguage.ifBlank { Locale.getDefault().language.ifBlank { "English" } }
+    }
+
+    override suspend fun applyCachedGeminiTranslation(song: Song, lyrics: Lyrics): Lyrics =
+        withContext(Dispatchers.IO) {
+            val dao = geminiLyricsDao ?: return@withContext lyrics
+            val g = gson ?: return@withContext lyrics
+            val songId = song.id.ifBlank { song.contentUriString.ifBlank { song.path } }
+            val targetLanguage = resolveGeminiTargetLanguage("")
+            val lines = if (!lyrics.synced.isNullOrEmpty()) {
+                extractSyncedGeminiSlots(lyrics.synced).map { it.text }
+            } else {
+                lyrics.plain.orEmpty().map { it.substringBefore('\n') }
+            }
+            if (lines.isEmpty() || lines.all { it.isBlank() }) return@withContext lyrics
+            val textHash = sha256Hex(lines.joinToString("\n"))
+            val cached = dao.getCache(geminiTrackKey(songId, targetLanguage))
+                ?: dao.findCacheByPrefixAndHash("${geminiSongPrefix(songId)}%", textHash)
+                ?: return@withContext lyrics
+            if (cached.originalTextHash != textHash) return@withContext lyrics
+            val items: List<GeminiLyricItem> = runCatching {
+                val type = object : com.google.gson.reflect.TypeToken<List<GeminiLyricItem>>() {}.type
+                g.fromJson<List<GeminiLyricItem>>(cached.structuredJson, type)
+            }.getOrNull() ?: return@withContext lyrics
+            if (items.size != lines.size) return@withContext lyrics
+            mergeGeminiTranslations(lyrics, items)
+        }
+
+    override suspend fun enrichLyricsWithGeminiResult(
+        song: Song,
+        lyrics: Lyrics,
+        targetLanguage: String,
+        forceRefresh: Boolean
+    ): Result<Lyrics> = withContext(Dispatchers.IO) {
+        val client = geminiLyricsClient ?: return@withContext Result.failure(IllegalStateException("Gemini client unavailable"))
+        val dao = geminiLyricsDao ?: return@withContext Result.failure(IllegalStateException("Gemini cache unavailable"))
+        val g = gson ?: return@withContext Result.failure(IllegalStateException("Gson unavailable"))
+        val apiKey = userPreferencesRepository.geminiApiKeyFlow.first()?.trim().orEmpty()
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException(context.getString(R.string.gemini_api_key_missing)))
+        }
+        val resolvedLang = resolveGeminiTargetLanguage(targetLanguage)
+        val model = userPreferencesRepository.geminiModelFlow.first()
+        val sendAudio = userPreferencesRepository.geminiLyricsSendAudioFlow.first()
+        val useGoogleSearch = userPreferencesRepository.geminiLyricsGoogleSearchFlow.first()
+        val thinkingLevel = userPreferencesRepository.geminiLyricsThinkingLevelFlow.first()
+        val songId = song.id.ifBlank { song.contentUriString.ifBlank { song.path } }
+
+        val lines = if (!lyrics.synced.isNullOrEmpty()) {
+            extractSyncedGeminiSlots(lyrics.synced).map { it.text }
+        } else {
+            lyrics.plain.orEmpty().map { it.substringBefore('\n') }
+        }
+        if (lines.isEmpty() || lines.all { it.isBlank() }) return@withContext Result.success(lyrics)
+
+        val textHash = sha256Hex(lines.joinToString("\n"))
+        val cacheKey = geminiTrackKey(songId, resolvedLang)
+        if (!forceRefresh) {
+            val cached = dao.getCache(cacheKey)
+                ?: dao.findCacheByPrefixAndHash("${geminiSongPrefix(songId)}%", textHash)
+            if (cached != null && cached.originalTextHash == textHash) {
+                val items: List<GeminiLyricItem>? = runCatching {
+                    val type = object : com.google.gson.reflect.TypeToken<List<GeminiLyricItem>>() {}.type
+                    g.fromJson<List<GeminiLyricItem>>(cached.structuredJson, type)
+                }.getOrNull()
+                if (items != null && hasUsableGeminiTranslations(lines, items, resolvedLang)) {
+                    return@withContext Result.success(mergeGeminiTranslations(lyrics, items))
+                }
+            }
+        }
+
+        val trackContext = GeminiTrackContext(
+            title = song.title,
+            artist = song.displayArtist,
+            album = song.album,
+            audioFilePath = song.path.takeIf { it.isNotBlank() },
+            mimeType = song.mimeType
+        )
+        client.translateAndRomanize(
+            lines = lines,
+            apiKey = apiKey,
+            targetLanguage = resolvedLang,
+            preferredModel = model,
+            trackContext = trackContext,
+            sendAudio = sendAudio,
+            useGoogleSearch = useGoogleSearch,
+            thinkingLevel = thinkingLevel
+        ).mapCatching { items ->
+            if (!hasUsableGeminiTranslations(lines, items, resolvedLang)) {
+                throw IllegalStateException(context.getString(R.string.gemini_translation_failed))
+            }
+            dao.insertCache(
+                GeminiLyricsCacheEntity(
+                    trackKey = cacheKey,
+                    originalTextHash = textHash,
+                    structuredJson = g.toJson(items)
+                )
+            )
+            mergeGeminiTranslations(lyrics, items)
+        }
+    }
+
+    override suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics =
+        withContext(Dispatchers.IO) {
+            val songId = song.id.ifBlank { song.contentUriString.ifBlank { song.path } }
+            runCatching { geminiLyricsDao?.deleteCacheByPrefix("${geminiSongPrefix(songId)}%") }
+            currentLyrics.withoutTranslations()
+        }
+
+    private fun hasUsableGeminiTranslations(
+        sourceLines: List<String>,
+        items: List<GeminiLyricItem>,
+        targetLanguage: String
+    ): Boolean {
+        if (items.size != sourceLines.size) return false
+        val pairs = sourceLines.zip(items).filter { (src, _) -> src.isNotBlank() }
+        if (pairs.isEmpty()) return false
+        val langCode = resolveTargetLanguageCode(targetLanguage)
+        val srcLines = pairs.map { it.first }
+        val translated = pairs.mapNotNull { (src, item) ->
+            item.translated?.trim()?.takeIf { it.isNotBlank() && !it.equals(src.trim(), ignoreCase = true) }
+        }
+        if (requiresNonLatinTargetScript(langCode) && !matchesTargetLanguageScript(srcLines, langCode)) {
+            return translated.isNotEmpty() && matchesTargetLanguageScript(translated, langCode)
+        }
+        return translated.isNotEmpty()
+    }
+
+    /** Merges ONLY Gemini translations onto [lyrics], preserving local `MultiLangRomanizer` readings. */
+    private fun mergeGeminiTranslations(lyrics: Lyrics, items: List<GeminiLyricItem>): Lyrics {
+        val synced = lyrics.synced
+        if (!synced.isNullOrEmpty()) {
+            val slots = extractSyncedGeminiSlots(synced)
+            if (slots.size != items.size) return lyrics
+            val mutable = synced.toMutableList()
+            slots.forEachIndexed { idx, slot ->
+                val tr = items[idx].translated?.trim()?.takeIf { it.isNotBlank() && !it.equals(slot.text.trim(), ignoreCase = true) }
+                when (slot) {
+                    is SyncedGeminiSlot.Main -> {
+                        val existing = mutable[slot.lineIndex]
+                        mutable[slot.lineIndex] = existing.copy(translation = tr)
+                    }
+                    is SyncedGeminiSlot.Background -> {
+                        val existing = mutable[slot.lineIndex]
+                        existing.background?.let { bg ->
+                            mutable[slot.lineIndex] = existing.copy(background = bg.copy(translation = tr))
+                        }
+                    }
+                }
+            }
+            return lyrics.copy(synced = mutable, isAiTranslated = true)
+        }
+        val plain = lyrics.plain
+        if (!plain.isNullOrEmpty() && plain.size == items.size) {
+            val merged = plain.mapIndexed { idx, raw ->
+                val orig = raw.substringBefore('\n')
+                val tr = items[idx].translated?.trim()?.takeIf { it.isNotBlank() && !it.equals(orig.trim(), ignoreCase = true) }
+                if (tr != null) "$orig\n$tr" else orig
+            }
+            return lyrics.copy(plain = merged, isAiTranslated = true)
+        }
+        return lyrics
     }
 
     override suspend fun scanAndAssignLocalLrcFiles(

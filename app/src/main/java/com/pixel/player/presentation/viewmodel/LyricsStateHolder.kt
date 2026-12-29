@@ -97,6 +97,9 @@ class LyricsStateHolder @Inject constructor(
     )
     val messageEvents = _messageEvents.asSharedFlow()
 
+    private val _isTranslatingWithGemini = MutableStateFlow(false)
+    val isTranslatingWithGemini: StateFlow<Boolean> = _isTranslatingWithGemini.asStateFlow()
+
     /**
      * Initialize with coroutine scope and callback from ViewModel.
      */
@@ -418,6 +421,42 @@ class LyricsStateHolder @Inject constructor(
         scope?.launch {
             musicRepository.resetAllLyrics()
             currentSongId?.let { onLyricsReset(it) }
+        }
+    }
+
+    fun translateWithGemini(song: Song, lyrics: Lyrics, forceRefresh: Boolean = false) {
+        if (_isTranslatingWithGemini.value) return
+        scope?.launch {
+            _isTranslatingWithGemini.value = true
+            try {
+                val result = musicRepository.enrichLyricsWithGeminiResult(
+                    song = song,
+                    lyrics = lyrics,
+                    forceRefresh = forceRefresh
+                )
+                result.onSuccess { translated ->
+                    if (currentSongId == song.id) {
+                        _songUpdates.emit(song to translated)
+                    }
+                    _messageEvents.emit(context.getString(R.string.gemini_translation_success))
+                }.onFailure { error ->
+                    _messageEvents.emit(
+                        error.message ?: context.getString(R.string.gemini_translation_failed)
+                    )
+                }
+            } finally {
+                _isTranslatingWithGemini.value = false
+            }
+        }
+    }
+
+    fun clearGeminiTranslation(song: Song, lyrics: Lyrics) {
+        scope?.launch {
+            val stripped = musicRepository.clearGeminiTranslation(song, lyrics)
+            if (currentSongId == song.id) {
+                _songUpdates.emit(song to stripped)
+            }
+            _messageEvents.emit(context.getString(R.string.gemini_translation_cleared))
         }
     }
 

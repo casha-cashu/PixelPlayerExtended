@@ -731,6 +731,21 @@ class PlayerViewModel @Inject constructor(
     val playCount: StateFlow<Float> = sleepTimerStateHolder.playCount
 
     val lyricsSearchUiState: StateFlow<LyricsSearchUiState> = lyricsStateHolder.searchUiState
+    val isTranslatingWithGemini: StateFlow<Boolean> = lyricsStateHolder.isTranslatingWithGemini
+
+    fun translateCurrentLyricsWithGemini(forceRefresh: Boolean = false) {
+        val state = playbackStateHolder.stablePlayerState.value
+        val song = state.currentSong ?: return
+        val lyrics = state.lyrics ?: return
+        lyricsStateHolder.translateWithGemini(song, lyrics, forceRefresh = forceRefresh)
+    }
+
+    fun clearCurrentLyricsTranslation() {
+        val state = playbackStateHolder.stablePlayerState.value
+        val song = state.currentSong ?: return
+        val lyrics = state.lyrics ?: return
+        lyricsStateHolder.clearGeminiTranslation(song, lyrics)
+    }
 
     /** Non-null while the user is being asked what to do about a song's unreadable embedded lyrics. */
     val embeddedLyricsIssue: StateFlow<com.pixel.player.data.model.EmbeddedLyricsIssue?> =

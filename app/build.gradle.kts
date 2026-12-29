@@ -47,12 +47,11 @@ android {
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
-    ndkVersion = "27.2.12479018"
+    ndkVersion = "30.0.16138531"
 
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
         }
     }
 
@@ -97,11 +96,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.pixel.player"
+        applicationId = "com.cashacashu.pixelplayer.extended"
         minSdk = 30
         targetSdk = 37
-        versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toInt() ?: 1
-        versionName = (project.findProperty("APP_VERSION_NAME") as? String) ?: "1.0.0"
+        versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toInt() ?: 11
+        versionName = (project.findProperty("APP_VERSION_NAME") as? String) ?: "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -123,8 +122,10 @@ android {
         }
 
         release {
-            if (hasReleaseSigningConfig) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseSigningConfig) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -152,6 +153,8 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        disable += "MissingTranslation"
+        abortOnError = false
     }
 
     splits {

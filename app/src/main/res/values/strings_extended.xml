@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gemini AI Translation -->
+    <string name="gemini_api_key_missing">Set a Gemini API key in Lyrics settings first</string>
+    <string name="gemini_translation_failed">Could not generate a translation</string>
+    <string name="gemini_translation_success">Translation ready</string>
+    <string name="gemini_translation_cleared">Translation removed</string>
+    <string name="gemini_translating">Translating…</string>
+    <string name="lyrics_more_translate_ai">Translate with Gemini AI</string>
+    <string name="lyrics_more_regenerate_translation">Regenerate translation</string>
+    <string name="lyrics_more_delete_translation">Delete translation only</string>
+
+    <string name="settings_gemini_section_title">AI Translation (Gemini)</string>
+    <string name="settings_gemini_api_key_title">Gemini API key</string>
+    <string name="settings_gemini_api_key_unset">Not set — tap to enter your key</string>
+    <string name="settings_gemini_api_key_set">Configured (tap to edit or clear)</string>
+    <string name="settings_gemini_api_key_hint">Paste API key</string>
+    <string name="settings_gemini_model_title">Model</string>
+    <string name="settings_gemini_model_subtitle">Choose which Gemini model translates lyrics</string>
+    <string name="settings_gemini_thinking_title">Reasoning level</string>
+    <string name="settings_gemini_thinking_subtitle">Higher reasoning improves nuance but takes longer</string>
+    <string name="settings_gemini_thinking_minimal">Minimal (fastest)</string>
+    <string name="settings_gemini_thinking_low">Low</string>
+    <string name="settings_gemini_thinking_medium">Medium</string>
+    <string name="settings_gemini_thinking_high">High</string>
+    <string name="settings_gemini_language_title">Target language</string>
+    <string name="settings_gemini_language_device">Device language</string>
+    <string name="settings_gemini_language_hint">e.g. Russian, English, Japanese</string>
+    <string name="settings_gemini_google_search_title">Use Google Search grounding</string>
+    <string name="settings_gemini_google_search_subtitle">Helps AI understand song context (falls back automatically on 429)</string>
+    <string name="settings_gemini_send_audio_title">Send track audio for context</string>
+    <string name="settings_gemini_send_audio_subtitle">Uploads local audio so Gemini hears delivery and phrasing (slower, uses more data)</string>
+
+    <!-- Manual lyrics search & visualizer settings -->
+    <string name="lyrics_edit_search_query">Search other lyrics</string>
+    <string name="lyrics_search_title_hint">Song title</string>
+    <string name="lyrics_search_artist_hint">Artist (optional)</string>
+    <string name="cd_visualizer_settings">Visualizer settings</string>
+</resources>

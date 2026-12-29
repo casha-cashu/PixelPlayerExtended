@@ -1096,6 +1096,51 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    val geminiApiKey: StateFlow<String?> = userPreferencesRepository.geminiApiKeyFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val geminiModel: StateFlow<String> = userPreferencesRepository.geminiModelFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.pixel.player.data.network.gemini.GeminiLyricsClient.DEFAULT_MODEL
+        )
+    val geminiThinkingLevel: StateFlow<String> = userPreferencesRepository.geminiLyricsThinkingLevelFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            com.pixel.player.data.network.gemini.GeminiThinkingLevel.DEFAULT
+        )
+    val geminiTargetLanguage: StateFlow<String> = userPreferencesRepository.geminiTargetLanguageFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+    val geminiGoogleSearchEnabled: StateFlow<Boolean> = userPreferencesRepository.geminiLyricsGoogleSearchFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val geminiSendAudioEnabled: StateFlow<Boolean> = userPreferencesRepository.geminiLyricsSendAudioFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    fun setGeminiApiKey(apiKey: String) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiApiKey(apiKey) }
+    }
+
+    fun setGeminiModel(model: String) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiModel(model) }
+    }
+
+    fun setGeminiThinkingLevel(level: String) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiLyricsThinkingLevel(level) }
+    }
+
+    fun setGeminiTargetLanguage(language: String) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiTargetLanguage(language) }
+    }
+
+    fun setGeminiGoogleSearchEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiLyricsGoogleSearch(enabled) }
+    }
+
+    fun setGeminiSendAudioEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setGeminiLyricsSendAudio(enabled) }
+    }
+
     fun setExternalArtistImagesEnabled(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setExternalArtistImagesEnabled(enabled)

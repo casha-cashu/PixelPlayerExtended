@@ -507,7 +507,8 @@ fun AppNavigation(
                 ScreenWrapper(navController = navController, playerViewModel = playerViewModel, animatedVisibilityScope = this) {
                     VisualizerScreen(
                         onBackClick = { navController.popBackStackFrom(entry) },
-                        playerViewModel = playerViewModel
+                        playerViewModel = playerViewModel,
+                        onSettingsClick = { navController.navigateSafely(Screen.VisualizerSettings.route) }
                     )
                 }
             }

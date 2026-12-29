@@ -982,6 +982,19 @@ class MusicRepositoryImpl @Inject constructor(
         lyricsRepository.resetAllLyrics()
     }
 
+    override suspend fun enrichLyricsWithGeminiResult(
+        song: Song,
+        lyrics: Lyrics,
+        targetLanguage: String,
+        forceRefresh: Boolean
+    ): Result<Lyrics> {
+        return lyricsRepository.enrichLyricsWithGeminiResult(song, lyrics, targetLanguage, forceRefresh)
+    }
+
+    override suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics {
+        return lyricsRepository.clearGeminiTranslation(song, currentLyrics)
+    }
+
     override fun getMusicFolders(storageFilter: StorageFilter): Flow<List<MusicFolder>> {
         return combine(
             musicDao.getFolderSongs(filterMode = storageFilter.toFilterMode()).distinctUntilChanged(),

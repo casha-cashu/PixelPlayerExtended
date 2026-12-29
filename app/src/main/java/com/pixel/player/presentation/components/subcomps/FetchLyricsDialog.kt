@@ -82,6 +82,7 @@ fun FetchLyricsDialog(
     if (uiState is LyricsSearchUiState.Success) return
 
     var forcePickResults by rememberSaveable { mutableStateOf(false) }
+    var showManualSearch by rememberSaveable(uiState is LyricsSearchUiState.Idle) { mutableStateOf(false) }
     // Kept here because the form leaves the dialog while its search runs.
     var manualTitle by rememberSaveable(currentSong?.id) { mutableStateOf(currentSong?.title.orEmpty()) }
     var manualArtist by rememberSaveable(currentSong?.id) {
@@ -111,28 +112,44 @@ fun FetchLyricsDialog(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                when (uiState) {
-                    LyricsSearchUiState.Idle -> {
+                when {
+                    showManualSearch && (uiState is LyricsSearchUiState.Idle || uiState is LyricsSearchUiState.PickResult) -> {
+                        NotFoundContent(
+                            title = manualTitle,
+                            onTitleChange = { manualTitle = it },
+                            artist = manualArtist,
+                            onArtistChange = { manualArtist = it },
+                            composers = kotlinx.collections.immutable.persistentListOf(),
+                            onManualSearch = {
+                                showManualSearch = false
+                                onManualSearch(manualTitle, manualArtist.ifBlank { null })
+                            },
+                            onCancel = { showManualSearch = false }
+                        )
+                    }
+                    uiState is LyricsSearchUiState.Idle -> {
                         IdleContent(
                             currentSong = currentSong,
                             forcePickResults = forcePickResults,
                             onToggleForcePickResults = { forcePickResults = it },
                             onSearch = { onConfirm(forcePickResults) },
+                            onEditQuery = { showManualSearch = true },
                             onImport = onImport,
                             onCancel = onDismiss
                         )
                     }
-                    LyricsSearchUiState.Loading -> {
+                    uiState is LyricsSearchUiState.Loading -> {
                         LoadingContent()
                     }
-                    is LyricsSearchUiState.PickResult -> {
+                    uiState is LyricsSearchUiState.PickResult -> {
                         PickResultContent(
                             results = uiState.results,
                             onPickResult = onPickResult,
+                            onEditQuery = { showManualSearch = true },
                             onCancel = onDismiss
                         )
                     }
-                    is LyricsSearchUiState.NotFound -> {
+                    uiState is LyricsSearchUiState.NotFound -> {
                         NotFoundContent(
                             title = manualTitle,
                             onTitleChange = { manualTitle = it },
@@ -143,7 +160,7 @@ fun FetchLyricsDialog(
                             onCancel = onDismiss
                         )
                     }
-                    is LyricsSearchUiState.Error -> {
+                    uiState is LyricsSearchUiState.Error -> {
                         ErrorContent(
                             message = uiState.message,
                             onDismiss = onDismiss
@@ -164,6 +181,7 @@ private fun IdleContent(
     forcePickResults: Boolean,
     onToggleForcePickResults: (Boolean) -> Unit,
     onSearch: () -> Unit,
+    onEditQuery: () -> Unit,
     onImport: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -292,6 +310,14 @@ private fun IdleContent(
         }
 
         TextButton(
+            onClick = onEditQuery,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Text(stringResource(R.string.lyrics_edit_search_query), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        TextButton(
             onClick = onCancel,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(18.dp)
@@ -323,6 +349,7 @@ private fun LoadingContent() {
 private fun ColumnScope.PickResultContent(
     results: ImmutableList<LyricsSearchResult>,
     onPickResult: (LyricsSearchResult) -> Unit,
+    onEditQuery: () -> Unit,
     onCancel: () -> Unit
 ) {
     Text(
@@ -339,7 +366,11 @@ private fun ColumnScope.PickResultContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp)
     ) {
-        items(results, key = { it.record.id }, contentType = { "lyrics_result" }) { result ->
+        items(
+            results,
+            key = { "${it.lyrics.remoteProvider.orEmpty()}:${it.record.id}:${it.rawLyrics.hashCode()}" },
+            contentType = { "lyrics_result" }
+        ) { result ->
             ResultItemCard(result = result, onClick = { onPickResult(result) })
         }
 
@@ -353,7 +384,14 @@ private fun ColumnScope.PickResultContent(
         }
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(12.dp))
+
+    TextButton(
+        onClick = onEditQuery,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(R.string.lyrics_edit_search_query), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 
     TextButton(
         onClick = onCancel,
@@ -403,31 +441,47 @@ private fun ResultItemCard(
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = result.record.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (hasSyncedLyrics) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ) {
-                            Text(
-                                text = stringResource(R.string.lyrics_synced_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                Text(
+                    text = result.record.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val providerLabel = result.lyrics.remoteProvider?.takeIf { it.isNotBlank() }
+                if (hasSyncedLyrics || providerLabel != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (hasSyncedLyrics) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.lyrics_synced_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (providerLabel != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ) {
+                                Text(
+                                    text = providerLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }

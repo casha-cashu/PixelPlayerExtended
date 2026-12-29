@@ -25,6 +25,9 @@ import com.pixel.player.data.database.LyricsDao
 import com.pixel.player.data.database.LocalPlaylistDao
 import com.pixel.player.data.database.ListenBrainzDao
 import com.pixel.player.data.database.AudioBookmarkDao
+import com.pixel.player.data.database.GeminiLyricsDao
+import com.pixel.player.data.database.MIGRATION_8_9
+import com.pixel.player.data.database.MIGRATION_9_10
 import com.pixel.player.data.database.MusicDao
 import com.pixel.player.data.database.OfflineTrackDao
 import com.pixel.player.data.database.PixelPlayerDatabase
@@ -140,6 +143,7 @@ object AppModule {
             "pixelplayer_database"
         )
             .addCallback(PixelPlayerDatabase.createRuntimeArtifactsCallback())
+            .addMigrations(MIGRATION_8_9, MIGRATION_9_10)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
 
         if (BuildConfig.DEBUG) {
@@ -233,6 +237,12 @@ object AppModule {
         return database.playbackEventDao()
     }
 
+    @Singleton
+    @Provides
+    fun provideGeminiLyricsDao(database: PixelPlayerDatabase): GeminiLyricsDao {
+        return database.geminiLyricsDao()
+    }
+
     @Provides
     @Singleton
     fun provideImageLoader(
@@ -290,14 +300,22 @@ object AppModule {
         lrcLibApiService: dagger.Lazy<LrcLibApiService>,
         lyricsDao: LyricsDao,
         userPreferencesRepository: UserPreferencesRepository,
-        cloudSongLyrics: CloudSongLyricsSource
+        cloudSongLyrics: CloudSongLyricsSource,
+        geminiLyricsClient: com.pixel.player.data.network.gemini.GeminiLyricsClient,
+        geminiLyricsDao: GeminiLyricsDao,
+        externalLyricsClient: com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient,
+        gson: com.google.gson.Gson
     ): LyricsRepository {
         return LyricsRepositoryImpl(
             context = context,
             lrcLibApiServiceProvider = lrcLibApiService,
             lyricsDao = lyricsDao,
             userPreferencesRepository = userPreferencesRepository,
-            cloudSongLyrics = cloudSongLyrics
+            cloudSongLyrics = cloudSongLyrics,
+            geminiLyricsClient = geminiLyricsClient,
+            geminiLyricsDao = geminiLyricsDao,
+            externalLyricsClient = externalLyricsClient,
+            gson = gson
         )
     }
 
@@ -426,7 +444,7 @@ object AppModule {
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 val requestWithUserAgent = originalRequest.newBuilder()
-                    .header("User-Agent", "PixelPlayer/1.0 (Android; Music Player)")
+                    .header("User-Agent", "PixelPlayerExtended/${BuildConfig.VERSION_NAME} (Android; Music Player)")
                     .build()
                 chain.proceed(requestWithUserAgent)
             }
@@ -486,7 +504,7 @@ object AppModule {
             .addInterceptor { chain ->
                 val originalRequest = chain.request()
                 val requestWithHeaders = originalRequest.newBuilder()
-                    .header("User-Agent", "PixelPlayer/1.0 (Android; Music Player)")
+                    .header("User-Agent", "PixelPlayerExtended/${BuildConfig.VERSION_NAME} (Android; Music Player)")
                     .header("Accept", "application/json")
                     .build()
                 chain.proceed(requestWithHeaders)

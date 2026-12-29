@@ -32,9 +32,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HiddenArtistEntity::class,
         SongIdMoveEntity::class,
         ExcludedFolderEntity::class,
-        LyricsLookupEntity::class
+        LyricsLookupEntity::class,
+        GeminiLyricsCacheEntity::class
     ],
-    version = 1,
+    version = 10,
     exportSchema = true
 )
 abstract class PixelPlayerDatabase : RoomDatabase() {
@@ -53,6 +54,7 @@ abstract class PixelPlayerDatabase : RoomDatabase() {
     abstract fun offlineTrackDao(): OfflineTrackDao
     abstract fun playbackEventDao(): PlaybackEventDao
     abstract fun localSongDao(): LocalSongDao
+    abstract fun geminiLyricsDao(): GeminiLyricsDao
 
     companion object {
         fun installFavoriteSyncTriggers(db: SupportSQLiteDatabase) {

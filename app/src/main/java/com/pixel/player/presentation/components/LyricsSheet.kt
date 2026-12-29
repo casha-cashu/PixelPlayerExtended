@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.os.Build
 import android.os.SystemClock
 import com.pixel.player.data.model.Song
+import com.pixel.player.data.model.hasDisplayableTranslation
 import com.pixel.player.data.model.Lyrics
 import com.pixel.player.R
 import com.pixel.player.presentation.utils.ScreenAwakeCoordinator
@@ -336,7 +337,7 @@ private data class ShownLyrics(
     val listState: LazyListState
 )
 
-private fun Lyrics.isTranslated(): Boolean = synced?.any { !it.translation.isNullOrBlank() } == true
+private fun Lyrics.isTranslated(): Boolean = hasDisplayableTranslation()
 
 /** On wide windows the lyrics and the controls below them stay centered, at most this wide. */
 private val LyricsColumnMaxWidth = 720.dp
@@ -383,7 +384,11 @@ fun LyricsSheet(
     swipeThreshold: Dp = 100.dp,
     highlightOffsetDp: Dp = 32.dp,
     autoscrollAnimationSpec: AnimationSpec<Float>? = null,
-    currentSongPlaybackSpeedFlow: StateFlow<Float?>? = null
+    currentSongPlaybackSpeedFlow: StateFlow<Float?>? = null,
+    isTranslatingWithGemini: Boolean = false,
+    onTranslateWithGemini: (() -> Unit)? = null,
+    onRegenerateTranslation: (() -> Unit)? = null,
+    onDeleteTranslation: (() -> Unit)? = null
 ) {
     // 0 is fully open. One value for the opening and the back gesture, so the gesture stops the other.
     val backProgress = remember { Animatable(1f) }
@@ -1290,6 +1295,10 @@ fun LyricsSheet(
                         resetImmersiveTimer()
                         onFavoriteToggle()
                     },
+                    isTranslatingWithGemini = isTranslatingWithGemini,
+                    onTranslateWithGemini = onTranslateWithGemini,
+                    onRegenerateTranslation = onRegenerateTranslation,
+                    onDeleteTranslation = onDeleteTranslation,
                 )
             }
         }
@@ -1704,7 +1713,7 @@ internal fun LyricLineRow(
     // skipping animateColorAsState avoids recomposing SyncedWordFlow across every line transition.
     val needsAnimatedLineColor = wordClusters.isNullOrEmpty() ||
         (showRomanization && !line.romanization.isNullOrBlank()) ||
-        (showTranslation && !line.translation.isNullOrBlank()) ||
+        (showTranslation && (!line.translation.isNullOrBlank() || !line.background?.translation.isNullOrBlank())) ||
         (backgroundClusters.isNullOrEmpty() && backgroundText.isNotBlank())
     val targetLineColor = if (isCurrentLine) accentColor else unhighlightedColor
     // Read while drawing, so a line that takes over does not recompose with every frame of the fade.
@@ -1903,6 +1912,21 @@ internal fun LyricLineRow(
                 style = secondaryStyle,
                 fade = secondaryFade,
                 color = lineColor,
+                lyricsAlignment = lyricsAlignment,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        val bgTranslation = background?.translation?.takeIf { showTranslation && !it.isNullOrBlank() }
+        if (bgTranslation != null) {
+            LyricLookText(
+                text = bgTranslation,
+                style = secondaryStyle,
+                fade = backgroundFade,
+                color = {
+                    val color = lineColorState.value
+                    color.copy(alpha = color.alpha * BACKGROUND_VOCALS_HIGHLIGHT_ALPHA)
+                },
                 lyricsAlignment = lyricsAlignment,
                 modifier = Modifier.padding(top = 2.dp)
             )

@@ -345,6 +345,13 @@ class UserPreferencesRepository(
         val AUTO_SCAN_LRC_FILES = booleanPreferencesKey("auto_scan_lrc_files")
         val EXTERNAL_LYRICS_ENABLED = booleanPreferencesKey("external_lyrics_enabled")
         val EXTERNAL_ARTIST_IMAGES_ENABLED = booleanPreferencesKey("external_artist_images_enabled")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
+        val GEMINI_LYRICS_ENABLED = booleanPreferencesKey("gemini_lyrics_enabled")
+        val GEMINI_MODEL = stringPreferencesKey("gemini_model")
+        val GEMINI_LYRICS_SEND_AUDIO = booleanPreferencesKey("gemini_lyrics_send_audio")
+        val GEMINI_LYRICS_GOOGLE_SEARCH = booleanPreferencesKey("gemini_lyrics_google_search")
+        val GEMINI_LYRICS_THINKING_LEVEL = stringPreferencesKey("gemini_lyrics_thinking_level")
+        val GEMINI_TARGET_LANGUAGE = stringPreferencesKey("gemini_target_language")
 
         val ALBUM_ART_QUALITY = stringPreferencesKey("album_art_quality")
         val ALBUM_ART_CACHE_LIMIT_MB = intPreferencesKey("album_art_cache_limit_mb")
@@ -1393,6 +1400,102 @@ class UserPreferencesRepository(
     suspend fun setSkipSilenceEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.SKIP_SILENCE_ENABLED] = enabled
+        }
+    }
+
+    val geminiApiKeyFlow: Flow<String?> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.GEMINI_API_KEY]
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiApiKey(apiKey: String) {
+        dataStore.edit { preferences ->
+            if (apiKey.isBlank()) {
+                preferences.remove(PreferencesKeys.GEMINI_API_KEY)
+            } else {
+                preferences[PreferencesKeys.GEMINI_API_KEY] = apiKey.trim()
+            }
+        }
+    }
+
+    val geminiLyricsEnabledFlow: Flow<Boolean> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_ENABLED] ?: false
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiLyricsEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_ENABLED] = enabled
+        }
+    }
+
+    val geminiModelFlow: Flow<String> =
+        dataStore.data.map { preferences ->
+            com.pixel.player.data.network.gemini.GeminiLyricsClient.normalizeModelName(
+                preferences[PreferencesKeys.GEMINI_MODEL]
+            )
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiModel(model: String) {
+        dataStore.edit { preferences ->
+            val trimmed = model.trim()
+            if (trimmed.isEmpty()) {
+                preferences.remove(PreferencesKeys.GEMINI_MODEL)
+            } else {
+                preferences[PreferencesKeys.GEMINI_MODEL] = trimmed
+            }
+        }
+    }
+
+    val geminiLyricsSendAudioFlow: Flow<Boolean> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_SEND_AUDIO] ?: false
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiLyricsSendAudio(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_SEND_AUDIO] = enabled
+        }
+    }
+
+    val geminiLyricsGoogleSearchFlow: Flow<Boolean> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_GOOGLE_SEARCH] ?: false
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiLyricsGoogleSearch(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_GOOGLE_SEARCH] = enabled
+        }
+    }
+
+    val geminiLyricsThinkingLevelFlow: Flow<String> =
+        dataStore.data.map { preferences ->
+            com.pixel.player.data.network.gemini.GeminiThinkingLevel.normalize(
+                preferences[PreferencesKeys.GEMINI_LYRICS_THINKING_LEVEL]
+            )
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiLyricsThinkingLevel(level: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.GEMINI_LYRICS_THINKING_LEVEL] =
+                com.pixel.player.data.network.gemini.GeminiThinkingLevel.normalize(level)
+        }
+    }
+
+    val geminiTargetLanguageFlow: Flow<String> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.GEMINI_TARGET_LANGUAGE].orEmpty()
+        }.distinctUntilChanged()
+
+    suspend fun setGeminiTargetLanguage(language: String) {
+        dataStore.edit { preferences ->
+            val trimmed = language.trim()
+            if (trimmed.isEmpty()) {
+                preferences.remove(PreferencesKeys.GEMINI_TARGET_LANGUAGE)
+            } else {
+                preferences[PreferencesKeys.GEMINI_TARGET_LANGUAGE] = trimmed
+            }
         }
     }
 

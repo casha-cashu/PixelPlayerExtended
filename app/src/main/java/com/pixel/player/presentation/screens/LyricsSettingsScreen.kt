@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.LinearScale
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.FormatBold
@@ -32,9 +33,14 @@ import androidx.compose.material.icons.rounded.FormatColorText
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +122,14 @@ fun LyricsSettingsScreen(
     }
     val uiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val embeddedLyricsFallbackPolicy by settingsViewModel.embeddedLyricsFallbackPolicy.collectAsStateWithLifecycle()
+    val geminiApiKey by settingsViewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val geminiModel by settingsViewModel.geminiModel.collectAsStateWithLifecycle()
+    val geminiThinkingLevel by settingsViewModel.geminiThinkingLevel.collectAsStateWithLifecycle()
+    val geminiTargetLanguage by settingsViewModel.geminiTargetLanguage.collectAsStateWithLifecycle()
+    val geminiGoogleSearchEnabled by settingsViewModel.geminiGoogleSearchEnabled.collectAsStateWithLifecycle()
+    val geminiSendAudioEnabled by settingsViewModel.geminiSendAudioEnabled.collectAsStateWithLifecycle()
+    var showGeminiKeyDialog by remember { mutableStateOf(false) }
+    var showGeminiLanguageDialog by remember { mutableStateOf(false) }
     var fontSizeDraft by remember(uiState.lyricsFontSizeSp) { mutableFloatStateOf(uiState.lyricsFontSizeSp) }
     var blurStrengthDraft by remember(uiState.animatedLyricsBlurStrength) {
         mutableFloatStateOf(uiState.animatedLyricsBlurStrength)
@@ -129,6 +143,7 @@ fun LyricsSettingsScreen(
             "item_lyrics_source_priority",
             "item_lyrics_embedded_fallback",
             "item_lyrics_reset_imported" -> 4
+            "item_lyrics_gemini_api_key" -> 5
             "item_lyrics_upcoming_look" -> 2
             "item_lyrics_current_look",
             "item_lyrics_current_size",
@@ -440,7 +455,136 @@ fun LyricsSettingsScreen(
                     )
                 }
             }
+
+            item(key = "gemini_translation") {
+                Spacer(modifier = Modifier.height(16.dp))
+                LyricsSettingsSubsection(title = stringResource(R.string.settings_gemini_section_title)) {
+                    val modelOptions = remember {
+                        com.pixel.player.data.network.gemini.GeminiLyricsClient.PRESET_MODELS.associateWith { it }
+                    }
+                    val thinkingOptions = mapOf(
+                        com.pixel.player.data.network.gemini.GeminiThinkingLevel.MINIMAL to
+                            stringResource(R.string.settings_gemini_thinking_minimal),
+                        com.pixel.player.data.network.gemini.GeminiThinkingLevel.LOW to
+                            stringResource(R.string.settings_gemini_thinking_low),
+                        com.pixel.player.data.network.gemini.GeminiThinkingLevel.MEDIUM to
+                            stringResource(R.string.settings_gemini_thinking_medium),
+                        com.pixel.player.data.network.gemini.GeminiThinkingLevel.HIGH to
+                            stringResource(R.string.settings_gemini_thinking_high)
+                    )
+                    SettingsItem(
+                        title = stringResource(R.string.settings_gemini_api_key_title),
+                        subtitle = stringResource(
+                            if (geminiApiKey.isNullOrBlank()) R.string.settings_gemini_api_key_unset
+                            else R.string.settings_gemini_api_key_set
+                        ),
+                        leadingIcon = { Icon(Icons.Rounded.Key, null, tint = MaterialTheme.colorScheme.secondary) },
+                        modifier = Modifier.settingHighlight("item_lyrics_gemini_api_key", highlightKey),
+                        onClick = { showGeminiKeyDialog = true }
+                    )
+                    ThemeSelectorItem(
+                        label = stringResource(R.string.settings_gemini_model_title),
+                        description = stringResource(R.string.settings_gemini_model_subtitle),
+                        options = modelOptions,
+                        selectedKey = geminiModel,
+                        onSelectionChanged = settingsViewModel::setGeminiModel,
+                        leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary) }
+                    )
+                    ThemeSelectorItem(
+                        label = stringResource(R.string.settings_gemini_thinking_title),
+                        description = stringResource(R.string.settings_gemini_thinking_subtitle),
+                        options = thinkingOptions,
+                        selectedKey = geminiThinkingLevel,
+                        onSelectionChanged = settingsViewModel::setGeminiThinkingLevel,
+                        leadingIcon = { Icon(Icons.Rounded.Psychology, null, tint = MaterialTheme.colorScheme.secondary) }
+                    )
+                    SettingsItem(
+                        title = stringResource(R.string.settings_gemini_language_title),
+                        subtitle = geminiTargetLanguage.ifBlank { stringResource(R.string.settings_gemini_language_device) },
+                        leadingIcon = { Icon(Icons.Rounded.Translate, null, tint = MaterialTheme.colorScheme.secondary) },
+                        onClick = { showGeminiLanguageDialog = true }
+                    )
+                    SwitchSettingItem(
+                        title = stringResource(R.string.settings_gemini_google_search_title),
+                        subtitle = stringResource(R.string.settings_gemini_google_search_subtitle),
+                        checked = geminiGoogleSearchEnabled,
+                        onCheckedChange = settingsViewModel::setGeminiGoogleSearchEnabled,
+                        leadingIcon = { Icon(Icons.Rounded.TravelExplore, null, tint = MaterialTheme.colorScheme.secondary) }
+                    )
+                    SwitchSettingItem(
+                        title = stringResource(R.string.settings_gemini_send_audio_title),
+                        subtitle = stringResource(R.string.settings_gemini_send_audio_subtitle),
+                        checked = geminiSendAudioEnabled,
+                        onCheckedChange = settingsViewModel::setGeminiSendAudioEnabled,
+                        leadingIcon = { Icon(Icons.Rounded.Mic, null, tint = MaterialTheme.colorScheme.secondary) }
+                    )
+                }
+            }
         }
+    }
+
+    if (showGeminiKeyDialog) {
+        var draft by remember(geminiApiKey) { mutableStateOf(geminiApiKey.orEmpty()) }
+        AppAlertDialog(
+            title = { Text(stringResource(R.string.settings_gemini_api_key_title)) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = { Text(stringResource(R.string.settings_gemini_api_key_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            onDismissRequest = { showGeminiKeyDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsViewModel.setGeminiApiKey(draft)
+                        showGeminiKeyDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.confirm), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGeminiKeyDialog = false }) {
+                    Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        )
+    }
+
+    if (showGeminiLanguageDialog) {
+        var draft by remember(geminiTargetLanguage) { mutableStateOf(geminiTargetLanguage) }
+        AppAlertDialog(
+            title = { Text(stringResource(R.string.settings_gemini_language_title)) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = { Text(stringResource(R.string.settings_gemini_language_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            onDismissRequest = { showGeminiLanguageDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsViewModel.setGeminiTargetLanguage(draft)
+                        showGeminiLanguageDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.confirm), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGeminiLanguageDialog = false }) {
+                    Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        )
     }
 
     if (showClearLyricsDialog) {

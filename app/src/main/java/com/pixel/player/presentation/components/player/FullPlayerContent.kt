@@ -1103,7 +1103,11 @@ fun FullPlayerContent(
                                             isPlayerExpanded = currentSheetState == PlayerSheetState.EXPANDED,
                                             isCovered = isCoveredByLyrics,
                                             modifier = rightPaneModifier,
-                                            currentSongPlaybackSpeedFlow = playerViewModel.currentSongPlaybackSpeed
+                                            currentSongPlaybackSpeedFlow = playerViewModel.currentSongPlaybackSpeed,
+                                            isTranslatingWithGemini = playerViewModel.isTranslatingWithGemini.collectAsStateWithLifecycle().value,
+                                            onTranslateWithGemini = { playerViewModel.translateCurrentLyricsWithGemini(forceRefresh = false) },
+                                            onRegenerateTranslation = { playerViewModel.translateCurrentLyricsWithGemini(forceRefresh = true) },
+                                            onDeleteTranslation = { playerViewModel.clearCurrentLyricsTranslation() }
                                         )
                                     }
                                     null -> Unit
@@ -1214,7 +1218,11 @@ fun FullPlayerContent(
             onShuffleToggle = onShuffleToggle,
             onRepeatToggle = onRepeatToggle,
             onFavoriteToggle = onFavoriteToggle,
-            currentSongPlaybackSpeedFlow = playerViewModel.currentSongPlaybackSpeed
+            currentSongPlaybackSpeedFlow = playerViewModel.currentSongPlaybackSpeed,
+            isTranslatingWithGemini = playerViewModel.isTranslatingWithGemini.collectAsStateWithLifecycle().value,
+            onTranslateWithGemini = { playerViewModel.translateCurrentLyricsWithGemini(forceRefresh = false) },
+            onRegenerateTranslation = { playerViewModel.translateCurrentLyricsWithGemini(forceRefresh = true) },
+            onDeleteTranslation = { playerViewModel.clearCurrentLyricsTranslation() }
         )
     }
 

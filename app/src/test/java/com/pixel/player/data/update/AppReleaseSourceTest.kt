@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 
 class AppReleaseSourceTest {
 
-    private val packageName = "com.pixel.player"
+    private val packageName = "com.cashacashu.pixelplayer.extended"
 
     @Test
     fun `fdroid release uses the suggested version rather than the newest listed`() {
@@ -38,7 +38,7 @@ class AppReleaseSourceTest {
         val latest = AppReleaseSource.parseLatestAlpha(releases, listOf("arm64-v8a"))!!
 
         assertThat(latest.versionName).isEqualTo("0.3.0-alpha.16")
-        assertThat(latest.apkUrl).endsWith("/PixelPlayerOSS-0.3.0-alpha.16-arm64-v8a.apk")
+        assertThat(latest.apkUrl).endsWith("/PixelPlayerExtended-0.3.0-alpha.16-arm64-v8a.apk")
     }
 
     @Test
@@ -105,10 +105,10 @@ class AppReleaseSourceTest {
     ): String {
         val name = tag.removePrefix("v")
         val assets = abis.joinToString(prefix = "[", postfix = "]") { abi ->
-            """{"name":"PixelPlayerOSS-$name-$abi.apk","size":37082259,
-               "browser_download_url":"https://github.com/PixelPlayerHQ/PixelPlayerOSS/releases/download/$tag/PixelPlayerOSS-$name-$abi.apk"}"""
+            """{"name":"PixelPlayerExtended-$name-$abi.apk","size":37082259,
+               "browser_download_url":"https://github.com/casha-cashu/PixelPlayerExtended/releases/download/$tag/PixelPlayerExtended-$name-$abi.apk"}"""
         }
         return """{"tag_name":"$tag","prerelease":$prerelease,"draft":$draft,
-                   "html_url":"https://github.com/PixelPlayerHQ/PixelPlayerOSS/releases/tag/$tag","assets":$assets}"""
+                   "html_url":"https://github.com/casha-cashu/PixelPlayerExtended/releases/tag/$tag","assets":$assets}"""
     }
 }

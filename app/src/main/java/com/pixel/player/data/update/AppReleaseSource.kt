@@ -23,7 +23,7 @@ class AppReleaseSource @Inject constructor(
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
-                        .header("User-Agent", "PixelPlayer/${BuildConfig.VERSION_NAME} ($PROJECT_URL)")
+                        .header("User-Agent", "PixelPlayerExtended/${BuildConfig.VERSION_NAME} ($PROJECT_URL)")
                         .build()
                 )
             }
@@ -50,17 +50,17 @@ class AppReleaseSource @Inject constructor(
     }
 
     companion object {
-        private const val PROJECT_URL = "https://github.com/PixelPlayerHQ/PixelPlayer"
+        private const val PROJECT_URL = "https://github.com/casha-cashu/PixelPlayerExtended"
 
         internal const val RELEASES_URL = "$PROJECT_URL/releases"
 
         internal fun releasePageUrl(versionName: String) = "$RELEASES_URL/tag/v$versionName"
 
         /** Release applicationId; debug builds add a suffix but should still see real releases. */
-        internal const val PUBLISHED_PACKAGE = "com.pixel.player"
+        internal const val PUBLISHED_PACKAGE = "com.cashacashu.pixelplayer.extended"
         private const val FDROID_REPO = "https://f-droid.org/repo"
         private const val GITHUB_RELEASES_API =
-            "https://api.github.com/repos/PixelPlayerHQ/PixelPlayer/releases"
+            "https://api.github.com/repos/casha-cashu/PixelPlayerExtended/releases"
 
         fun fdroidPageUrl(packageName: String) = "https://f-droid.org/packages/$packageName/"
 
@@ -118,15 +118,18 @@ class AppReleaseSource @Inject constructor(
                     val asset = assets.optJSONObject(i) ?: continue
                     val name = asset.optString("name")
                     val url = asset.optString("browser_download_url").takeIf { it.isNotBlank() } ?: continue
-                    val code = if (channel == UpdateChannel.ALPHA && name == "PixelPlayerOSS-$version-$abi.apk" &&
-                        url == "${PROJECT_URL}OSS/releases/download/$tag/$name" &&
-                        release.optString("html_url") == "${PROJECT_URL}OSS/releases/tag/$tag"
+                    val code = if (channel == UpdateChannel.ALPHA && name == "PixelPlayerExtended-$version-$abi.apk" &&
+                        url == "$PROJECT_URL/releases/download/$tag/$name"
                     ) {
                         null
                     } else {
-                        val prefix = "PixelPlayer-$version-"
+                        val prefix = when {
+                            name.startsWith("PixelPlayerExtended-$version-") -> "PixelPlayerExtended-$version-"
+                            name.startsWith("PixelPlayer-$version-") -> "PixelPlayer-$version-"
+                            else -> continue
+                        }
                         val suffix = "-$abi.apk"
-                        if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue
+                        if (!name.endsWith(suffix)) continue
                         if (url != "$PROJECT_URL/releases/download/$tag/$name") continue
                         name.removePrefix(prefix).removeSuffix(suffix).toLongOrNull()?.takeIf { it in 1L..2100000000L } ?: continue
                     }

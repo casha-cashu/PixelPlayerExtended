@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pixel.player.R
 import com.pixel.player.presentation.utils.ScreenAwakeCoordinator
 import com.pixel.player.presentation.utils.collectSliceAsState
+import com.pixel.player.data.model.hasDisplayableTranslation
 import com.pixel.player.data.model.Lyrics
 import com.pixel.player.data.model.Song
 import com.pixel.player.data.model.SyncedLine
@@ -179,7 +180,11 @@ fun EmbeddedLyricsPane(
     modifier: Modifier = Modifier,
     highlightOffsetDp: Dp = 32.dp,
     autoscrollAnimationSpec: AnimationSpec<Float>? = null,
-    currentSongPlaybackSpeedFlow: StateFlow<Float?>? = null
+    currentSongPlaybackSpeedFlow: StateFlow<Float?>? = null,
+    isTranslatingWithGemini: Boolean = false,
+    onTranslateWithGemini: (() -> Unit)? = null,
+    onRegenerateTranslation: (() -> Unit)? = null,
+    onDeleteTranslation: (() -> Unit)? = null
 ) {
     val playerSlice by stablePlayerStateFlow.collectSliceAsState { state ->
         EmbeddedLyricsPlayerSlice(
@@ -202,7 +207,7 @@ fun EmbeddedLyricsPane(
     val hasAnyLyrics = hasSyncedLyrics || hasPlainLyrics
 
     val hasTranslatedLyrics = remember(lyrics) {
-        lyrics?.synced?.any { !it.translation.isNullOrBlank() } == true
+        lyrics?.hasDisplayableTranslation() == true
     }
 
     val hasRomanizedLyrics = remember(lyrics) { lyrics?.canBeRomanized() == true }
@@ -798,7 +803,11 @@ fun EmbeddedLyricsPane(
                 isFavoriteProvider = isFavoriteProvider,
                 onShuffleToggle = onShuffleToggle,
                 onRepeatToggle = onRepeatToggle,
-                onFavoriteToggle = onFavoriteToggle
+                onFavoriteToggle = onFavoriteToggle,
+                isTranslatingWithGemini = isTranslatingWithGemini,
+                onTranslateWithGemini = onTranslateWithGemini,
+                onRegenerateTranslation = onRegenerateTranslation,
+                onDeleteTranslation = onDeleteTranslation
             )
         }
     }

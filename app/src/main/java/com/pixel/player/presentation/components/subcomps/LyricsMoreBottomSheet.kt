@@ -23,8 +23,11 @@ import androidx.compose.material.icons.rounded.Abc
 import androidx.compose.material.icons.rounded.FormatAlignCenter
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,6 +105,10 @@ fun LyricsMoreBottomSheet(
     onTertiaryColor: Color = MaterialTheme.colorScheme.onTertiary,
     /** Starts picking lines for a share card; null hides the row. */
     onShareLyrics: (() -> Unit)? = null,
+    isTranslatingWithGemini: Boolean = false,
+    onTranslateWithGemini: (() -> Unit)? = null,
+    onRegenerateTranslation: (() -> Unit)? = null,
+    onDeleteTranslation: (() -> Unit)? = null,
 ) {
     val navigationBarsPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var showResetDialog by remember { mutableStateOf(false) }
@@ -314,6 +321,40 @@ fun LyricsMoreBottomSheet(
                             contentColor = contentColor,
                             iconTint = contentColor,
                             switchColors = switchColors
+                        )
+                    }
+                    if (lyrics != null && onTranslateWithGemini != null && !hasTranslatedLyrics) {
+                        SegmentedActionItem(
+                            label = stringResource(
+                                if (isTranslatingWithGemini) R.string.gemini_translating else R.string.lyrics_more_translate_ai
+                            ),
+                            icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
+                            onClick = { if (!isTranslatingWithGemini) sheetCloser.close(onTranslateWithGemini) },
+                            containerColor = itemBackgroundColor,
+                            contentColor = contentColor,
+                            iconTint = accentColor
+                        )
+                    }
+                    if (hasTranslatedLyrics && onRegenerateTranslation != null) {
+                        SegmentedActionItem(
+                            label = stringResource(
+                                if (isTranslatingWithGemini) R.string.gemini_translating else R.string.lyrics_more_regenerate_translation
+                            ),
+                            icon = rememberVectorPainter(Icons.Rounded.Refresh),
+                            onClick = { if (!isTranslatingWithGemini) sheetCloser.close(onRegenerateTranslation) },
+                            containerColor = itemBackgroundColor,
+                            contentColor = contentColor,
+                            iconTint = contentColor
+                        )
+                    }
+                    if (hasTranslatedLyrics && onDeleteTranslation != null) {
+                        SegmentedActionItem(
+                            label = stringResource(R.string.lyrics_more_delete_translation),
+                            icon = rememberVectorPainter(Icons.Rounded.DeleteOutline),
+                            onClick = { sheetCloser.close(onDeleteTranslation) },
+                            containerColor = itemBackgroundColor,
+                            contentColor = contentColor,
+                            iconTint = contentColor
                         )
                     }
                     if (showSyncedLyrics && immersiveLyricsEnabled) {

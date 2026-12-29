@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ИИ-перевод Gemini -->
+    <string name="gemini_api_key_missing">Сначала укажите API-ключ Gemini в настройках текста</string>
+    <string name="gemini_translation_failed">Не удалось получить перевод</string>
+    <string name="gemini_translation_success">Перевод готов</string>
+    <string name="gemini_translation_cleared">Перевод удалён</string>
+    <string name="gemini_translating">Перевод…</string>
+    <string name="lyrics_more_translate_ai">Перевести с помощью Gemini AI</string>
+    <string name="lyrics_more_regenerate_translation">Перегенерировать перевод</string>
+    <string name="lyrics_more_delete_translation">Удалить только перевод</string>
+
+    <string name="settings_gemini_section_title">ИИ-перевод (Gemini)</string>
+    <string name="settings_gemini_api_key_title">API-ключ Gemini</string>
+    <string name="settings_gemini_api_key_unset">Не задан — нажмите, чтобы ввести ключ</string>
+    <string name="settings_gemini_api_key_set">Настроен (нажмите для изменения или очистки)</string>
+    <string name="settings_gemini_api_key_hint">Вставьте API-ключ</string>
+    <string name="settings_gemini_model_title">Модель</string>
+    <string name="settings_gemini_model_subtitle">Выберите модель Gemini для перевода текста</string>
+    <string name="settings_gemini_thinking_title">Уровень рассуждений (reasoning)</string>
+    <string name="settings_gemini_thinking_subtitle">Выше — точнее смысл, но дольше перевод</string>
+    <string name="settings_gemini_thinking_minimal">Минимальный (быстрее всего)</string>
+    <string name="settings_gemini_thinking_low">Низкий</string>
+    <string name="settings_gemini_thinking_medium">Средний</string>
+    <string name="settings_gemini_thinking_high">Высокий</string>
+    <string name="settings_gemini_language_title">Язык перевода</string>
+    <string name="settings_gemini_language_device">Язык системы</string>
+    <string name="settings_gemini_language_hint">Например: Русский, English, 日本語</string>
+    <string name="settings_gemini_google_search_title">Использовать поиск Google</string>
+    <string name="settings_gemini_google_search_subtitle">Помогает понять смысл трека (автоматический откат при 429)</string>
+    <string name="settings_gemini_send_audio_title">Отправлять аудио трека</string>
+    <string name="settings_gemini_send_audio_subtitle">Передаёт локальный файл в Gemini для учёта подачи (медленнее, расход трафика)</string>
+
+    <!-- Ручной поиск текста и настройки визуализатора -->
+    <string name="lyrics_edit_search_query">Искать другой текст</string>
+    <string name="lyrics_search_title_hint">Название трека</string>
+    <string name="lyrics_search_artist_hint">Исполнитель (необязательно)</string>
+    <string name="cd_visualizer_settings">Настройки визуализатора</string>
+</resources>

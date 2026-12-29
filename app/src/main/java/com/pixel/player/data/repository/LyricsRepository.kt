@@ -82,4 +82,18 @@ interface LyricsRepository {
         songs: List<Song>,
         onProgress: suspend (current: Int, total: Int) -> Unit
     ): Int
+
+    /** Applies any cached Gemini translation to [lyrics] without making network calls. */
+    suspend fun applyCachedGeminiTranslation(song: Song, lyrics: Lyrics): Lyrics = lyrics
+
+    /** Translates [lyrics] using Gemini AI and caches the result. */
+    suspend fun enrichLyricsWithGeminiResult(
+        song: Song,
+        lyrics: Lyrics,
+        targetLanguage: String = "",
+        forceRefresh: Boolean = false
+    ): Result<Lyrics> = Result.success(lyrics)
+
+    /** Removes only the Gemini translation cache for [song], preserving original lyrics. */
+    suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics = currentLyrics
 }

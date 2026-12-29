@@ -435,6 +435,16 @@ object SettingsRegistry {
                 type = SettingType.NAVIGABLE_CARD,
                 keywordsStatic = listOf("reset lyrics", "imported lyrics", "clear", "remove", "delete lyrics")
             ),
+            SettingSpec(
+                id = "lyrics_gemini_translation",
+                itemKey = "item_lyrics_gemini_api_key",
+                titleRes = R.string.settings_gemini_section_title,
+                subtitleRes = R.string.settings_gemini_model_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.LyricsSettings.createRoute(),
+                type = SettingType.NAVIGABLE_CARD,
+                keywordsStatic = listOf("gemini", "ai", "translate", "translation", "reasoning", "thinking", "api key")
+            ),
 
             // --- ACCOUNTS (grouped under Library) ---
             SettingSpec(

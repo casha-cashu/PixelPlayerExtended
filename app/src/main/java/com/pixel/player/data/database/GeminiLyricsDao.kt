@@ -1,0 +1,27 @@
+package com.pixel.player.data.database
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+
+@Dao
+interface GeminiLyricsDao {
+    @Query("SELECT * FROM gemini_lyrics_cache WHERE trackKey = :trackKey")
+    suspend fun getCache(trackKey: String): GeminiLyricsCacheEntity?
+
+    @Query("SELECT * FROM gemini_lyrics_cache WHERE trackKey LIKE :prefix AND originalTextHash = :textHash ORDER BY createdAtEpochMs DESC LIMIT 1")
+    suspend fun findCacheByPrefixAndHash(prefix: String, textHash: String): GeminiLyricsCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCache(entity: GeminiLyricsCacheEntity)
+
+    @Query("DELETE FROM gemini_lyrics_cache WHERE trackKey = :trackKey")
+    suspend fun deleteCache(trackKey: String)
+
+    @Query("DELETE FROM gemini_lyrics_cache WHERE trackKey LIKE :prefix")
+    suspend fun deleteCacheByPrefix(prefix: String)
+
+    @Query("DELETE FROM gemini_lyrics_cache")
+    suspend fun clearAll()
+}

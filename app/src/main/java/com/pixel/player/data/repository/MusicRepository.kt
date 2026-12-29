@@ -386,6 +386,15 @@ interface MusicRepository {
 
     suspend fun resetAllLyrics()
 
+    suspend fun enrichLyricsWithGeminiResult(
+        song: Song,
+        lyrics: Lyrics,
+        targetLanguage: String = "",
+        forceRefresh: Boolean = false
+    ): Result<Lyrics> = Result.success(lyrics)
+
+    suspend fun clearGeminiTranslation(song: Song, currentLyrics: Lyrics): Lyrics = currentLyrics
+
     fun getMusicFolders(
         storageFilter: com.pixel.player.data.model.StorageFilter = com.pixel.player.data.model.StorageFilter.ALL
     ): Flow<List<com.pixel.player.data.model.MusicFolder>>
