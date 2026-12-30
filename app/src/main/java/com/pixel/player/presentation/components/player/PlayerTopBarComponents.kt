@@ -132,6 +132,8 @@ internal fun OutputDeviceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     maxNameWidth: Dp = 112.dp,
+    iconOnly: Boolean = false,
+    iconButtonSize: Dp = 42.dp,
     viewModel: AudioOutputViewModel = hiltViewModel()
 ) {
     DisposableEffect(viewModel, watching) {
@@ -143,6 +145,25 @@ internal fun OutputDeviceChip(
     val name = active?.name ?: stringResource(rememberBuiltInOutputLabel())
     val icon = active?.kind?.icon() ?: Icons.Rounded.PhoneAndroid
     val description = stringResource(R.string.player_output_chip_cd, name)
+
+    if (iconOnly) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            modifier = modifier
+                .size(iconButtonSize)
+                .semantics { contentDescription = description }
+        ) {
+            androidx.compose.foundation.layout.Box(
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+        }
+        return
+    }
 
     Surface(
         onClick = onClick,

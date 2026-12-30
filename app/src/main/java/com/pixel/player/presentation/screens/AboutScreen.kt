@@ -118,6 +118,17 @@ private data class Contributor(
     val contributions: Int? = null,
 )
 
+private val ForkMaintainer = Contributor(
+    id = "casha-cashu",
+    displayName = "PixelPlayer Extended (@casha-cashu)",
+    roleRes = R.string.about_maintainer_fork_role,
+    detailRes = R.string.about_maintainer_fork_detail,
+    badgeRes = R.string.about_maintainer_fork_badge,
+    avatarUrl = "https://github.com/casha-cashu.png",
+    iconRes = R.drawable.round_developer_board_24,
+    githubUrl = "https://github.com/casha-cashu/PixelPlayerExtended",
+)
+
 private val CoreMaintainer = Contributor(
     id = "lostf1sh",
     displayName = "@lostf1sh",
@@ -141,6 +152,7 @@ private val NonFossMaintainer = Contributor(
 )
 
 private val AboutMaintainers = listOf(
+    ForkMaintainer,
     CoreMaintainer,
     NonFossMaintainer,
 )

@@ -9,6 +9,7 @@ import com.pixel.player.data.preferences.PlayerToolbarButton.LYRICS
 import com.pixel.player.data.preferences.PlayerToolbarButton.QUEUE
 import com.pixel.player.data.preferences.PlayerToolbarButton.REPEAT
 import com.pixel.player.data.preferences.PlayerToolbarButton.SHUFFLE
+import com.pixel.player.data.preferences.PlayerToolbarButton.VISUALIZER
 import java.nio.file.Files
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -20,7 +21,7 @@ class PlayerToolbarButtonTest {
 
     @Test
     fun `the sleep timer and equalizer start in the menu`() {
-        assertEquals(listOf(SHUFFLE, REPEAT, FAVORITE, LYRICS, QUEUE), PlayerToolbarButton.DEFAULT)
+        assertEquals(listOf(SHUFFLE, REPEAT, VISUALIZER, FAVORITE), PlayerToolbarButton.DEFAULT)
     }
 
     @Test

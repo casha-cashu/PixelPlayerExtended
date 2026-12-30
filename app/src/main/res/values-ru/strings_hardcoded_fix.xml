@@ -29,6 +29,9 @@
 
     <string name="streaming_provider_navidrome_subtitle">Подключите Navidrome, gonic, LMS и другие</string>
 
+    <string name="about_maintainer_fork_role">Автор форка Extended</string>
+    <string name="about_maintainer_fork_detail">Форк PixelPlayer Extended: пословная синхронизация из 6 источников, певучий ИИ-перевод Gemini (с веб-поиском, ризонингом и аудио) и кэш цветовых палитр.</string>
+    <string name="about_maintainer_fork_badge">Extended</string>
     <string name="about_role_foss_maintainer">Сопровождающий FOSS-версии</string>
     <string name="about_role_original_maintainer">Автор / сопровождающий не-FOSS версии</string>
     <string name="about_maintainer_foss_detail">Сопровождает PixelPlayer. GitHub и Telegram: @lostf1sh.</string>
@@ -40,7 +43,7 @@
     <string name="storage_usb_numbered">USB-накопитель %1$d</string>
     <string name="file_explorer_preparing">Подготовка папок…</string>
     <string name="file_explorer_loading">Загрузка папок…</string>
-    <string name="file_explorer_preparing_hint">Это может занять некоторое время, пока PixelPlayer сканирует доступные подпапки.</string>
+    <string name="file_explorer_preparing_hint">Это может занять некоторое время, пока PixelPlayer Extended сканирует доступные подпапки.</string>
     <string name="file_explorer_song_count_over_99">99+ треков</string>
 
     <string name="lyrics_import_success">Текст песни импортирован</string>

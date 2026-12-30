@@ -126,6 +126,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -796,8 +799,27 @@ fun FullPlayerContent(
         FullPlayerSongMetadataSection(
             isLarge = isExpressive,
             // A live station cannot be a favorite of the library.
-            trailingContent = if (isExpressive && !RadioStationMedia.isStation(song.id)) {
-                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
+            trailingContent = if (!RadioStationMedia.isStation(song.id)) {
+                if (isExpressive) {
+                    { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
+                } else {
+                    {
+                        val isLyricsOpen = isFoldableTwoPane && foldableRightPane == FoldableRightPane.LYRICS
+                        FilledIconButton(
+                            modifier = Modifier.size(48.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (isLyricsOpen) playerAccentColor else playerOnAccentColor.copy(alpha = 0.8f),
+                                contentColor = if (isLyricsOpen) playerOnAccentColor.copy(alpha = 0.8f) else playerAccentColor
+                            ),
+                            onClick = onLyricsClick
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.rounded_lyrics_24),
+                                contentDescription = stringResource(R.string.presentation_batch_g_player_cd_lyrics)
+                            )
+                        }
+                    }
+                }
             } else {
                 null
             },
@@ -823,6 +845,26 @@ fun FullPlayerContent(
 
     val landscapeSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
+            trailingContent = if (!isExpressive && !RadioStationMedia.isStation(song.id)) {
+                {
+                    val isLyricsOpen = isFoldableTwoPane && foldableRightPane == FoldableRightPane.LYRICS
+                    FilledIconButton(
+                        modifier = Modifier.size(48.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = if (isLyricsOpen) playerAccentColor else playerOnAccentColor.copy(alpha = 0.8f),
+                            contentColor = if (isLyricsOpen) playerOnAccentColor.copy(alpha = 0.8f) else playerAccentColor
+                        ),
+                        onClick = onLyricsClick
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.rounded_lyrics_24),
+                            contentDescription = stringResource(R.string.presentation_batch_g_player_cd_lyrics)
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             gate = sectionGates.metadata,
             song = song,
             currentSongArtists = currentSongArtists,
@@ -974,7 +1016,7 @@ fun FullPlayerContent(
                     },
                     actions = {
                         val compactActions = screenWidthDp < 400.dp
-                        val actionSize = if (compactActions) 40.dp else 42.dp
+                        val actionSize = if (compactActions) 38.dp else 42.dp
                         Row(
                             modifier = Modifier
                                 .padding(end = if (compactActions) 8.dp else 14.dp),
@@ -986,6 +1028,8 @@ fun FullPlayerContent(
                                 containerColor = topBarButtonColor,
                                 contentColor = playerAccentColor,
                                 onClick = { showAudioOutputSheet = true },
+                                iconOnly = !isExpressive && screenWidthDp < 480.dp,
+                                iconButtonSize = actionSize,
                                 maxNameWidth = when {
                                     compactActions -> 72.dp
                                     screenWidthDp >= 600.dp -> 240.dp
@@ -1019,6 +1063,43 @@ fun FullPlayerContent(
                                         imageVector = Icons.Rounded.Bookmark,
                                         contentDescription = stringResource(R.string.audio_bookmarks_cd_add),
                                         tint = playerAccentColor
+                                    )
+                                }
+                            }
+                            if (!isExpressive) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(actionSize)
+                                        .clip(CircleShape)
+                                        .background(topBarButtonColor)
+                                        .clickable(onClick = onEqualizerClick),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = stringResource(R.string.settings_category_equalizer_title),
+                                        tint = playerAccentColor
+                                    )
+                                }
+                                val isQueueOpen = isFoldableTwoPane && foldableRightPane == FoldableRightPane.QUEUE
+                                Box(
+                                    modifier = Modifier
+                                        .size(actionSize)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isQueueOpen) {
+                                                playerAccentColor.copy(alpha = 0.9f)
+                                            } else {
+                                                topBarButtonColor
+                                            }
+                                        )
+                                        .clickable(onClick = onQueueToggleClick),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.rounded_queue_music_24),
+                                        contentDescription = stringResource(R.string.presentation_batch_g_player_cd_queue),
+                                        tint = if (isQueueOpen) playerOnAccentColor else playerAccentColor
                                     )
                                 }
                             }
@@ -1481,7 +1562,7 @@ private fun FullPlayerControlsSection(
     isExpressive: Boolean
 ) {
     val transportHeight = if (isExpressive) ExpressiveTransportHeight else 80.dp
-    val sectionHeight = transportHeight + 102.dp
+    val sectionHeight = transportHeight + 88.dp
     val pressAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls
 
@@ -1651,7 +1732,7 @@ private fun FullPlayerControlsSection(
                 contentColor = colors.content,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 8.dp)
                     .padding(bottom = 6.dp)
             )
         }
@@ -1881,11 +1962,13 @@ private fun FullPlayerPortraitContent(
             .fillMaxSize()
             .padding(paddingValues)
             .padding(
-                horizontal = 24.dp,
-                vertical = 0.dp
+                start = 24.dp,
+                end = 24.dp,
+                top = 4.dp,
+                bottom = 16.dp
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceAround
+        verticalArrangement = Arrangement.SpaceEvenly
     ) {
         // Measured last, so where all of it does not fit the cover gets smaller and not the controls.
         albumCoverSection(Modifier.weight(1f, fill = false), null)

@@ -27,6 +27,9 @@
 
     <string name="streaming_provider_navidrome_subtitle">Connect Navidrome, gonic, LMS &amp; others</string>
 
+    <string name="about_maintainer_fork_role">Extended Fork Maintainer</string>
+    <string name="about_maintainer_fork_detail">Extended fork: 6x word-synced lyrics, singable Gemini AI translation (with Google Search, reasoning &amp; optional audio), and fast adaptive palettes.</string>
+    <string name="about_maintainer_fork_badge">Extended</string>
     <string name="about_role_foss_maintainer">FOSS maintainer</string>
     <string name="about_role_original_maintainer">Author / non-FOSS maintainer</string>
     <string name="about_maintainer_foss_detail">Maintains PixelPlayer. GitHub and Telegram: @lostf1sh.</string>
@@ -38,7 +41,7 @@
     <string name="storage_usb_numbered">USB storage %1$d</string>
     <string name="file_explorer_preparing">Preparing folders…</string>
     <string name="file_explorer_loading">Loading folders…</string>
-    <string name="file_explorer_preparing_hint">This can take a moment while PixelPlayer scans the available subfolders.</string>
+    <string name="file_explorer_preparing_hint">This can take a moment while PixelPlayer Extended scans the available subfolders.</string>
     <string name="file_explorer_song_count_over_99">99+ Songs</string>
 
     <string name="lyrics_import_success">Lyrics imported successfully</string>

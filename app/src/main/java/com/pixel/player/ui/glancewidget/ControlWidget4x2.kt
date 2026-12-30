@@ -105,7 +105,7 @@ class ControlWidget4x2 : GlanceAppWidget() {
     ) {
         Column(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = playerInfo.songTitle.ifEmpty { "PixelPlayer" },
+                text = playerInfo.songTitle.ifEmpty { "PixelPlayer Extended" },
                 style = TextStyle(
                     fontSize = if (metrics.titleLines > 1) 16.sp else 14.sp,
                     fontWeight = FontWeight.Bold,

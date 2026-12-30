@@ -4663,7 +4663,7 @@ class PlayerViewModel @Inject constructor(
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/zip"
             putExtra(Intent.EXTRA_STREAM, archive.uri)
-            putExtra(Intent.EXTRA_SUBJECT, "PixelPlayer: $songCount")
+            putExtra(Intent.EXTRA_SUBJECT, "PixelPlayer Extended: $songCount")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(

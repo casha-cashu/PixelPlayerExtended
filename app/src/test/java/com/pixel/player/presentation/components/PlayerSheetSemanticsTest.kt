@@ -89,11 +89,11 @@ class PlayerSheetSemanticsTest {
         val english = resourcesFor("values")
 
         assertEquals(
-            "PixelPlayer player sheet collapsed, Bones",
+            "PixelPlayer Extended player sheet collapsed, Bones",
             playerSheetContentDescription(english, PlayerSheetState.COLLAPSED, "Bones"),
         )
         assertEquals(
-            "PixelPlayer player sheet expanded, Bones",
+            "PixelPlayer Extended player sheet expanded, Bones",
             playerSheetContentDescription(english, PlayerSheetState.EXPANDED, "Bones"),
         )
     }
@@ -103,11 +103,11 @@ class PlayerSheetSemanticsTest {
         val english = resourcesFor("values")
 
         assertEquals(
-            "PixelPlayer player sheet collapsed",
+            "PixelPlayer Extended player sheet collapsed",
             playerSheetContentDescription(english, PlayerSheetState.COLLAPSED, null),
         )
         assertEquals(
-            "PixelPlayer player sheet expanded",
+            "PixelPlayer Extended player sheet expanded",
             playerSheetContentDescription(english, PlayerSheetState.EXPANDED, "  "),
         )
     }
@@ -120,7 +120,7 @@ class PlayerSheetSemanticsTest {
             "Bones",
         )
 
-        assertEquals("PixelPlayer 播放器面板已收起，Bones", description)
+        assertEquals("PixelPlayer Extended 播放器面板已收起，Bones", description)
     }
 
     @Test
