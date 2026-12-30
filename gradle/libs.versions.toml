@@ -29,6 +29,7 @@ lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.1"
 composeBom = "2026.12.00"
 material = "1.14.0"
+materialColorUtilities = "6.1.0"
 media = "1.8.0"
 media3Session = "1.10.1"
 navigationCompose = "2.10.2"
@@ -144,6 +145,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core-jvm", version.ref = "ktor" }
 ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio-jvm", version.ref = "ktor" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
+material-color-utilities-jvm = { module = "com.materialkolor:material-color-utilities-jvm", version.ref = "materialColorUtilities" }
 smooth-corner-rect-android-compose = { module = "com.github.racra:smooth-corner-rect-android-compose", version.ref = "smoothCornerRectAndroidCompose" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 taglib = { group = "io.github.kyant0", name = "taglib", version.ref = "taglib" }

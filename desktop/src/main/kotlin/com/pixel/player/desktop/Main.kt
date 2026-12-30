@@ -20,10 +20,8 @@ import com.pixel.player.desktop.state.DesktopPlayerController
 import com.pixel.player.desktop.state.RightPaneTab
 import com.pixel.player.desktop.ui.DesktopApp
 import java.awt.Dimension
-import java.awt.KeyboardFocusManager
 import java.awt.Window as AwtWindow
 import javax.imageio.ImageIO
-import javax.swing.text.JTextComponent
 
 fun main() = application {
     val iconBitmap = remember {
@@ -61,8 +59,34 @@ fun main() = application {
         icon = iconBitmap?.let { BitmapPainter(it) },
         onPreviewKeyEvent = { event ->
             if (event.type != KeyEventType.KeyDown) return@Window false
-            val focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
-            if (focused is JTextComponent) return@Window false
+            when {
+                event.isCtrlPressed && event.key == Key.K -> {
+                    controller.focusSearch()
+                    true
+                }
+                event.key == Key.Escape -> {
+                    when {
+                        controller.uiState.value.showFetchLyricsDialog -> {
+                            controller.dismissLyricsSearchDialog()
+                            true
+                        }
+                        controller.uiState.value.isFullscreenLyrics -> {
+                            controller.setFullscreenLyrics(false)
+                            true
+                        }
+                        controller.uiState.value.searchQuery.isNotEmpty() -> {
+                            controller.setSearchQuery("")
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                else -> false
+            }
+        },
+        onKeyEvent = { event ->
+            // Fires ONLY when the focused Compose TextField/control did not consume the key!
+            if (event.type != KeyEventType.KeyDown) return@Window false
             when (event.key) {
                 Key.Spacebar -> {
                     if (!event.isCtrlPressed) {
@@ -86,19 +110,6 @@ fun main() = application {
                 Key.F -> {
                     controller.setFullscreenLyrics(!controller.uiState.value.isFullscreenLyrics)
                     true
-                }
-                Key.Escape -> {
-                    when {
-                        controller.uiState.value.showFetchLyricsDialog -> {
-                            controller.dismissLyricsSearchDialog()
-                            true
-                        }
-                        controller.uiState.value.isFullscreenLyrics -> {
-                            controller.setFullscreenLyrics(false)
-                            true
-                        }
-                        else -> false
-                    }
                 }
                 else -> false
             }

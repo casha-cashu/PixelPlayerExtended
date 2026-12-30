@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -56,7 +59,7 @@ import kotlin.math.sin
 
 object ArtworkBitmapCache {
     private val cache = object : LinkedHashMap<String, ImageBitmap>(96, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > 180
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > 220
     }
 
     fun get(key: String): ImageBitmap? = synchronized(cache) { cache[key] }
@@ -64,6 +67,38 @@ object ArtworkBitmapCache {
     fun put(key: String, bitmap: ImageBitmap) {
         synchronized(cache) { cache[key] = bitmap }
     }
+
+    fun preload(artPath: String, decodeSizePx: Int): ImageBitmap? {
+        val cacheKey = "$artPath@$decodeSizePx"
+        get(cacheKey)?.let { return it }
+        val loaded = decodeScaled(artPath, decodeSizePx) ?: return null
+        put(cacheKey, loaded)
+        return loaded
+    }
+
+    internal fun decodeScaled(artPath: String, decodeSizePx: Int): ImageBitmap? = runCatching {
+        val file = File(artPath)
+        if (!file.isFile) return@runCatching null
+        val src = ImageIO.read(file) ?: return@runCatching null
+        val scaled = if (src.width > decodeSizePx || src.height > decodeSizePx) {
+            val ratio = minOf(
+                decodeSizePx.toFloat() / src.width.coerceAtLeast(1),
+                decodeSizePx.toFloat() / src.height.coerceAtLeast(1)
+            )
+            val w = (src.width * ratio).toInt().coerceAtLeast(1)
+            val h = (src.height * ratio).toInt().coerceAtLeast(1)
+            BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).also { out ->
+                val g = out.createGraphics()
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+                g.drawImage(src, 0, 0, w, h, null)
+                g.dispose()
+            }
+        } else {
+            src
+        }
+        scaled.toComposeImageBitmap()
+    }.getOrNull()
 }
 
 /**
@@ -94,29 +129,7 @@ fun ArtworkImage(
             return@LaunchedEffect
         }
         val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(artPath)
-                if (!file.isFile) return@runCatching null
-                val src = ImageIO.read(file) ?: return@runCatching null
-                val scaled = if (src.width > decodeSizePx || src.height > decodeSizePx) {
-                    val ratio = minOf(
-                        decodeSizePx.toFloat() / src.width.coerceAtLeast(1),
-                        decodeSizePx.toFloat() / src.height.coerceAtLeast(1)
-                    )
-                    val w = (src.width * ratio).toInt().coerceAtLeast(1)
-                    val h = (src.height * ratio).toInt().coerceAtLeast(1)
-                    BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).also { out ->
-                        val g = out.createGraphics()
-                        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-                        g.drawImage(src, 0, 0, w, h, null)
-                        g.dispose()
-                    }
-                } else {
-                    src
-                }
-                scaled.toComposeImageBitmap()
-            }.getOrNull()
+            ArtworkBitmapCache.decodeScaled(artPath, decodeSizePx)
         }
         if (loaded != null) {
             ArtworkBitmapCache.put(cacheKey, loaded)
@@ -168,7 +181,10 @@ val CookieFlowerShape: Shape = GenericShape { size, _ ->
 
 /**
  * Authentic Material 3 Expressive wavy seekbar matching mobile PixelPlayer Extended (`alpha40_player.png`).
- * Collects [positionMsFlow] inside this leaf composable so parent layouts never recompose on playback ticks.
+ *
+ * ZERO composable-body recompositions on playback ticks or animation frames:
+ * [positionMsFlow], [ampState], and [phaseState] are read strictly inside the [Canvas] draw lambda,
+ * reusing a single remembered [Path].
  */
 @Composable
 fun WavySeekBar(
@@ -181,32 +197,30 @@ fun WavySeekBar(
     modifier: Modifier = Modifier,
     thumbRadiusDp: Dp = 7.dp
 ) {
-    val positionMs by positionMsFlow.collectAsState()
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
-
+    val positionState = positionMsFlow.collectAsState()
+    val dragFractionState = remember { mutableStateOf<Float?>(null) }
     val safeDur = durationMs.coerceAtLeast(1L)
-    val fraction = (dragFraction ?: (positionMs.toFloat() / safeDur)).coerceIn(0f, 1f)
 
-    val ampFactor by animateFloatAsState(
-        targetValue = if (isPlaying && dragFraction == null) 1f else 0f,
+    val ampState = animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
         animationSpec = tween(320)
     )
 
-    val phase = if (isPlaying && dragFraction == null) {
-        val transition = rememberInfiniteTransition()
-        val p by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(1600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            )
+    val transition = rememberInfiniteTransition()
+    val phaseState = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         )
-        p
-    } else 0f
+    )
+    val zeroPhaseState = remember { mutableFloatStateOf(0f) }
+    val wavePath = remember { Path() }
 
     Canvas(
         modifier = modifier
+            .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(safeDur) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -216,20 +230,25 @@ fun WavySeekBar(
             .pointerInput(safeDur) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        dragFraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        dragFractionState.value = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                     },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        dragFraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        dragFractionState.value = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                     },
                     onDragEnd = {
-                        dragFraction?.let { onSeekTo((it * safeDur).toLong()) }
-                        dragFraction = null
+                        dragFractionState.value?.let { onSeekTo((it * safeDur).toLong()) }
+                        dragFractionState.value = null
                     },
-                    onDragCancel = { dragFraction = null }
+                    onDragCancel = { dragFractionState.value = null }
                 )
             }
     ) {
+        val dragging = dragFractionState.value
+        val fraction = (dragging ?: (positionState.value.toFloat() / safeDur)).coerceIn(0f, 1f)
+        val effectiveAmp = if (dragging != null) 0f else ampState.value
+        val phase = if (isPlaying && dragging == null) phaseState.value else zeroPhaseState.floatValue
+
         val midY = size.height / 2f
         val thumbR = thumbRadiusDp.toPx()
         val strokeW = 3.6.dp.toPx()
@@ -253,32 +272,43 @@ fun WavySeekBar(
             center = Offset(size.width - 2f, midY)
         )
 
-        // Played wavy track
+        // Played wavy track (reuses single remembered Path)
         val waveEnd = (thumbX - thumbR - 3f).coerceAtLeast(thumbR)
         if (waveEnd > thumbR) {
-            val amplitude = 4.2.dp.toPx() * ampFactor
-            val wavelength = 34.dp.toPx()
-            val path = Path()
-            val stepPx = 3f
-            var x = thumbR
-            var first = true
-            while (x <= waveEnd) {
-                val y = midY + sin(((x / wavelength) * 2f * PI - phase).toDouble()).toFloat() * amplitude
-                if (first) {
-                    path.moveTo(x, y)
-                    first = false
-                } else {
-                    path.lineTo(x, y)
+            if (effectiveAmp < 0.02f) {
+                drawLine(
+                    color = activeColor,
+                    start = Offset(thumbR, midY),
+                    end = Offset(waveEnd, midY),
+                    strokeWidth = strokeW,
+                    cap = StrokeCap.Round
+                )
+            } else {
+                val amplitude = 4.2.dp.toPx() * effectiveAmp
+                val wavelength = 34.dp.toPx()
+                wavePath.reset()
+                val stepPx = 3f
+                var x = thumbR
+                var first = true
+                val twoPi = (2.0 * PI)
+                while (x <= waveEnd) {
+                    val y = midY + sin((x / wavelength) * twoPi - phase).toFloat() * amplitude
+                    if (first) {
+                        wavePath.moveTo(x, y)
+                        first = false
+                    } else {
+                        wavePath.lineTo(x, y)
+                    }
+                    x += stepPx
                 }
-                x += stepPx
+                val endY = midY + sin((waveEnd / wavelength) * twoPi - phase).toFloat() * amplitude
+                wavePath.lineTo(waveEnd, endY)
+                drawPath(
+                    path = wavePath,
+                    color = activeColor,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
             }
-            val endY = midY + sin(((waveEnd / wavelength) * 2f * PI - phase).toDouble()).toFloat() * amplitude
-            path.lineTo(waveEnd, endY)
-            drawPath(
-                path = path,
-                color = activeColor,
-                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-            )
         }
 
         // Thumb

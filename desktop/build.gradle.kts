@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.material.color.utilities.jvm)
 
     implementation(libs.okhttp)
     implementation(libs.org.json)
@@ -59,6 +60,7 @@ compose.desktop {
             "-Dawt.useSystemAAFontSettings=on",
             "-Dswing.aatext=true",
             "-Dfile.encoding=UTF-8",
+            "-Dskiko.renderApi=OPENGL",
             "-Dskiko.vsync.enabled=true",
             "--enable-native-access=ALL-UNNAMED"
         )
@@ -88,4 +90,10 @@ compose.desktop {
 
 tasks.test {
     useJUnitPlatform()
+    System.getProperty("pixelplayer.renderScreenshots")?.let {
+        systemProperty("pixelplayer.renderScreenshots", it)
+    }
+    System.getProperty("pixelplayer.screenshotDir")?.let {
+        systemProperty("pixelplayer.screenshotDir", it)
+    }
 }

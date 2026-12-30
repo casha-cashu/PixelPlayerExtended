@@ -82,10 +82,12 @@ object DesktopLyricsParser {
             // Check if Enhanced LRC word timings exist
             val wordMatches = ELRC_WORD_REGEX.findAll(body).toList()
             val (mainWords, cleanText) = if (wordMatches.isNotEmpty()) {
+                var prevEndedWithSpace = true
                 val words = wordMatches.mapIndexed { idx, wm ->
                     val start = toMillis(wm.groupValues[1], wm.groupValues[2], wm.groupValues[3])
                     val rawToken = wm.groupValues[4]
-                    val startsNew = idx == 0 || rawToken.startsWith(" ")
+                    val startsNew = idx == 0 || rawToken.firstOrNull()?.isWhitespace() == true || prevEndedWithSpace
+                    prevEndedWithSpace = rawToken.lastOrNull()?.isWhitespace() == true
                     val tokenText = rawToken.trim()
                     LyricWord(startMs = start, endMs = start, text = tokenText, startsNewWord = startsNew)
                 }.filter { it.text.isNotEmpty() }

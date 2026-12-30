@@ -83,7 +83,7 @@ object DesktopFonts {
         if (loaded.isNotEmpty()) FontFamily(loaded) else FontFamily.SansSerif
     }
 
-    /** Expressive wide rounded display font for "Ваш микс" & hero headlines matching alpha.40 Home. */
+    /** Expressive wide rounded display font for pure-Latin hero headlines matching alpha.40 Home. */
     val DisplayHero: FontFamily by lazy {
         val gflexHero = buildVarFont(
             gflexBytes,
@@ -98,12 +98,24 @@ object DesktopFonts {
         if (gflexHero != null) FontFamily(gflexHero) else GoogleSansFlex
     }
 
-    fun displayFontFor(text: String): FontFamily =
-        if (text.any { it in '\u0400'..'\u04FF' }) NunitoCyrillic else DisplayHero
+    /**
+     * `gflex_variable.ttf` contains NO Cyrillic glyphs. On Skia desktop, mixing it with Cyrillic
+     * falls back to system DejaVu Sans with mismatched metrics & baseline. Only use Google Sans
+     * Flex when every letter is guaranteed basic ASCII / Latin-1; otherwise use rounded Nunito
+     * which covers both Latin and full Cyrillic cleanly in one font.
+     */
+    fun String.isPureBasicLatin(): Boolean {
+        for (ch in this) {
+            if (ch.isLetter() && ch.code > 0x024F) return false
+        }
+        return true
+    }
 
-    /** Hybrid matching PixelPlayer Extended on Android: Google Sans Flex (ROND=100) for Latin, Nunito (+100) for Cyrillic. */
+    fun displayFontFor(text: String): FontFamily =
+        if (text.isNotEmpty() && text.isPureBasicLatin()) DisplayHero else NunitoCyrillic
+
     fun lyricsFontFor(text: String): FontFamily =
-        if (text.any { it in '\u0400'..'\u04FF' }) NunitoCyrillic else GoogleSansFlex
+        if (text.isNotEmpty() && text.isPureBasicLatin()) GoogleSansFlex else NunitoCyrillic
 
     val Typography: Typography by lazy {
         val f = NunitoCyrillic

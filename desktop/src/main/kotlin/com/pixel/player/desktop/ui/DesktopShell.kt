@@ -2,17 +2,22 @@ package com.pixel.player.desktop.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,23 +25,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -67,29 +71,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pixel.player.desktop.data.DesktopSettings
 import com.pixel.player.desktop.data.DesktopTrack
 import com.pixel.player.desktop.data.ThemeMode
+import com.pixel.player.desktop.lyrics.LyricsSearchCandidate
 import com.pixel.player.desktop.state.DesktopDestination
 import com.pixel.player.desktop.state.DesktopPlayerController
+import com.pixel.player.desktop.state.DesktopUiState
+import com.pixel.player.desktop.state.LibraryTab
 import com.pixel.player.desktop.state.RightPaneTab
 import com.pixel.player.desktop.ui.components.ArtworkImage
-import com.pixel.player.desktop.ui.components.WavySeekBar
 import com.pixel.player.desktop.ui.lyrics.FetchLyricsDesktopDialog
 import com.pixel.player.desktop.ui.player.DesktopNowPlayingCard
 import com.pixel.player.desktop.ui.player.FullscreenPlayerLyricsOverlay
-import com.pixel.player.desktop.ui.screens.AlbumsScreen
-import com.pixel.player.desktop.ui.screens.ArtistsScreen
 import com.pixel.player.desktop.ui.screens.EqualizerScreen
 import com.pixel.player.desktop.ui.screens.HomeScreen
-import com.pixel.player.desktop.ui.screens.PlaylistsScreen
+import com.pixel.player.desktop.ui.screens.LibraryScreen
+import com.pixel.player.desktop.ui.screens.SearchScreen
 import com.pixel.player.desktop.ui.screens.SettingsScreen
 import com.pixel.player.desktop.ui.screens.StatsScreen
 import com.pixel.player.desktop.ui.screens.SyncScreen
-import com.pixel.player.desktop.ui.screens.TracksScreen
 import com.pixel.player.desktop.ui.theme.AlbumPlayerColors
 import com.pixel.player.desktop.ui.theme.PixelDesktopTheme
 import com.pixel.player.desktop.ui.theme.rememberAlbumPlayerColors
@@ -103,25 +112,133 @@ fun DesktopApp(
     appIcon: ImageBitmap?
 ) {
     val state by controller.uiState.collectAsState()
-    // ONLY subscribe to low-frequency playback booleans/duration here — NEVER positionMsFlow!
     val isPlaying by controller.isPlayingFlow.collectAsState()
     val durationMs by controller.durationMsFlow.collectAsState()
 
+    DesktopAppContent(
+        state = state,
+        positionMsFlow = controller.positionMsFlow,
+        isPlaying = isPlaying,
+        durationMs = durationMs,
+        appIcon = appIcon,
+        onClearToast = controller::clearToast,
+        onSelectDestination = controller::setDestination,
+        onSelectLibraryTab = controller::setLibraryTab,
+        onOpenAlbum = controller::openAlbum,
+        onOpenArtist = controller::openArtist,
+        onClearLibraryDetail = controller::clearLibraryDetail,
+        onSearchQueryChange = controller::setSearchQuery,
+        onRescan = controller::rescanLibrary,
+        onToggleTheme = {
+            val next = when (state.settings.themeMode) {
+                ThemeMode.DARK -> ThemeMode.AMOLED
+                ThemeMode.AMOLED -> ThemeMode.LIGHT
+                ThemeMode.LIGHT -> ThemeMode.DARK
+            }
+            controller.setThemeMode(next)
+        },
+        onToggleRightPane = { controller.toggleRightPane(RightPaneTab.PLAYER) },
+        onSelectRightPaneTab = controller::setRightPaneTab,
+        onPlayTrack = { t, q -> controller.playTrack(t, q) },
+        onPlayQueue = { q, shuf ->
+            controller.updateSettings { copy(shuffleEnabled = shuf) }
+            q.firstOrNull()?.let { controller.playTrack(it, q) }
+        },
+        onToggleFavorite = controller::toggleFavorite,
+        onAddToQueue = controller::addToQueue,
+        onPlayNext = controller::playNextInQueue,
+        onAddToPlaylist = controller::addTrackToPlaylist,
+        onCreatePlaylist = controller::createPlaylist,
+        onDeletePlaylist = controller::deletePlaylist,
+        onRemoveFromPlaylist = controller::removeTrackFromPlaylist,
+        onEqualizerChange = controller::setEqualizer,
+        onUpdateSettings = controller::updateSettings,
+        onAddMusicFolder = controller::addMusicFolder,
+        onRemoveMusicFolder = controller::removeMusicFolder,
+        onPlayPause = controller::togglePlayPause,
+        onPrev = controller::playPrevious,
+        onNext = controller::playNext,
+        onSeekTo = controller::seekTo,
+        onToggleShuffle = controller::toggleShuffle,
+        onCycleRepeat = controller::cycleRepeatMode,
+        onVolumeChange = controller::setVolume,
+        onToggleMute = controller::toggleMute,
+        onOpenLyricsSearch = controller::openLyricsSearchDialog,
+        onSearchLyricsOnline = controller::searchLyricsOnline,
+        onPickLyricsCandidate = controller::pickLyricsCandidate,
+        onDismissLyricsSearch = controller::dismissLyricsSearchDialog,
+        onTranslateLyrics = controller::translateCurrentLyrics,
+        onDeleteTranslation = controller::deleteCurrentTranslation,
+        onAdjustLyricsOffset = controller::adjustLyricsOffset,
+        onResetLyrics = controller::resetCurrentLyrics,
+        onPlayQueueIndex = controller::playFromQueueIndex,
+        onRemoveQueueIndex = controller::removeFromQueue,
+        onClearQueue = controller::clearQueue,
+        onSetFullscreenLyrics = controller::setFullscreenLyrics
+    )
+}
+
+/**
+ * Stateless root UI composable shared between live production app and headless
+ * `ImageComposeScene` screenshot/recomposition verification tests.
+ */
+@Composable
+fun DesktopAppContent(
+    state: DesktopUiState,
+    positionMsFlow: StateFlow<Long>,
+    isPlaying: Boolean,
+    durationMs: Long,
+    appIcon: ImageBitmap?,
+    onClearToast: () -> Unit = {},
+    onSelectDestination: (DesktopDestination) -> Unit = {},
+    onSelectLibraryTab: (LibraryTab) -> Unit = {},
+    onOpenAlbum: (String) -> Unit = {},
+    onOpenArtist: (String) -> Unit = {},
+    onClearLibraryDetail: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onRescan: () -> Unit = {},
+    onToggleTheme: () -> Unit = {},
+    onToggleRightPane: () -> Unit = {},
+    onSelectRightPaneTab: (RightPaneTab) -> Unit = {},
+    onPlayTrack: (DesktopTrack, List<DesktopTrack>) -> Unit = { _, _ -> },
+    onPlayQueue: (List<DesktopTrack>, Boolean) -> Unit = { _, _ -> },
+    onToggleFavorite: (DesktopTrack) -> Unit = {},
+    onAddToQueue: (DesktopTrack) -> Unit = {},
+    onPlayNext: (DesktopTrack) -> Unit = {},
+    onAddToPlaylist: (String, String) -> Unit = { _, _ -> },
+    onCreatePlaylist: (String) -> Unit = {},
+    onDeletePlaylist: (String) -> Unit = {},
+    onRemoveFromPlaylist: (String, Int) -> Unit = { _, _ -> },
+    onEqualizerChange: (com.pixel.player.desktop.data.EqualizerState) -> Unit = {},
+    onUpdateSettings: (DesktopSettings.() -> DesktopSettings) -> Unit = {},
+    onAddMusicFolder: (String) -> Unit = {},
+    onRemoveMusicFolder: (String) -> Unit = {},
+    onPlayPause: () -> Unit = {},
+    onPrev: () -> Unit = {},
+    onNext: () -> Unit = {},
+    onSeekTo: (Long) -> Unit = {},
+    onToggleShuffle: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
+    onVolumeChange: (Float) -> Unit = {},
+    onToggleMute: () -> Unit = {},
+    onOpenLyricsSearch: () -> Unit = {},
+    onSearchLyricsOnline: (String, String?) -> Unit = { _, _ -> },
+    onPickLyricsCandidate: (LyricsSearchCandidate) -> Unit = {},
+    onDismissLyricsSearch: () -> Unit = {},
+    onTranslateLyrics: (Boolean) -> Unit = {},
+    onDeleteTranslation: () -> Unit = {},
+    onAdjustLyricsOffset: (Int) -> Unit = {},
+    onResetLyrics: () -> Unit = {},
+    onPlayQueueIndex: (Int) -> Unit = {},
+    onRemoveQueueIndex: (Int) -> Unit = {},
+    onClearQueue: () -> Unit = {},
+    onSetFullscreenLyrics: (Boolean) -> Unit = {}
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.toastMessage) {
         val msg = state.toastMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
-        controller.clearToast()
-    }
-
-    val filteredTracks = remember(state.tracks, state.searchQuery) {
-        val q = state.searchQuery.trim()
-        if (q.isEmpty()) state.tracks
-        else state.tracks.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                it.artist.contains(q, ignoreCase = true) ||
-                it.album.contains(q, ignoreCase = true)
-        }
+        onClearToast()
     }
 
     PixelDesktopTheme(themeMode = state.settings.themeMode) {
@@ -136,142 +253,157 @@ fun DesktopApp(
             color = MaterialTheme.colorScheme.background
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val showRightCard = state.rightPaneOpen && maxWidth >= 1020.dp
+                val showRightCard = state.rightPaneOpen && maxWidth >= 1040.dp
+                val compactTopBar = maxWidth < 960.dp
+                val contentBottomInset = if (showRightCard) 20.dp else 96.dp
+                val rightCardWidth = if (maxWidth >= 1480.dp) 412.dp else 384.dp
 
                 Row(modifier = Modifier.fillMaxSize()) {
-                    // Soft borderless pill Navigation Rail
+                    // Clean 7-item scrollable Navigation Rail (never clips at 560dp height!)
                     DesktopNavRail(
                         selected = state.destination,
                         appIcon = appIcon,
-                        onSelect = controller::setDestination
+                        onSelect = onSelectDestination
                     )
 
-                    // Center library workspace (borderless `#141318`)
+                    // Center workspace (borderless `#141318`)
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             MobileStyleTopBar(
                                 appIcon = appIcon,
+                                showBrandText = !compactTopBar,
                                 query = state.searchQuery,
-                                onQueryChange = controller::setSearchQuery,
+                                onQueryChange = onSearchQueryChange,
                                 isScanning = state.isScanning,
                                 scanStatus = state.scanProgress?.let { "${it.current}/${it.total}" },
                                 themeMode = state.settings.themeMode,
                                 showPlayerToggle = !showRightCard,
-                                onTogglePlayerCard = { controller.toggleRightPane(RightPaneTab.PLAYER) },
-                                onRescan = controller::rescanLibrary,
-                                onToggleTheme = {
-                                    val next = when (state.settings.themeMode) {
-                                        ThemeMode.DARK -> ThemeMode.AMOLED
-                                        ThemeMode.AMOLED -> ThemeMode.LIGHT
-                                        ThemeMode.LIGHT -> ThemeMode.DARK
-                                    }
-                                    controller.setThemeMode(next)
-                                }
+                                onTogglePlayerCard = onToggleRightPane,
+                                onRescan = onRescan,
+                                onToggleTheme = onToggleTheme
                             )
 
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 when (state.destination) {
                                     DesktopDestination.HOME -> HomeScreen(
-                                        tracks = filteredTracks,
+                                        tracks = state.tracks,
                                         albums = state.albums,
                                         recentHistory = state.recentHistory,
                                         currentTrackId = state.currentTrack?.id,
                                         playlists = state.playlists,
-                                        onPlayTrack = { t, q -> controller.playTrack(t, q) },
-                                        onPlayQueue = { q, shuf ->
-                                            controller.updateSettings { copy(shuffleEnabled = shuf) }
-                                            q.firstOrNull()?.let { controller.playTrack(it, q) }
-                                        },
-                                        onToggleFavorite = controller::toggleFavorite,
-                                        onAddToQueue = controller::addToQueue,
-                                        onPlayNext = controller::playNextInQueue,
-                                        onAddToPlaylist = controller::addTrackToPlaylist
+                                        bottomInset = contentBottomInset,
+                                        onPlayTrack = onPlayTrack,
+                                        onPlayQueue = onPlayQueue,
+                                        onOpenAlbum = onOpenAlbum,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onAddToQueue = onAddToQueue,
+                                        onPlayNext = onPlayNext,
+                                        onAddToPlaylist = onAddToPlaylist
                                     )
-                                    DesktopDestination.TRACKS -> TracksScreen(
-                                        title = "Все треки",
-                                        tracks = filteredTracks,
-                                        currentTrackId = state.currentTrack?.id,
-                                        playlists = state.playlists,
-                                        onPlayTrack = { t, q -> controller.playTrack(t, q) },
-                                        onToggleFavorite = controller::toggleFavorite,
-                                        onAddToQueue = controller::addToQueue,
-                                        onPlayNext = controller::playNextInQueue,
-                                        onAddToPlaylist = controller::addTrackToPlaylist
-                                    )
-                                    DesktopDestination.ALBUMS -> AlbumsScreen(
+                                    DesktopDestination.LIBRARY -> LibraryScreen(
+                                        tab = state.libraryTab,
+                                        selectedAlbumKey = state.selectedAlbumKey,
+                                        selectedArtistName = state.selectedArtistName,
+                                        tracks = state.tracks,
                                         albums = state.albums,
-                                        tracks = state.tracks,
-                                        onPlayAlbum = { list -> list.firstOrNull()?.let { controller.playTrack(it, list) } }
-                                    )
-                                    DesktopDestination.ARTISTS -> ArtistsScreen(
                                         artists = state.artists,
-                                        tracks = state.tracks,
-                                        onPlayArtist = { list -> list.firstOrNull()?.let { controller.playTrack(it, list) } }
-                                    )
-                                    DesktopDestination.PLAYLISTS -> PlaylistsScreen(
                                         playlists = state.playlists,
-                                        tracks = state.tracks,
-                                        onCreatePlaylist = controller::createPlaylist,
-                                        onDeletePlaylist = controller::deletePlaylist,
-                                        onPlayTrack = { t, q -> controller.playTrack(t, q) },
-                                        onRemoveFromPlaylist = controller::removeTrackFromPlaylist
-                                    )
-                                    DesktopDestination.FAVORITES -> TracksScreen(
-                                        title = "Избранное",
-                                        tracks = filteredTracks.filter { it.isFavorite },
                                         currentTrackId = state.currentTrack?.id,
+                                        bottomInset = contentBottomInset,
+                                        onSelectTab = onSelectLibraryTab,
+                                        onOpenAlbum = onOpenAlbum,
+                                        onOpenArtist = onOpenArtist,
+                                        onBackFromDetail = onClearLibraryDetail,
+                                        onPlayTrack = onPlayTrack,
+                                        onPlayQueue = onPlayQueue,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onAddToQueue = onAddToQueue,
+                                        onPlayNext = onPlayNext,
+                                        onAddToPlaylist = onAddToPlaylist,
+                                        onCreatePlaylist = onCreatePlaylist,
+                                        onDeletePlaylist = onDeletePlaylist,
+                                        onRemoveFromPlaylist = onRemoveFromPlaylist
+                                    )
+                                    DesktopDestination.SEARCH -> SearchScreen(
+                                        query = state.searchQuery,
+                                        tracks = state.tracks,
+                                        albums = state.albums,
+                                        artists = state.artists,
                                         playlists = state.playlists,
-                                        onPlayTrack = { t, q -> controller.playTrack(t, q) },
-                                        onToggleFavorite = controller::toggleFavorite,
-                                        onAddToQueue = controller::addToQueue,
-                                        onPlayNext = controller::playNextInQueue,
-                                        onAddToPlaylist = controller::addTrackToPlaylist
+                                        currentTrackId = state.currentTrack?.id,
+                                        bottomInset = contentBottomInset,
+                                        onQueryChange = onSearchQueryChange,
+                                        onOpenAlbum = onOpenAlbum,
+                                        onOpenArtist = onOpenArtist,
+                                        onPlayTrack = onPlayTrack,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onAddToQueue = onAddToQueue,
+                                        onPlayNext = onPlayNext,
+                                        onAddToPlaylist = onAddToPlaylist
                                     )
                                     DesktopDestination.STATS -> StatsScreen(
                                         tracks = state.tracks,
-                                        history = state.recentHistory
+                                        history = state.recentHistory,
+                                        bottomInset = contentBottomInset
                                     )
                                     DesktopDestination.EQUALIZER -> EqualizerScreen(
                                         state = state.settings.equalizer,
                                         mpvAvailable = state.mpvAvailable,
-                                        onChange = controller::setEqualizer
+                                        bottomInset = contentBottomInset,
+                                        onChange = onEqualizerChange
                                     )
                                     DesktopDestination.SYNC -> SyncScreen(
                                         deviceName = state.settings.syncDeviceName,
                                         trackCount = state.tracks.size,
                                         playlistCount = state.playlists.size,
                                         allowRemoteDeletes = state.settings.syncAllowRemoteDeletes,
-                                        onToggleAllowDeletes = { controller.updateSettings { copy(syncAllowRemoteDeletes = it) } },
-                                        onDeviceNameChange = { controller.updateSettings { copy(syncDeviceName = it) } }
+                                        bottomInset = contentBottomInset,
+                                        onToggleAllowDeletes = { onUpdateSettings { copy(syncAllowRemoteDeletes = it) } },
+                                        onDeviceNameChange = { onUpdateSettings { copy(syncDeviceName = it) } }
                                     )
                                     DesktopDestination.SETTINGS -> SettingsScreen(
                                         settings = state.settings,
                                         mpvAvailable = state.mpvAvailable,
                                         mprisRegistered = state.mprisRegistered,
-                                        onAddFolder = controller::addMusicFolder,
-                                        onRemoveFolder = controller::removeMusicFolder,
-                                        onUpdateSettings = controller::updateSettings
+                                        bottomInset = contentBottomInset,
+                                        onAddFolder = onAddMusicFolder,
+                                        onRemoveFolder = onRemoveMusicFolder,
+                                        onUpdateSettings = onUpdateSettings
                                     )
                                 }
                             }
                         }
 
-                        // Floating Mini-Player Pill ONLY when the right Player Card is hidden / window is narrow
+                        // Floating Mini-Player Pill (matching alpha40_library.png) when right card is hidden
                         if (!showRightCard) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(104.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
+                                            )
+                                        )
+                                    )
+                            )
                             FloatingMiniPlayerPill(
                                 track = state.currentTrack,
-                                positionMsFlow = controller.positionMsFlow,
+                                positionMsFlow = positionMsFlow,
                                 durationMs = durationMs,
                                 isPlaying = isPlaying,
                                 colors = albumColors,
-                                onPlayPause = controller::togglePlayPause,
-                                onPrev = controller::playPrevious,
-                                onNext = controller::playNext,
-                                onSeekTo = controller::seekTo,
-                                onOpenLyrics = { controller.setFullscreenLyrics(true) },
+                                onPlayPause = onPlayPause,
+                                onPrev = onPrev,
+                                onNext = onNext,
+                                onOpenLyrics = { onSetFullscreenLyrics(true) },
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .widthIn(max = 760.dp)
                             )
                         }
                     }
@@ -285,36 +417,36 @@ fun DesktopApp(
                             romanizations = state.currentRomanizations,
                             queue = state.queue,
                             queueIndex = state.queueIndex,
-                            positionMsFlow = controller.positionMsFlow,
+                            positionMsFlow = positionMsFlow,
                             durationMs = durationMs,
                             isPlaying = isPlaying,
                             settings = state.settings,
                             colors = albumColors,
                             isLoadingLyrics = state.isLoadingLyrics,
                             isTranslating = state.isTranslatingLyrics,
-                            onSelectTab = controller::setRightPaneTab,
-                            onPlayPause = controller::togglePlayPause,
-                            onPrev = controller::playPrevious,
-                            onNext = controller::playNext,
-                            onSeekTo = controller::seekTo,
-                            onToggleShuffle = controller::toggleShuffle,
-                            onCycleRepeat = controller::cycleRepeatMode,
-                            onToggleFavorite = { state.currentTrack?.let(controller::toggleFavorite) },
-                            onVolumeChange = controller::setVolume,
-                            onToggleMute = controller::toggleMute,
-                            onOpenSearch = controller::openLyricsSearchDialog,
-                            onTranslate = controller::translateCurrentLyrics,
-                            onDeleteTranslation = controller::deleteCurrentTranslation,
-                            onToggleTranslation = { controller.updateSettings { copy(showTranslation = !showTranslation) } },
-                            onToggleRomanization = { controller.updateSettings { copy(showRomanization = !showRomanization) } },
-                            onAdjustOffset = controller::adjustLyricsOffset,
-                            onResetLyrics = controller::resetCurrentLyrics,
-                            onPlayQueueIndex = controller::playFromQueueIndex,
-                            onRemoveQueueIndex = controller::removeFromQueue,
-                            onClearQueue = controller::clearQueue,
-                            onFullscreen = { controller.setFullscreenLyrics(true) },
+                            onSelectTab = onSelectRightPaneTab,
+                            onPlayPause = onPlayPause,
+                            onPrev = onPrev,
+                            onNext = onNext,
+                            onSeekTo = onSeekTo,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
+                            onToggleFavorite = { state.currentTrack?.let(onToggleFavorite) },
+                            onVolumeChange = onVolumeChange,
+                            onToggleMute = onToggleMute,
+                            onOpenSearch = onOpenLyricsSearch,
+                            onTranslate = onTranslateLyrics,
+                            onDeleteTranslation = onDeleteTranslation,
+                            onToggleTranslation = { onUpdateSettings { copy(showTranslation = !showTranslation) } },
+                            onToggleRomanization = { onUpdateSettings { copy(showRomanization = !showRomanization) } },
+                            onAdjustOffset = onAdjustLyricsOffset,
+                            onResetLyrics = onResetLyrics,
+                            onPlayQueueIndex = onPlayQueueIndex,
+                            onRemoveQueueIndex = onRemoveQueueIndex,
+                            onClearQueue = onClearQueue,
+                            onFullscreen = { onSetFullscreenLyrics(true) },
                             modifier = Modifier
-                                .width(406.dp)
+                                .width(rightCardWidth)
                                 .fillMaxHeight()
                                 .padding(top = 12.dp, bottom = 12.dp, end = 12.dp)
                         )
@@ -331,30 +463,30 @@ fun DesktopApp(
                         track = state.currentTrack,
                         lyrics = state.currentLyrics,
                         romanizations = state.currentRomanizations,
-                        positionMsFlow = controller.positionMsFlow,
+                        positionMsFlow = positionMsFlow,
                         durationMs = durationMs,
                         isPlaying = isPlaying,
                         settings = state.settings,
                         colors = albumColors,
                         isLoadingLyrics = state.isLoadingLyrics,
                         isTranslating = state.isTranslatingLyrics,
-                        onClose = { controller.setFullscreenLyrics(false) },
-                        onPlayPause = controller::togglePlayPause,
-                        onPrev = controller::playPrevious,
-                        onNext = controller::playNext,
-                        onSeekTo = controller::seekTo,
-                        onToggleShuffle = controller::toggleShuffle,
-                        onCycleRepeat = controller::cycleRepeatMode,
-                        onToggleFavorite = { state.currentTrack?.let(controller::toggleFavorite) },
-                        onVolumeChange = controller::setVolume,
-                        onToggleMute = controller::toggleMute,
-                        onOpenSearch = controller::openLyricsSearchDialog,
-                        onTranslate = controller::translateCurrentLyrics,
-                        onDeleteTranslation = controller::deleteCurrentTranslation,
-                        onToggleTranslation = { controller.updateSettings { copy(showTranslation = !showTranslation) } },
-                        onToggleRomanization = { controller.updateSettings { copy(showRomanization = !showRomanization) } },
-                        onAdjustOffset = controller::adjustLyricsOffset,
-                        onResetLyrics = controller::resetCurrentLyrics
+                        onClose = { onSetFullscreenLyrics(false) },
+                        onPlayPause = onPlayPause,
+                        onPrev = onPrev,
+                        onNext = onNext,
+                        onSeekTo = onSeekTo,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
+                        onToggleFavorite = { state.currentTrack?.let(onToggleFavorite) },
+                        onVolumeChange = onVolumeChange,
+                        onToggleMute = onToggleMute,
+                        onOpenSearch = onOpenLyricsSearch,
+                        onTranslate = onTranslateLyrics,
+                        onDeleteTranslation = onDeleteTranslation,
+                        onToggleTranslation = { onUpdateSettings { copy(showTranslation = !showTranslation) } },
+                        onToggleRomanization = { onUpdateSettings { copy(showRomanization = !showRomanization) } },
+                        onAdjustOffset = onAdjustLyricsOffset,
+                        onResetLyrics = onResetLyrics
                     )
                 }
 
@@ -365,15 +497,15 @@ fun DesktopApp(
                         isSearching = state.isSearchingLyrics,
                         results = state.lyricsSearchResults,
                         error = state.lyricsSearchError,
-                        onSearch = controller::searchLyricsOnline,
-                        onPick = controller::pickLyricsCandidate,
-                        onDismiss = controller::dismissLyricsSearchDialog
+                        onSearch = onSearchLyricsOnline,
+                        onPick = onPickLyricsCandidate,
+                        onDismiss = onDismissLyricsSearch
                     )
                 }
 
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (showRightCard) 24.dp else 94.dp)
                 )
             }
         }
@@ -391,11 +523,8 @@ private fun DesktopNavRail(
     val items = remember {
         listOf(
             NavItem(DesktopDestination.HOME, "Главная", Icons.Rounded.Home),
-            NavItem(DesktopDestination.TRACKS, "Треки", Icons.Rounded.MusicNote),
-            NavItem(DesktopDestination.ALBUMS, "Альбомы", Icons.Rounded.Album),
-            NavItem(DesktopDestination.ARTISTS, "Артисты", Icons.Rounded.Person),
-            NavItem(DesktopDestination.PLAYLISTS, "Списки", Icons.AutoMirrored.Rounded.PlaylistPlay),
-            NavItem(DesktopDestination.FAVORITES, "Избр.", Icons.Rounded.Favorite),
+            NavItem(DesktopDestination.LIBRARY, "Медиа", Icons.Rounded.LibraryMusic),
+            NavItem(DesktopDestination.SEARCH, "Поиск", Icons.Rounded.Search),
             NavItem(DesktopDestination.STATS, "Статы", Icons.Rounded.BarChart),
             NavItem(DesktopDestination.EQUALIZER, "EQ", Icons.Rounded.GraphicEq),
             NavItem(DesktopDestination.SYNC, "Синк", Icons.Rounded.Sync),
@@ -404,6 +533,7 @@ private fun DesktopNavRail(
     }
     NavigationRail(
         containerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.width(78.dp),
         header = {
             if (appIcon != null) {
                 Image(
@@ -417,20 +547,37 @@ private fun DesktopNavRail(
             }
         }
     ) {
-        items.forEach { item ->
-            NavigationRailItem(
-                selected = selected == item.dest,
-                onClick = { onSelect(item.dest) },
-                icon = { Icon(item.icon, item.label, modifier = Modifier.size(20.dp)) },
-                label = { Text(item.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
-                colors = NavigationRailItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onBackground,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items.forEach { item ->
+                NavigationRailItem(
+                    selected = selected == item.dest,
+                    onClick = { onSelect(item.dest) },
+                    icon = { Icon(item.icon, item.label, modifier = Modifier.size(20.dp)) },
+                    label = {
+                        Text(
+                            item.label,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelSmall,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    colors = NavigationRailItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
                 )
-            )
+            }
         }
     }
 }
@@ -438,6 +585,7 @@ private fun DesktopNavRail(
 @Composable
 private fun MobileStyleTopBar(
     appIcon: ImageBitmap?,
+    showBrandText: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     isScanning: Boolean,
@@ -461,7 +609,12 @@ private fun MobileStyleTopBar(
             color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Row(
-                modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+                modifier = Modifier.padding(
+                    start = 8.dp,
+                    end = if (showBrandText) 14.dp else 8.dp,
+                    top = 7.dp,
+                    bottom = 7.dp
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -472,12 +625,14 @@ private fun MobileStyleTopBar(
                         modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
                     )
                 }
-                Text(
-                    "PixelPlayer Extended",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                if (showBrandText) {
+                    Text(
+                        "PixelPlayer Extended",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -485,7 +640,7 @@ private fun MobileStyleTopBar(
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text("Поиск треков, артистов, альбомов…", maxLines = 1) },
+            placeholder = { Text("Поиск музыки… (Ctrl+K)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -520,7 +675,11 @@ private fun MobileStyleTopBar(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onRescan)
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onRescan)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Refresh, "Пересканировать медиатеку", modifier = Modifier.size(20.dp))
@@ -532,7 +691,11 @@ private fun MobileStyleTopBar(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onTogglePlayerCard)
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onTogglePlayerCard)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Lyrics, "Открыть плеер / текст", modifier = Modifier.size(20.dp))
@@ -543,7 +706,11 @@ private fun MobileStyleTopBar(
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onToggleTheme)
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onToggleTheme)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -559,6 +726,10 @@ private fun MobileStyleTopBar(
     }
 }
 
+/**
+ * Floating mobile-authentic Mini-Player pill matching `alpha40_library.png`:
+ * circular progress ring drawn around the album cover in `Canvas` draw phase (0 recompositions!).
+ */
 @Composable
 private fun FloatingMiniPlayerPill(
     track: DesktopTrack?,
@@ -569,10 +740,16 @@ private fun FloatingMiniPlayerPill(
     onPlayPause: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
-    onSeekTo: (Long) -> Unit,
     onOpenLyrics: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val positionState = positionMsFlow.collectAsState()
+    val safeDur = (durationMs.takeIf { it > 0L } ?: track?.durationMs ?: 0L).coerceAtLeast(1L)
+    val playRadius by animateDpAsState(
+        targetValue = if (isPlaying) 14.dp else 22.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
+    )
+
     Surface(
         modifier = modifier.fillMaxWidth().height(72.dp),
         shape = RoundedCornerShape(26.dp),
@@ -581,33 +758,81 @@ private fun FloatingMiniPlayerPill(
         shadowElevation = 10.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().clickable(onClick = onOpenLyrics).padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onOpenLyrics)
+                .padding(start = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ArtworkImage(track?.artPath, track?.title, shape = RoundedCornerShape(14.dp), decodeSizePx = 112, modifier = Modifier.size(46.dp))
-            Column(Modifier.width(180.dp)) {
-                Text(track?.title ?: "Ничего не играет", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track?.artist ?: "Выберите трек", style = MaterialTheme.typography.labelSmall, color = colors.content.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Album art with circular progress ring (reads positionState.value strictly inside Canvas!)
+            Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+                ArtworkImage(
+                    artPath = track?.artPath,
+                    contentDescription = track?.title,
+                    shape = CircleShape,
+                    decodeSizePx = 112,
+                    iconSize = 20.dp,
+                    modifier = Modifier.size(40.dp)
+                )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = 3.dp.toPx()
+                    val progress = (positionState.value.toFloat() / safeDur).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = colors.content.copy(alpha = 0.20f),
+                        style = Stroke(width = stroke)
+                    )
+                    if (progress > 0f) {
+                        drawArc(
+                            color = colors.accent,
+                            startAngle = -90f,
+                            sweepAngle = progress * 360f,
+                            useCenter = false,
+                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        )
+                    }
+                }
             }
-            WavySeekBar(
-                positionMsFlow = positionMsFlow,
-                durationMs = durationMs.takeIf { it > 0L } ?: track?.durationMs ?: 0L,
-                isPlaying = isPlaying,
-                onSeekTo = onSeekTo,
-                activeColor = colors.accent,
-                inactiveColor = colors.content.copy(alpha = 0.24f),
-                thumbRadiusDp = 5.dp,
-                modifier = Modifier.weight(1f).height(24.dp)
-            )
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track?.title ?: "Ничего не играет",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    track?.artist ?: "Выберите трек",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.content.copy(alpha = 0.74f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             IconButton(onClick = onPrev) { Icon(Icons.Rounded.SkipPrevious, "Назад", tint = colors.content) }
-            Surface(shape = CircleShape, color = colors.playPauseContainer, modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onPlayPause)) {
+            Surface(
+                shape = RoundedCornerShape(playRadius),
+                color = colors.playPauseContainer,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(playRadius))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onPlayPause)
+            ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Воспроизведение", tint = colors.playPauseContent)
+                    Icon(
+                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        "Воспроизведение",
+                        tint = colors.playPauseContent
+                    )
                 }
             }
             IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, "Далее", tint = colors.content) }
-            IconButton(onClick = onOpenLyrics) { Icon(Icons.Rounded.OpenInFull, "На весь экран (F)", tint = colors.content) }
+            IconButton(onClick = onOpenLyrics) { Icon(Icons.Rounded.OpenInFull, "На весь экран (F)", tint = colors.content, modifier = Modifier.size(20.dp)) }
         }
     }
 }

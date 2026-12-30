@@ -9,34 +9,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeMonochrome
+import com.materialkolor.scheme.SchemeTonalSpot
 import com.pixel.player.desktop.data.ThemeMode
-
-private fun hsl(h: Float, s: Float, l: Float): Color {
-    val c = (1f - kotlin.math.abs(2f * l - 1f)) * s
-    val x = c * (1f - kotlin.math.abs(((h / 60f) % 2f) - 1f))
-    val m = l - c / 2f
-    val (r, g, b) = when {
-        h < 60f -> Triple(c, x, 0f)
-        h < 120f -> Triple(x, c, 0f)
-        h < 180f -> Triple(0f, c, x)
-        h < 240f -> Triple(0f, x, c)
-        h < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    return Color((r + m).coerceIn(0f, 1f), (g + m).coerceIn(0f, 1f), (b + m).coerceIn(0f, 1f))
-}
-
-private fun colorToHue(color: Color): Float {
-    val hsb = java.awt.Color.RGBtoHSB(
-        (color.red * 255).toInt(),
-        (color.green * 255).toInt(),
-        (color.blue * 255).toInt(),
-        null
-    )
-    return hsb[0] * 360f
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Exact Android PixelPlayer Extended default dark palette (from Color.kt). */
 private val MobileDarkColorScheme = darkColorScheme(
@@ -115,8 +95,9 @@ private val MobileLightColorScheme = lightColorScheme(
 )
 
 /**
- * Rich, saturated album-derived palette mirroring Android's `FullPlayerContent` & `LyricsSheet`
- * (deep olive/indigo/plum card surface with high-contrast pastel play/pause & highlight accents).
+ * Perceptually calibrated album-derived palette backed by Google Material Color Utilities HCT
+ * (`SchemeTonalSpot` / `SchemeMonochrome`), mirroring Android's `FullPlayerContent` & `LyricsSheet`
+ * with guaranteed WCAG contrast across every cover art hue and monochrome covers.
  */
 @Immutable
 data class AlbumPlayerColors(
@@ -133,51 +114,84 @@ data class AlbumPlayerColors(
     val pillContainer: Color
 )
 
+fun buildAlbumPlayerColors(
+    seed: ExtractedSeed,
+    themeMode: ThemeMode
+): AlbumPlayerColors {
+    val isDark = themeMode != ThemeMode.LIGHT
+    val hct = Hct.fromInt(seed.argb)
+    val scheme = if (seed.isNeutral) {
+        SchemeMonochrome(sourceColorHct = hct, isDark = isDark, contrastLevel = 0.0)
+    } else {
+        SchemeTonalSpot(sourceColorHct = hct, isDark = isDark, contrastLevel = 0.0)
+    }
+
+    return if (!isDark) {
+        AlbumPlayerColors(
+            container = Color(scheme.primaryContainer),
+            content = Color(scheme.onPrimaryContainer),
+            accent = Color(scheme.primary),
+            accentContent = Color(scheme.onPrimary),
+            playPauseContainer = Color(scheme.tertiaryContainer),
+            playPauseContent = Color(scheme.onTertiaryContainer),
+            secondaryButtonContainer = Color(scheme.secondaryContainer),
+            secondaryButtonContent = Color(scheme.onSecondaryContainer),
+            controlContainer = Color.White.copy(alpha = 0.84f),
+            controlContent = Color(scheme.onSurface),
+            pillContainer = Color(scheme.surfaceContainerHigh).copy(alpha = 0.72f)
+        )
+    } else {
+        val baseContainer = Color(scheme.primaryContainer)
+        val container = if (themeMode == ThemeMode.AMOLED) {
+            Color(
+                red = baseContainer.red * 0.62f,
+                green = baseContainer.green * 0.62f,
+                blue = baseContainer.blue * 0.62f,
+                alpha = 1f
+            )
+        } else {
+            baseContainer
+        }
+        AlbumPlayerColors(
+            container = container,
+            content = Color(scheme.onPrimaryContainer),
+            accent = Color(scheme.primary),
+            accentContent = Color(scheme.onPrimary),
+            playPauseContainer = Color(scheme.tertiary),
+            playPauseContent = Color(scheme.onTertiary),
+            secondaryButtonContainer = Color(scheme.primary),
+            secondaryButtonContent = Color(scheme.onPrimary),
+            controlContainer = Color(scheme.surfaceContainerLowest).copy(alpha = 0.86f),
+            controlContent = Color(scheme.onSurface),
+            pillContainer = Color.Black.copy(alpha = 0.24f)
+        )
+    }
+}
+
 @Composable
 fun rememberAlbumPlayerColors(
     artPath: String?,
     dynamicEnabled: Boolean,
     themeMode: ThemeMode
 ): AlbumPlayerColors {
-    val seed = remember(artPath, dynamicEnabled) {
-        if (dynamicEnabled) DynamicPaletteExtractor.extractSeedColor(artPath) else Color(0xFF6C4FF5)
-    }
-    val h = colorToHue(seed)
-    val hPrevNext = (h + 12f) % 360f
-    val hPlayPause = (h + 118f) % 360f
-
-    val target = if (themeMode == ThemeMode.LIGHT) {
-        AlbumPlayerColors(
-            container = hsl(h, 0.45f, 0.89f),
-            content = hsl(h, 0.55f, 0.14f),
-            accent = hsl(h, 0.58f, 0.32f),
-            accentContent = Color.White,
-            playPauseContainer = hsl(hPlayPause, 0.44f, 0.78f),
-            playPauseContent = hsl(hPlayPause, 0.55f, 0.14f),
-            secondaryButtonContainer = hsl(hPrevNext, 0.48f, 0.80f),
-            secondaryButtonContent = hsl(hPrevNext, 0.55f, 0.15f),
-            controlContainer = Color.White.copy(alpha = 0.72f),
-            controlContent = hsl(h, 0.40f, 0.16f),
-            pillContainer = hsl(h, 0.38f, 0.82f)
-        )
+    val initialSeed = if (dynamicEnabled) {
+        DynamicPaletteExtractor.getCachedSeed(artPath) ?: DynamicPaletteExtractor.DEFAULT_SEED
     } else {
-        // Rich dark tonal surface like mobile olive/indigo FullPlayerContent & LyricsSheet
-        AlbumPlayerColors(
-            container = hsl(h, 0.62f, 0.17f),
-            content = hsl(h, 0.50f, 0.90f),
-            accent = hsl(h, 0.72f, 0.78f),
-            accentContent = hsl(h, 0.65f, 0.14f),
-            playPauseContainer = hsl(hPlayPause, 0.48f, 0.78f),
-            playPauseContent = hsl(hPlayPause, 0.55f, 0.13f),
-            secondaryButtonContainer = hsl(hPrevNext, 0.58f, 0.74f),
-            secondaryButtonContent = hsl(hPrevNext, 0.60f, 0.13f),
-            controlContainer = Color(0xFF0E0D13).copy(alpha = 0.82f),
-            controlContent = Color(0xFFF4EFF7),
-            pillContainer = Color.Black.copy(alpha = 0.28f)
-        )
+        DynamicPaletteExtractor.DEFAULT_SEED
     }
 
-    val spec = tween<Color>(500)
+    val seed by produceState(initialValue = initialSeed, artPath, dynamicEnabled) {
+        value = if (!dynamicEnabled || artPath.isNullOrBlank()) {
+            DynamicPaletteExtractor.DEFAULT_SEED
+        } else {
+            DynamicPaletteExtractor.getCachedSeed(artPath) ?: withContext(Dispatchers.IO) {
+                DynamicPaletteExtractor.extractSeed(artPath)
+            }
+        }
+    }
+
+    val target = buildAlbumPlayerColors(seed, themeMode)
+    val spec = tween<Color>(450)
     return AlbumPlayerColors(
         container = animateColorAsState(target.container, spec).value,
         content = animateColorAsState(target.content, spec).value,

@@ -7,18 +7,23 @@ import com.sun.jna.Pointer
 import com.sun.jna.ptr.DoubleByReference
 import com.sun.jna.ptr.IntByReference
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Closeable
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 data class PlaybackSnapshot(
     val positionMs: Long = 0L,
@@ -67,6 +72,9 @@ interface LibMpv : Library {
 /**
  * Native Linux audio engine backed by `libmpv.so.2` over PipeWire/ALSA.
  *
+ * All JNA calls execute strictly on a dedicated single-thread actor ([mpvExecutor]) so
+ * the Compose/Swing UI thread NEVER blocks on locks or native IPC.
+ *
  * Calls `libc.setlocale(LC_NUMERIC, "C")` prior to `mpv_create()`, which is mandatory on
  * non-C locales (e.g., `ru_RU.UTF-8`) where `mpv_create()` otherwise returns `NULL`.
  */
@@ -74,103 +82,118 @@ class MpvAudioEngine(
     private val onTrackEnded: () -> Unit = {}
 ) : Closeable {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val lock = Any()
+    private val mpvExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "mpv-actor").apply { isDaemon = true }
+    }
+    private val mpvDispatcher = mpvExecutor.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + mpvDispatcher)
 
-    private val libMpv: LibMpv?
+    private var libMpv: LibMpv? = null
     private var handle: Pointer? = null
     private var pollJob: Job? = null
+
+    @Volatile
+    private var closed = false
+
+    @Volatile
+    private var availableFlag = false
 
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
     val isAvailable: Boolean
-        get() = handle != null
+        get() = availableFlag
 
-    @Volatile
     private var lastEndTriggerToken: Long = -1L
-
-    @Volatile
     private var loadGeneration: Long = 0L
-
-    @Volatile
     private var pendingSeekMs: Long? = null
-
-    @Volatile
     private var hasSeenPlayingForGeneration: Long = -1L
-
-    @Volatile
     private var currentFilePath: String? = null
+
+    // Coalesced high-frequency slider updates so dragging volume/EQ never floods libmpv.
+    private val pendingVolume = AtomicReference<Float?>(null)
+    private val volumeDrainScheduled = AtomicBoolean(false)
+    private val pendingEq = AtomicReference<EqualizerState?>(null)
+    private val eqDrainScheduled = AtomicBoolean(false)
 
     init {
         Locale.setDefault(Locale.US)
         LibC.INSTANCE?.runCatching { setlocale(LibC.LC_NUMERIC, "C") }
-        libMpv = LibMpv.tryLoad()
-        val mpv = libMpv
-        if (mpv != null) {
-            val ctx = runCatching { mpv.mpv_create() }.getOrNull()
+        val loaded = LibMpv.tryLoad()
+        libMpv = loaded
+        if (loaded != null) {
+            val ctx = runCatching { loaded.mpv_create() }.getOrNull()
             if (ctx != null) {
-                mpv.mpv_set_option_string(ctx, "video", "no")
-                mpv.mpv_set_option_string(ctx, "audio-display", "no")
-                mpv.mpv_set_option_string(ctx, "terminal", "no")
-                mpv.mpv_set_option_string(ctx, "idle", "yes")
-                mpv.mpv_set_option_string(ctx, "gapless-audio", "yes")
-                mpv.mpv_set_option_string(ctx, "ytdl", "no")
-                mpv.mpv_set_option_string(ctx, "keep-open", "yes")
-                mpv.mpv_set_option_string(ctx, "volume-max", "150")
-                mpv.mpv_set_option_string(ctx, "volume", "85")
-                val initCode = mpv.mpv_initialize(ctx)
+                loaded.mpv_set_option_string(ctx, "video", "no")
+                loaded.mpv_set_option_string(ctx, "audio-display", "no")
+                loaded.mpv_set_option_string(ctx, "terminal", "no")
+                loaded.mpv_set_option_string(ctx, "idle", "yes")
+                loaded.mpv_set_option_string(ctx, "gapless-audio", "yes")
+                loaded.mpv_set_option_string(ctx, "ytdl", "no")
+                loaded.mpv_set_option_string(ctx, "keep-open", "yes")
+                loaded.mpv_set_option_string(ctx, "volume-max", "150")
+                loaded.mpv_set_option_string(ctx, "volume", "85")
+                val initCode = loaded.mpv_initialize(ctx)
                 if (initCode >= 0) {
                     handle = ctx
+                    availableFlag = true
                     startPolling()
                 } else {
-                    mpv.mpv_terminate_destroy(ctx)
+                    loaded.mpv_terminate_destroy(ctx)
                 }
             }
         }
     }
 
+    private fun dispatch(block: (LibMpv, Pointer) -> Unit) {
+        if (closed || !availableFlag) return
+        runCatching {
+            mpvExecutor.execute {
+                val ctx = handle ?: return@execute
+                val mpv = libMpv ?: return@execute
+                if (closed) return@execute
+                runCatching { block(mpv, ctx) }
+            }
+        }
+    }
+
     fun playFile(filePath: String, startPositionMs: Long = 0L, autoPlay: Boolean = true) {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            val mpv = libMpv ?: return
-            loadGeneration += 1L
-            currentFilePath = filePath
-            pendingSeekMs = startPositionMs.takeIf { it > 0L }
-            mpv.mpv_set_property_string(ctx, "pause", if (autoPlay) "no" else "yes")
-            val args: Array<String?> = arrayOf("loadfile", filePath, "replace", null)
-            mpv.mpv_command(ctx, args)
-            _snapshot.value = _snapshot.value.copy(
+        val safeStart = startPositionMs.coerceAtLeast(0L)
+        _snapshot.update {
+            it.copy(
                 currentFilePath = filePath,
-                positionMs = startPositionMs,
+                positionMs = safeStart,
                 isPaused = !autoPlay,
                 isPlaying = autoPlay,
                 isLoaded = true,
                 eofReached = false
             )
         }
+        dispatch { mpv, ctx ->
+            loadGeneration += 1L
+            currentFilePath = filePath
+            pendingSeekMs = safeStart.takeIf { it > 0L }
+            mpv.mpv_set_property_string(ctx, "pause", if (autoPlay) "no" else "yes")
+            val args: Array<String?> = arrayOf("loadfile", filePath, "replace", null)
+            mpv.mpv_command(ctx, args)
+        }
     }
 
     fun setPaused(paused: Boolean) {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            libMpv?.mpv_set_property_string(ctx, "pause", if (paused) "yes" else "no")
-            _snapshot.value = _snapshot.value.copy(
+        _snapshot.update {
+            it.copy(
                 isPaused = paused,
-                isPlaying = !paused && _snapshot.value.isLoaded
+                isPlaying = !paused && it.isLoaded
             )
+        }
+        dispatch { mpv, ctx ->
+            mpv.mpv_set_property_string(ctx, "pause", if (paused) "yes" else "no")
         }
     }
 
     fun stop() {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            loadGeneration += 1L
-            currentFilePath = null
-            pendingSeekMs = null
-            val args: Array<String?> = arrayOf("stop", null)
-            libMpv?.mpv_command(ctx, args)
-            _snapshot.value = _snapshot.value.copy(
+        _snapshot.update {
+            it.copy(
                 positionMs = 0L,
                 durationMs = 0L,
                 isPlaying = false,
@@ -180,84 +203,101 @@ class MpvAudioEngine(
                 currentFilePath = null
             )
         }
+        dispatch { mpv, ctx ->
+            loadGeneration += 1L
+            currentFilePath = null
+            pendingSeekMs = null
+            val args: Array<String?> = arrayOf("stop", null)
+            mpv.mpv_command(ctx, args)
+        }
     }
 
     fun seekTo(positionMs: Long) {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            val sec = String.format(Locale.ROOT, "%.3f", (positionMs.coerceAtLeast(0L)) / 1000.0)
+        val clamped = positionMs.coerceAtLeast(0L)
+        _snapshot.update { it.copy(positionMs = clamped, eofReached = false) }
+        dispatch { mpv, ctx ->
+            val sec = String.format(Locale.ROOT, "%.3f", clamped / 1000.0)
             val args: Array<String?> = arrayOf("seek", sec, "absolute", "exact", null)
-            libMpv?.mpv_command(ctx, args)
-            _snapshot.value = _snapshot.value.copy(
-                positionMs = positionMs.coerceAtLeast(0L),
-                eofReached = false
-            )
+            mpv.mpv_command(ctx, args)
         }
     }
 
     fun setVolume(volume: Float) {
-        synchronized(lock) {
-            val clamped = volume.coerceIn(0f, 1f)
-            val ctx = handle ?: return
-            libMpv?.mpv_set_property_string(
-                ctx,
-                "volume",
-                String.format(Locale.ROOT, "%.1f", clamped * 100f)
-            )
-            _snapshot.value = _snapshot.value.copy(volume = clamped)
+        val clamped = volume.coerceIn(0f, 1f)
+        _snapshot.update { it.copy(volume = clamped) }
+        pendingVolume.set(clamped)
+        if (volumeDrainScheduled.compareAndSet(false, true)) {
+            dispatch { mpv, ctx ->
+                volumeDrainScheduled.set(false)
+                val target = pendingVolume.getAndSet(null) ?: return@dispatch
+                mpv.mpv_set_property_string(
+                    ctx,
+                    "volume",
+                    String.format(Locale.ROOT, "%.1f", target * 100f)
+                )
+            }
         }
     }
 
     fun setMuted(muted: Boolean) {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            libMpv?.mpv_set_property_string(ctx, "mute", if (muted) "yes" else "no")
-            _snapshot.value = _snapshot.value.copy(muted = muted)
+        _snapshot.update { it.copy(muted = muted) }
+        dispatch { mpv, ctx ->
+            mpv.mpv_set_property_string(ctx, "mute", if (muted) "yes" else "no")
         }
     }
 
     fun setSpeed(speed: Float) {
-        synchronized(lock) {
-            val clamped = speed.coerceIn(0.5f, 2.0f)
-            val ctx = handle ?: return
-            libMpv?.mpv_set_property_string(
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        _snapshot.update { it.copy(speed = clamped) }
+        dispatch { mpv, ctx ->
+            mpv.mpv_set_property_string(
                 ctx,
                 "speed",
                 String.format(Locale.ROOT, "%.2f", clamped)
             )
-            _snapshot.value = _snapshot.value.copy(speed = clamped)
         }
     }
 
     fun setEqualizer(state: EqualizerState) {
-        synchronized(lock) {
-            val ctx = handle ?: return
-            if (!state.enabled) {
-                libMpv?.mpv_set_property_string(ctx, "af", "")
-                return
+        pendingEq.set(state)
+        if (eqDrainScheduled.compareAndSet(false, true)) {
+            dispatch { mpv, ctx ->
+                eqDrainScheduled.set(false)
+                val eq = pendingEq.getAndSet(null) ?: return@dispatch
+                applyEqualizerLocked(mpv, ctx, eq)
             }
-            val filters = buildList {
-                if (kotlin.math.abs(state.preampDb) > 0.05f) {
-                    add(String.format(Locale.ROOT, "volume=volume=%.1fdB", state.preampDb))
-                }
-                EqualizerState.FREQUENCIES_HZ.forEachIndexed { idx, freq ->
-                    val gain = state.bandsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
-                    if (kotlin.math.abs(gain) > 0.05f) {
-                        add(String.format(Locale.ROOT, "equalizer=f=%d:t=o:w=1:g=%.1f", freq, gain))
-                    }
-                }
-            }
-            val af = if (filters.isEmpty()) "" else "lavfi=[${filters.joinToString(",")}]"
-            libMpv?.mpv_set_property_string(ctx, "af", af)
         }
+    }
+
+    private fun applyEqualizerLocked(mpv: LibMpv, ctx: Pointer, state: EqualizerState) {
+        if (!state.enabled) {
+            mpv.mpv_set_property_string(ctx, "af", "")
+            return
+        }
+        val filters = buildList {
+            if (kotlin.math.abs(state.preampDb) > 0.05f) {
+                add(String.format(Locale.ROOT, "volume=volume=%.1fdB", state.preampDb))
+            }
+            EqualizerState.FREQUENCIES_HZ.forEachIndexed { idx, freq ->
+                val gain = state.bandsDb.getOrElse(idx) { 0f }.coerceIn(-12f, 12f)
+                if (kotlin.math.abs(gain) > 0.05f) {
+                    add(String.format(Locale.ROOT, "equalizer=f=%d:t=o:w=1:g=%.1f", freq, gain))
+                }
+            }
+        }
+        val af = if (filters.isEmpty()) "" else "lavfi=[${filters.joinToString(",")}]"
+        mpv.mpv_set_property_string(ctx, "af", af)
     }
 
     private fun startPolling() {
         pollJob = scope.launch {
-            while (isActive) {
-                val snap = readSnapshot()
+            while (isActive && !closed) {
+                val (snap, ended) = readSnapshotOnActor()
                 if (snap != null && snap != _snapshot.value) {
                     _snapshot.value = snap
+                }
+                if (ended) {
+                    onTrackEnded()
                 }
                 val delayMs = if (snap?.isPlaying == true) 40L else 300L
                 delay(delayMs)
@@ -265,68 +305,60 @@ class MpvAudioEngine(
         }
     }
 
-    private fun readSnapshot(): PlaybackSnapshot? {
-        val triggerEnd: Boolean
-        val result: PlaybackSnapshot
-        val genSnapshot: Long
-        synchronized(lock) {
-            val ctx = handle ?: return null
-            val mpv = libMpv ?: return null
-            genSnapshot = loadGeneration
+    private fun readSnapshotOnActor(): Pair<PlaybackSnapshot?, Boolean> {
+        val ctx = handle ?: return null to false
+        val mpv = libMpv ?: return null to false
+        val genSnapshot = loadGeneration
 
-            val timePosSec = getDouble(mpv, ctx, "time-pos") ?: 0.0
-            val durationSec = getDouble(mpv, ctx, "duration") ?: 0.0
-            val paused = getFlag(mpv, ctx, "pause") ?: true
-            val eof = getFlag(mpv, ctx, "eof-reached") ?: false
-            val idle = getFlag(mpv, ctx, "core-idle") ?: true
-            val vol = ((getDouble(mpv, ctx, "volume") ?: 85.0) / 100.0).toFloat().coerceIn(0f, 1f)
-            val muted = getFlag(mpv, ctx, "mute") ?: false
-            val speed = (getDouble(mpv, ctx, "speed") ?: 1.0).toFloat()
+        val timePosSec = getDouble(mpv, ctx, "time-pos") ?: 0.0
+        val durationSec = getDouble(mpv, ctx, "duration") ?: 0.0
+        val paused = getFlag(mpv, ctx, "pause") ?: true
+        val eof = getFlag(mpv, ctx, "eof-reached") ?: false
+        val idle = getFlag(mpv, ctx, "core-idle") ?: true
+        val vol = ((getDouble(mpv, ctx, "volume") ?: 85.0) / 100.0).toFloat().coerceIn(0f, 1f)
+        val muted = getFlag(mpv, ctx, "mute") ?: false
+        val speed = (getDouble(mpv, ctx, "speed") ?: 1.0).toFloat()
 
-            val posMs = (timePosSec * 1000.0).toLong().coerceAtLeast(0L)
-            val durMs = (durationSec * 1000.0).toLong().coerceAtLeast(0L)
-            val isLoaded = currentFilePath != null && !idle || (currentFilePath != null && durMs > 0L)
-            val isPlaying = currentFilePath != null && !paused && !eof
+        val posMs = (timePosSec * 1000.0).toLong().coerceAtLeast(0L)
+        val durMs = (durationSec * 1000.0).toLong().coerceAtLeast(0L)
+        val isLoaded = (currentFilePath != null && !idle) || (currentFilePath != null && durMs > 0L)
+        val isPlaying = currentFilePath != null && !paused && !eof
 
-            if (isPlaying && durMs > 0L) {
-                hasSeenPlayingForGeneration = genSnapshot
-            }
-
-            // Apply initial seek once mpv reports duration > 0
-            val seekTarget = pendingSeekMs
-            if (seekTarget != null && durMs > 0L) {
-                pendingSeekMs = null
-                val sec = String.format(Locale.ROOT, "%.3f", seekTarget / 1000.0)
-                val args: Array<String?> = arrayOf("seek", sec, "absolute", "exact", null)
-                mpv.mpv_command(ctx, args)
-            }
-
-            triggerEnd = eof &&
-                hasSeenPlayingForGeneration == genSnapshot &&
-                lastEndTriggerToken != genSnapshot &&
-                durMs > 0L
-
-            if (triggerEnd) {
-                lastEndTriggerToken = genSnapshot
-            }
-
-            result = PlaybackSnapshot(
-                positionMs = posMs,
-                durationMs = durMs,
-                isPlaying = isPlaying,
-                isLoaded = isLoaded,
-                isPaused = paused,
-                eofReached = eof,
-                speed = speed,
-                volume = vol,
-                muted = muted,
-                currentFilePath = currentFilePath
-            )
+        if (isPlaying && durMs > 0L) {
+            hasSeenPlayingForGeneration = genSnapshot
         }
+
+        // Apply initial seek once mpv reports duration > 0
+        val seekTarget = pendingSeekMs
+        if (seekTarget != null && durMs > 0L) {
+            pendingSeekMs = null
+            val sec = String.format(Locale.ROOT, "%.3f", seekTarget / 1000.0)
+            val args: Array<String?> = arrayOf("seek", sec, "absolute", "exact", null)
+            mpv.mpv_command(ctx, args)
+        }
+
+        val triggerEnd = eof &&
+            hasSeenPlayingForGeneration == genSnapshot &&
+            lastEndTriggerToken != genSnapshot &&
+            durMs > 0L
+
         if (triggerEnd) {
-            onTrackEnded()
+            lastEndTriggerToken = genSnapshot
         }
-        return result
+
+        val result = PlaybackSnapshot(
+            positionMs = posMs,
+            durationMs = durMs,
+            isPlaying = isPlaying,
+            isLoaded = isLoaded,
+            isPaused = paused,
+            eofReached = eof,
+            speed = speed,
+            volume = pendingVolume.get() ?: vol,
+            muted = muted,
+            currentFilePath = currentFilePath
+        )
+        return result to triggerEnd
     }
 
     private fun getDouble(mpv: LibMpv, ctx: Pointer, name: String): Double? {
@@ -342,14 +374,20 @@ class MpvAudioEngine(
     }
 
     override fun close() {
+        if (closed) return
+        closed = true
+        availableFlag = false
         pollJob?.cancel()
         scope.cancel()
-        synchronized(lock) {
-            val ctx = handle
-            handle = null
-            if (ctx != null) {
-                runCatching { libMpv?.mpv_terminate_destroy(ctx) }
-            }
+        runCatching {
+            mpvExecutor.submit {
+                val ctx = handle
+                handle = null
+                if (ctx != null) {
+                    runCatching { libMpv?.mpv_terminate_destroy(ctx) }
+                }
+            }.get(500, TimeUnit.MILLISECONDS)
         }
+        mpvExecutor.shutdownNow()
     }
 }

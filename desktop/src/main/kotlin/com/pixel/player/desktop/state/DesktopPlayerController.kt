@@ -25,12 +25,16 @@ import com.pixel.player.desktop.lyrics.ParsedLyrics
 import com.pixel.player.sync.SyncManifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,15 +42,20 @@ import java.io.Closeable
 
 enum class DesktopDestination {
     HOME,
-    TRACKS,
-    ALBUMS,
-    ARTISTS,
-    PLAYLISTS,
-    FAVORITES,
+    LIBRARY,
+    SEARCH,
     STATS,
     EQUALIZER,
     SYNC,
     SETTINGS
+}
+
+enum class LibraryTab {
+    TRACKS,
+    ALBUMS,
+    ARTISTS,
+    PLAYLISTS,
+    FAVORITES
 }
 
 enum class RightPaneTab {
@@ -66,7 +75,6 @@ data class DesktopUiState(
     val currentTrack: DesktopTrack? = null,
     val currentLyrics: ParsedLyrics? = null,
     val currentRomanizations: List<String?> = emptyList(),
-    val currentWaveform: List<Float> = emptyList(),
     val isScanning: Boolean = false,
     val scanProgress: ScanProgress? = null,
     val isLoadingLyrics: Boolean = false,
@@ -80,10 +88,26 @@ data class DesktopUiState(
     val mpvAvailable: Boolean = false,
     val mprisRegistered: Boolean = false,
     val destination: DesktopDestination = DesktopDestination.HOME,
+    val libraryTab: LibraryTab = LibraryTab.TRACKS,
+    val selectedAlbumKey: String? = null,
+    val selectedArtistName: String? = null,
     val rightPaneTab: RightPaneTab = RightPaneTab.PLAYER,
     val rightPaneOpen: Boolean = true,
     val isFullscreenLyrics: Boolean = false,
     val searchQuery: String = ""
+)
+
+private data class MprisStateSnapshot(
+    val trackId: String?,
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val artPath: String?,
+    val durationMs: Long?,
+    val isPlaying: Boolean,
+    val shuffle: Boolean,
+    val repeat: RepeatMode,
+    val volumePct: Int
 )
 
 class DesktopPlayerController(
@@ -159,6 +183,10 @@ class DesktopPlayerController(
     private var accumulatedPlayMs: Long = 0L
     private var lastPlaybackSampleMs: Long = 0L
 
+    private var saveSettingsJob: Job? = null
+    @Volatile
+    private var pendingSettingsToSave: DesktopSettings? = null
+
     init {
         val initialSettings = _uiState.value.settings
         audioEngine.setVolume(initialSettings.volume)
@@ -166,29 +194,57 @@ class DesktopPlayerController(
         audioEngine.setSpeed(initialSettings.playbackSpeed)
         audioEngine.setEqualizer(initialSettings.equalizer)
 
-        val mprisOk = mprisController.start()
-        _uiState.update { it.copy(mprisRegistered = mprisOk) }
+        scope.launch(Dispatchers.IO) {
+            val mprisOk = mprisController.start()
+            _uiState.update { it.copy(mprisRegistered = mprisOk) }
+        }
 
         scope.launch {
             reloadFromDb()
             rescanLibrary()
         }
 
+        // Fast hot-field splitter (stays lightweight — NO D-Bus or SQLite calls here!)
         scope.launch {
             playbackFlow.collectLatest { snap ->
                 if (_positionMsFlow.value != snap.positionMs) _positionMsFlow.value = snap.positionMs
                 if (_isPlayingFlow.value != snap.isPlaying) _isPlayingFlow.value = snap.isPlaying
                 if (_durationMsFlow.value != snap.durationMs) _durationMsFlow.value = snap.durationMs
-                val state = _uiState.value
-                mprisController.updateState(
-                    track = state.currentTrack,
-                    playing = snap.isPlaying,
-                    shuffle = state.settings.shuffleEnabled,
-                    repeat = state.settings.repeatMode,
-                    vol = snap.volume
-                )
-                trackPlayHistory(snap, state.currentTrack)
+                trackPlayHistory(snap, _uiState.value.currentTrack)
             }
+        }
+
+        // Deduplicated MPRIS updates strictly on Dispatchers.IO (never fires on 40ms position ticks)
+        scope.launch(Dispatchers.IO) {
+            combine(_uiState, playbackFlow) { state, snap ->
+                val t = state.currentTrack
+                Triple(
+                    MprisStateSnapshot(
+                        trackId = t?.id,
+                        title = t?.title,
+                        artist = t?.artist,
+                        album = t?.album,
+                        artPath = t?.artPath,
+                        durationMs = t?.durationMs,
+                        isPlaying = snap.isPlaying,
+                        shuffle = state.settings.shuffleEnabled,
+                        repeat = state.settings.repeatMode,
+                        volumePct = (snap.volume * 100f).toInt()
+                    ),
+                    t,
+                    snap.volume
+                )
+            }
+                .distinctUntilChanged { a, b -> a.first == b.first }
+                .collectLatest { (mprisSnap, track, vol) ->
+                    mprisController.updateState(
+                        track = track,
+                        playing = mprisSnap.isPlaying,
+                        shuffle = mprisSnap.shuffle,
+                        repeat = mprisSnap.repeat,
+                        vol = vol
+                    )
+                }
         }
     }
 
@@ -204,8 +260,9 @@ class DesktopPlayerController(
         lastPlaybackSampleMs = now
         if (accumulatedPlayMs >= 15_000L && playRecordedForTrackId != track.id) {
             playRecordedForTrackId = track.id
+            val playedMs = accumulatedPlayMs
             scope.launch(Dispatchers.IO) {
-                database.recordPlay(track.id, accumulatedPlayMs)
+                database.recordPlay(track.id, playedMs)
                 val history = database.getRecentHistory(80)
                 val refreshed = database.getAllTracks()
                 updateLibraryLists(refreshed, history)
@@ -266,8 +323,9 @@ class DesktopPlayerController(
                     scanProgress = null
                 )
             }
-            if (_uiState.value.currentTrack != null && _uiState.value.currentLyrics == null) {
-                loadLyricsForTrack(_uiState.value.currentTrack!!, allowOnline = false)
+            val cur = _uiState.value.currentTrack
+            if (cur != null && _uiState.value.currentLyrics == null) {
+                loadLyricsForTrack(cur, allowOnline = false)
             }
         }
     }
@@ -286,18 +344,11 @@ class DesktopPlayerController(
                 currentTrack = track,
                 currentLyrics = null,
                 currentRomanizations = emptyList(),
-                currentWaveform = emptyList(),
                 isLoadingLyrics = true
             )
         }
         audioEngine.playFile(track.filePath, startPositionMs = startPositionMs, autoPlay = true)
         loadLyricsForTrack(track, allowOnline = true)
-        scope.launch {
-            val peaks = scanner.extractWaveform(track)
-            if (_uiState.value.currentTrack?.id == track.id) {
-                _uiState.update { it.copy(currentWaveform = peaks) }
-            }
-        }
     }
 
     fun playFromQueueIndex(index: Int) {
@@ -548,7 +599,6 @@ class DesktopPlayerController(
     }
 
     private suspend fun applyLyricsIfCurrent(trackId: String, parsed: ParsedLyrics) {
-        // Offload Kuromoji / Pinyin4j dictionary loading & tokenization to IO/Default so UI never freezes.
         val romanizations = withContext(Dispatchers.IO) {
             if (parsed.isSynced) {
                 parsed.syncedLines.map { line -> DesktopRomanizer.romanize(line.text) }
@@ -600,7 +650,10 @@ class DesktopPlayerController(
                 }
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(isSearchingLyrics = false, lyricsSearchError = err.message ?: "Ошибка поиска")
+                    it.copy(
+                        isSearchingLyrics = false,
+                        lyricsSearchError = err.message ?: "Ошибка поиска"
+                    )
                 }
             }
         }
@@ -608,24 +661,32 @@ class DesktopPlayerController(
 
     fun pickLyricsCandidate(candidate: LyricsSearchCandidate) {
         val track = _uiState.value.currentTrack ?: return
-        database.saveLyrics(track.id, candidate.rawContent, candidate.providerName, 0, userEdited = true)
-        val parsed = DesktopLyricsParser.parse(candidate.rawContent, candidate.providerName, 0)
         _uiState.update { it.copy(showFetchLyricsDialog = false, toastMessage = "Текст загружен: ${candidate.providerName}") }
-        scope.launch { applyLyricsIfCurrent(track.id, parsed) }
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                database.saveLyrics(track.id, candidate.rawContent, candidate.providerName, 0, userEdited = true)
+                DesktopLyricsParser.parse(candidate.rawContent, candidate.providerName, 0)
+            }
+            applyLyricsIfCurrent(track.id, parsed)
+        }
     }
 
     fun resetCurrentLyrics() {
         val track = _uiState.value.currentTrack ?: return
-        database.deleteLyrics(track.id)
         _uiState.update { it.copy(currentLyrics = null, currentRomanizations = emptyList(), toastMessage = "Текст сброшен") }
+        scope.launch(Dispatchers.IO) {
+            database.deleteLyrics(track.id)
+        }
     }
 
     fun adjustLyricsOffset(deltaMs: Int) {
         val track = _uiState.value.currentTrack ?: return
         val cur = _uiState.value.currentLyrics ?: return
         val next = (cur.syncOffsetMs + deltaMs).coerceIn(-10_000, 10_000)
-        database.updateLyricsOffset(track.id, next)
         _uiState.update { it.copy(currentLyrics = cur.copy(syncOffsetMs = next)) }
+        scope.launch(Dispatchers.IO) {
+            database.updateLyricsOffset(track.id, next)
+        }
     }
 
     fun translateCurrentLyrics(regenerate: Boolean = false) {
@@ -656,8 +717,10 @@ class DesktopPlayerController(
                 lyrics = baseLyrics
             )
             result.onSuccess { translatedRaw ->
-                database.saveLyrics(track.id, translatedRaw, currentLyrics.provider, currentLyrics.syncOffsetMs, userEdited = true)
-                val parsed = DesktopLyricsParser.parse(translatedRaw, currentLyrics.provider, currentLyrics.syncOffsetMs)
+                val parsed = withContext(Dispatchers.IO) {
+                    database.saveLyrics(track.id, translatedRaw, currentLyrics.provider, currentLyrics.syncOffsetMs, userEdited = true)
+                    DesktopLyricsParser.parse(translatedRaw, currentLyrics.provider, currentLyrics.syncOffsetMs)
+                }
                 applyLyricsIfCurrent(track.id, parsed)
                 _uiState.update { it.copy(isTranslatingLyrics = false, toastMessage = "Перевод готов") }
             }.onFailure { err ->
@@ -669,15 +732,64 @@ class DesktopPlayerController(
     fun deleteCurrentTranslation() {
         val track = _uiState.value.currentTrack ?: return
         val cur = _uiState.value.currentLyrics ?: return
-        val stripped = DesktopLyricsParser.stripTranslations(cur.rawContent)
-        database.saveLyrics(track.id, stripped, cur.provider, cur.syncOffsetMs, userEdited = true)
-        val parsed = DesktopLyricsParser.parse(stripped, cur.provider, cur.syncOffsetMs)
-        scope.launch { applyLyricsIfCurrent(track.id, parsed) }
         _uiState.update { it.copy(toastMessage = "Перевод удалён") }
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                val stripped = DesktopLyricsParser.stripTranslations(cur.rawContent)
+                database.saveLyrics(track.id, stripped, cur.provider, cur.syncOffsetMs, userEdited = true)
+                DesktopLyricsParser.parse(stripped, cur.provider, cur.syncOffsetMs)
+            }
+            applyLyricsIfCurrent(track.id, parsed)
+        }
     }
 
     fun setDestination(destination: DesktopDestination) {
-        _uiState.update { it.copy(destination = destination) }
+        _uiState.update {
+            if (destination == DesktopDestination.LIBRARY && it.destination == DesktopDestination.LIBRARY) {
+                it.copy(selectedAlbumKey = null, selectedArtistName = null)
+            } else {
+                it.copy(destination = destination)
+            }
+        }
+    }
+
+    fun setLibraryTab(tab: LibraryTab) {
+        _uiState.update {
+            it.copy(
+                destination = DesktopDestination.LIBRARY,
+                libraryTab = tab,
+                selectedAlbumKey = null,
+                selectedArtistName = null
+            )
+        }
+    }
+
+    fun openAlbum(albumKey: String) {
+        _uiState.update {
+            it.copy(
+                destination = DesktopDestination.LIBRARY,
+                selectedAlbumKey = albumKey,
+                selectedArtistName = null
+            )
+        }
+    }
+
+    fun openArtist(artistName: String) {
+        _uiState.update {
+            it.copy(
+                destination = DesktopDestination.LIBRARY,
+                selectedArtistName = artistName,
+                selectedAlbumKey = null
+            )
+        }
+    }
+
+    fun clearLibraryDetail() {
+        _uiState.update { it.copy(selectedAlbumKey = null, selectedArtistName = null) }
+    }
+
+    fun focusSearch() {
+        _uiState.update { it.copy(destination = DesktopDestination.SEARCH) }
     }
 
     fun setRightPaneTab(tab: RightPaneTab) {
@@ -699,7 +811,13 @@ class DesktopPlayerController(
     }
 
     fun setSearchQuery(query: String) {
-        _uiState.update { it.copy(searchQuery = query) }
+        _uiState.update { state ->
+            val goSearch = query.isNotBlank() && state.destination != DesktopDestination.SEARCH
+            state.copy(
+                searchQuery = query,
+                destination = if (goSearch) DesktopDestination.SEARCH else state.destination
+            )
+        }
     }
 
     fun clearToast() {
@@ -721,10 +839,20 @@ class DesktopPlayerController(
     }
 
     fun updateSettings(transform: DesktopSettings.() -> DesktopSettings) {
+        var updatedSnapshot: DesktopSettings? = null
         _uiState.update { state ->
             val updated = state.settings.transform().copy(updatedAtMs = System.currentTimeMillis())
-            database.saveSettings(updated)
+            updatedSnapshot = updated
             state.copy(settings = updated)
+        }
+        val toSave = updatedSnapshot ?: return
+        pendingSettingsToSave = toSave
+        saveSettingsJob?.cancel()
+        saveSettingsJob = scope.launch(Dispatchers.IO) {
+            delay(300L)
+            val latest = pendingSettingsToSave ?: return@launch
+            pendingSettingsToSave = null
+            database.saveSettings(latest)
         }
     }
 
@@ -761,6 +889,11 @@ class DesktopPlayerController(
             .sortedBy { it.name.lowercase() }
 
     override fun close() {
+        saveSettingsJob?.cancel()
+        pendingSettingsToSave?.let { unsaved ->
+            pendingSettingsToSave = null
+            runCatching { database.saveSettings(unsaved) }
+        }
         mprisController.close()
         audioEngine.close()
         database.close()

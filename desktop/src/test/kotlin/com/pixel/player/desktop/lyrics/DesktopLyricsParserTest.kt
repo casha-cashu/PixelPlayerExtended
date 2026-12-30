@@ -22,6 +22,8 @@ class DesktopLyricsParserTest {
         assertTrue(parsed.hasTranslation)
         assertEquals(2, parsed.syncedLines.size)
         assertEquals(3, parsed.syncedLines[0].words.size)
+        assertTrue(parsed.syncedLines[0].words[1].startsNewWord, "Trailing space on previous ELRC token must start a new word")
+        assertTrue(parsed.syncedLines[0].words[2].startsNewWord, "Trailing space on previous ELRC token must start a new word")
         assertEquals("Положи свои деньги", parsed.syncedLines[0].translation)
         assertEquals("Second line", parsed.syncedLines[1].text)
         assertEquals("yeah yeah", parsed.syncedLines[1].backgroundText)
