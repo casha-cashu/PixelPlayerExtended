@@ -1,9 +1,9 @@
 package com.pixel.player.desktop.lyrics
 
-import java.util.regex.Pattern
-import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.roundToLong
 
 object DesktopLyricsParser {
 
@@ -11,7 +11,9 @@ object DesktopLyricsParser {
     private val ELRC_WORD_REGEX = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>([^<]+)""")
     private val BG_VOCAL_REGEX = Regex("""\s*\(([^()]{2,})\)\s*$""")
     private val META_TAG_REGEX = Regex("""^\[(ti|ar|al|by|offset|re|ve|length|id|la):.*]$""", RegexOption.IGNORE_CASE)
-    private val OFFSET_REGEX = Regex("""^\[offset:([+-]?\d+)]$""", RegexOption.IGNORE_CASE)
+    private val VOICE_PREFIX_REGEX = Regex("""^v(\d+):\s*""", RegexOption.IGNORE_CASE)
+    private val BG_TAG_REGEX = Regex("""^\[bg:(.*)]$""", RegexOption.IGNORE_CASE)
+    private val TR_TAG_REGEX = Regex("""^\[tr:(.*)]$""", RegexOption.IGNORE_CASE)
 
     fun parse(
         rawContent: String,
@@ -52,6 +54,96 @@ object DesktopLyricsParser {
         }
     }
 
+    /**
+     * Strips redundant outer balanced parentheses pairs from backing vocal text
+     * so `(Put your body on my jeans)` and `((Put your body on my jeans))` both
+     * normalize cleanly to `Put your body on my jeans` (UI adds a single pair).
+     */
+    fun normalizeBackgroundText(raw: String): String {
+        var s = raw.replace(Regex("\\s+"), " ").trim()
+        while (s.length >= 2 && s.startsWith('(') && s.endsWith(')') && isWrappedInSingleOuterParens(s)) {
+            s = s.substring(1, s.length - 1).trim()
+        }
+        return s
+    }
+
+    private fun isWrappedInSingleOuterParens(s: String): Boolean {
+        var depth = 0
+        for (i in s.indices) {
+            when (s[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0 && i < s.lastIndex) return false
+                    if (depth < 0) return false
+                }
+            }
+        }
+        return depth == 0
+    }
+
+    private fun stripOuterParensFromWords(words: List<LyricWord>): List<LyricWord> {
+        if (words.isEmpty()) return words
+        val mutable = words.toMutableList()
+        while (mutable.size >= 1) {
+            val firstTxt = mutable.first().text
+            val lastTxt = mutable.last().text
+            if (firstTxt.startsWith('(') && lastTxt.endsWith(')')) {
+                val full = buildWordsText(mutable)
+                if (isWrappedInSingleOuterParens(full)) {
+                    val trimmedFirst = firstTxt.removePrefix("(")
+                    if (trimmedFirst.isEmpty()) mutable.removeAt(0)
+                    else mutable[0] = mutable[0].copy(text = trimmedFirst)
+                    if (mutable.isEmpty()) break
+                    val lastIdx = mutable.lastIndex
+                    val trimmedLast = mutable[lastIdx].text.removeSuffix(")")
+                    if (trimmedLast.isEmpty()) mutable.removeAt(lastIdx)
+                    else mutable[lastIdx] = mutable[lastIdx].copy(text = trimmedLast)
+                    continue
+                }
+            }
+            break
+        }
+        return if (mutable.isEmpty()) emptyList() else {
+            mutable[0] = mutable[0].copy(startsNewWord = true)
+            mutable
+        }
+    }
+
+    private fun parseElrcWords(body: String): Pair<List<LyricWord>, String> {
+        val wordMatches = ELRC_WORD_REGEX.findAll(body).toList()
+        if (wordMatches.isEmpty()) return emptyList<LyricWord>() to body
+
+        var prevEndedWithSpace = false
+        val words = wordMatches.mapIndexed { idx, wm ->
+            val start = toMillis(wm.groupValues[1], wm.groupValues[2], wm.groupValues[3])
+            var rawToken = wm.groupValues[4]
+            if (idx == 0) {
+                rawToken = VOICE_PREFIX_REGEX.replace(rawToken, "")
+            }
+            val startsNew = idx == 0 || rawToken.firstOrNull()?.isWhitespace() == true || prevEndedWithSpace
+            prevEndedWithSpace = rawToken.lastOrNull()?.isWhitespace() == true
+            val tokenText = rawToken.trim()
+            LyricWord(startMs = start, endMs = start, text = tokenText, startsNewWord = startsNew)
+        }.filter { it.text.isNotEmpty() }
+
+        val finalized = words.mapIndexed { idx, w ->
+            val nextStart = words.getOrNull(idx + 1)?.startMs ?: (w.startMs + 450L)
+            w.copy(
+                endMs = maxOf(w.startMs + 60L, nextStart),
+                startsNewWord = if (idx == 0) true else w.startsNewWord
+            )
+        }
+        return finalized to buildWordsText(finalized)
+    }
+
+    fun buildWordsText(words: List<LyricWord>): String = buildString {
+        words.forEachIndexed { idx, w ->
+            if (idx > 0 && w.startsNewWord) append(' ')
+            append(w.text)
+        }
+    }
+
     private fun parseLrc(content: String): Pair<List<LyricLine>, List<String>> {
         val rawLines = content.replace("\r\n", "\n").split("\n")
         val parsed = mutableListOf<LyricLine>()
@@ -69,6 +161,31 @@ object DesktopLyricsParser {
                 continue
             }
 
+            // Standalone [bg:...] or [tr:...] lines attach to previous parsed line if encountered directly
+            val orphanBg = BG_TAG_REGEX.matchEntire(raw)
+            if (orphanBg != null && parsed.isNotEmpty()) {
+                val (bgWordsRaw, bgCleanRaw) = parseElrcWords(orphanBg.groupValues[1].trim())
+                val bgWords = stripOuterParensFromWords(bgWordsRaw)
+                val bgText = normalizeBackgroundText(if (bgWords.isNotEmpty()) buildWordsText(bgWords) else bgCleanRaw)
+                    .takeIf { it.isNotBlank() }
+                if (bgText != null) {
+                    val last = parsed.last()
+                    parsed[parsed.lastIndex] = last.copy(backgroundText = bgText, backgroundWords = bgWords)
+                }
+                i++
+                continue
+            }
+            val orphanTr = TR_TAG_REGEX.matchEntire(raw)
+            if (orphanTr != null && parsed.isNotEmpty()) {
+                val trText = orphanTr.groupValues[1].trim().takeIf { it.isNotBlank() }
+                if (trText != null) {
+                    val last = parsed.last()
+                    parsed[parsed.lastIndex] = last.copy(translation = trText)
+                }
+                i++
+                continue
+            }
+
             val timeMatches = LRC_TIME_REGEX.findAll(raw).toList()
             if (timeMatches.isEmpty()) {
                 plain += raw
@@ -76,47 +193,54 @@ object DesktopLyricsParser {
                 continue
             }
 
-            val body = LRC_TIME_REGEX.replace(raw, "").trim()
+            var body = LRC_TIME_REGEX.replace(raw, "").trim()
             val times = timeMatches.map { toMillis(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
 
-            // Check if Enhanced LRC word timings exist
-            val wordMatches = ELRC_WORD_REGEX.findAll(body).toList()
-            val (mainWords, cleanText) = if (wordMatches.isNotEmpty()) {
-                var prevEndedWithSpace = true
-                val words = wordMatches.mapIndexed { idx, wm ->
-                    val start = toMillis(wm.groupValues[1], wm.groupValues[2], wm.groupValues[3])
-                    val rawToken = wm.groupValues[4]
-                    val startsNew = idx == 0 || rawToken.firstOrNull()?.isWhitespace() == true || prevEndedWithSpace
-                    prevEndedWithSpace = rawToken.lastOrNull()?.isWhitespace() == true
-                    val tokenText = rawToken.trim()
-                    LyricWord(startMs = start, endMs = start, text = tokenText, startsNewWord = startsNew)
-                }.filter { it.text.isNotEmpty() }
-                val finalized = words.mapIndexed { idx, w ->
-                    val nextStart = words.getOrNull(idx + 1)?.startMs ?: (w.startMs + 450L)
-                    w.copy(endMs = maxOf(w.startMs + 60L, nextStart))
-                }
-                finalized to finalized.joinToString(" ") { it.text }
-            } else {
-                emptyList<LyricWord>() to body
+            var voice: String? = null
+            val voiceMatch = VOICE_PREFIX_REGEX.find(body)
+            if (voiceMatch != null) {
+                voice = "v${voiceMatch.groupValues[1]}"
+                body = body.substring(voiceMatch.range.last + 1)
             }
 
-            // Detect trailing "(backing vocal)" ONLY when not already the whole line
+            val (mainWords, cleanText) = parseElrcWords(body)
+
+            // Detect trailing "(backing vocal)" ONLY when not already the whole line and not word-synced
             var mainText = cleanText
             var bgText: String? = null
+            var bgWords: List<LyricWord> = emptyList()
             if (mainWords.isEmpty()) {
                 val bgMatch = BG_VOCAL_REGEX.find(mainText)
                 if (bgMatch != null && bgMatch.range.first > 0) {
-                    bgText = bgMatch.groupValues[1].trim()
+                    bgText = normalizeBackgroundText(bgMatch.groupValues[1]).takeIf { it.isNotBlank() }
                     mainText = mainText.substring(0, bgMatch.range.first).trim()
                 }
             }
 
-            // Detect same-timestamp translation lines immediately following
+            // Attach immediately following [bg:...], [tr:...], or same-timestamp translation lines
             val primaryTime = times.first()
             var translation: String? = null
             var bgTranslation: String? = null
             while (i + 1 < rawLines.size) {
                 val nextRaw = rawLines[i + 1].trim()
+                val bgTag = BG_TAG_REGEX.matchEntire(nextRaw)
+                if (bgTag != null) {
+                    val (bwRaw, btRaw) = parseElrcWords(bgTag.groupValues[1].trim())
+                    val bwClean = stripOuterParensFromWords(bwRaw)
+                    bgWords = bwClean
+                    bgText = normalizeBackgroundText(if (bwClean.isNotEmpty()) buildWordsText(bwClean) else btRaw)
+                        .takeIf { it.isNotBlank() }
+                    i++
+                    continue
+                }
+                val trTag = TR_TAG_REGEX.matchEntire(nextRaw)
+                if (trTag != null) {
+                    val tr = trTag.groupValues[1].trim().takeIf { it.isNotBlank() }
+                    if (tr != null && translation == null) translation = tr
+                    i++
+                    continue
+                }
+
                 val nextMatches = LRC_TIME_REGEX.findAll(nextRaw).toList()
                 if (nextMatches.size == 1) {
                     val nt = toMillis(
@@ -126,10 +250,12 @@ object DesktopLyricsParser {
                     )
                     val nextBody = LRC_TIME_REGEX.replace(nextRaw, "").trim()
                     if (nt == primaryTime && nextBody.isNotBlank() && !ELRC_WORD_REGEX.containsMatchIn(nextBody)) {
-                        if (nextBody.startsWith("(((") || (bgText != null && nextBody.startsWith("(") && nextBody.endsWith(")") && translation != null)) {
-                            bgTranslation = nextBody.removePrefix("(").removeSuffix(")").trim()
+                        val trInner = TR_TAG_REGEX.matchEntire(nextBody)?.groupValues?.get(1)?.trim()
+                        val resolvedBody = trInner ?: nextBody
+                        if (resolvedBody.startsWith("(((") || (bgText != null && resolvedBody.startsWith("(") && resolvedBody.endsWith(")") && translation != null)) {
+                            bgTranslation = normalizeBackgroundText(resolvedBody)
                         } else if (translation == null) {
-                            translation = nextBody
+                            translation = resolvedBody
                         }
                         i++
                         continue
@@ -145,8 +271,10 @@ object DesktopLyricsParser {
                     text = mainText,
                     words = if (times.size == 1) mainWords else emptyList(),
                     backgroundText = bgText,
+                    backgroundWords = if (times.size == 1) bgWords else emptyList(),
                     translation = translation,
-                    backgroundTranslation = bgTranslation
+                    backgroundTranslation = bgTranslation,
+                    voice = voice
                 )
             }
             i++
@@ -194,7 +322,7 @@ object DesktopLyricsParser {
                             if (role.equals("x-bg", ignoreCase = true)) {
                                 extractSpanWords(el, bgWords, plainBg)
                             } else if (role.equals("x-translation", ignoreCase = true) || role.equals("x-roman", ignoreCase = true)) {
-                                // Handled via plain text fallback if needed
+                                // Handled via translation pipeline
                             } else {
                                 val begin = parseClockTime(el.getAttribute("begin"))
                                 val end = parseClockTime(el.getAttribute("end"))
@@ -219,7 +347,8 @@ object DesktopLyricsParser {
             }
 
             val mainText = plainMain.toString().replace(Regex("\\s+"), " ").trim()
-            val bgText = plainBg.toString().replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
+            val cleanBgWords = stripOuterParensFromWords(bgWords)
+            val bgText = normalizeBackgroundText(plainBg.toString()).takeIf { it.isNotEmpty() }
             if (mainText.isEmpty() && bgText == null) continue
 
             lines += LyricLine(
@@ -228,7 +357,7 @@ object DesktopLyricsParser {
                 text = mainText,
                 words = mainWords,
                 backgroundText = bgText,
-                backgroundWords = bgWords,
+                backgroundWords = cleanBgWords,
                 voice = voice
             )
         }
@@ -276,12 +405,17 @@ object DesktopLyricsParser {
     private fun fillLineEndTimes(lines: List<LyricLine>): List<LyricLine> {
         if (lines.isEmpty()) return emptyList()
         return lines.mapIndexed { idx, line ->
-            val nextStart = lines.getOrNull(idx + 1)?.timeMs ?: (line.timeMs + 4000L)
             val lastWordEnd = maxOf(
                 line.words.maxOfOrNull { it.endMs } ?: 0L,
                 line.backgroundWords.maxOfOrNull { it.endMs } ?: 0L
             )
-            val computedEnd = maxOf(line.endMs, nextStart, lastWordEnd, line.timeMs + 100L)
+            val computedEnd = if (line.endMs > line.timeMs) {
+                // Preserve explicit TTML <p end="..."> so overlapping lines & silent gaps match mobile.
+                maxOf(line.endMs, lastWordEnd, line.timeMs + 100L)
+            } else {
+                val nextStart = lines.getOrNull(idx + 1)?.timeMs ?: (line.timeMs + 4000L)
+                maxOf(nextStart, lastWordEnd, line.timeMs + 100L)
+            }
             line.copy(endMs = computedEnd)
         }
     }
@@ -308,7 +442,7 @@ object DesktopLyricsParser {
         val v = raw.trim()
         if (v.isEmpty()) return null
         if (v.endsWith("s")) {
-            return (v.dropLast(1).toDoubleOrNull() ?: return null).times(1000.0).toLong()
+            return (v.dropLast(1).toDoubleOrNull() ?: return null).times(1000.0).roundToLong()
         }
         val parts = v.split(":")
         return when (parts.size) {
@@ -316,14 +450,14 @@ object DesktopLyricsParser {
                 val h = parts[0].toLongOrNull() ?: return null
                 val m = parts[1].toLongOrNull() ?: return null
                 val s = parts[2].toDoubleOrNull() ?: return null
-                h * 3_600_000L + m * 60_000L + (s * 1000.0).toLong()
+                h * 3_600_000L + m * 60_000L + (s * 1000.0).roundToLong()
             }
             2 -> {
                 val m = parts[0].toLongOrNull() ?: return null
                 val s = parts[1].toDoubleOrNull() ?: return null
-                m * 60_000L + (s * 1000.0).toLong()
+                m * 60_000L + (s * 1000.0).roundToLong()
             }
-            1 -> (parts[0].toDoubleOrNull() ?: return null).times(1000.0).toLong()
+            1 -> (parts[0].toDoubleOrNull() ?: return null).times(1000.0).roundToLong()
             else -> null
         }
     }
@@ -344,7 +478,7 @@ object DesktopLyricsParser {
             val splitAfterSpace = current.isNotEmpty() && word.startsNewWord
 
             if (splitAfterSpace || splitCjk) {
-                clusters += LyricalClusterBuild(current.toList(), leadingSpace)
+                clusters += LyricWordCluster(current.toList(), leadingSpace)
                 current = mutableListOf()
                 leadingSpace = splitAfterSpace && !suppressSpace
             } else if (current.isEmpty()) {
@@ -357,9 +491,6 @@ object DesktopLyricsParser {
         }
         return clusters
     }
-
-    private fun LyricalClusterBuild(words: List<LyricWord>, leadingSpace: Boolean) =
-        LyricWordCluster(words = words, hasLeadingSpace = leadingSpace)
 
     fun Char.isCjkOrKana(): Boolean {
         val block = Character.UnicodeBlock.of(this)
@@ -387,6 +518,7 @@ object DesktopLyricsParser {
         return buildString {
             for (line in rawLines) {
                 val trimmed = line.trim()
+                if (TR_TAG_REGEX.matches(trimmed)) continue
                 val match = LRC_TIME_REGEX.find(trimmed)
                 if (match != null) {
                     val ts = toMillis(match.groupValues[1], match.groupValues[2], match.groupValues[3])

@@ -22,6 +22,7 @@ import com.pixel.player.desktop.lyrics.DesktopLyricsParser
 import com.pixel.player.desktop.lyrics.DesktopRomanizer
 import com.pixel.player.desktop.lyrics.LyricsSearchCandidate
 import com.pixel.player.desktop.lyrics.ParsedLyrics
+import com.pixel.player.desktop.ui.components.ArtworkBitmapCache
 import com.pixel.player.sync.SyncManifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -285,6 +286,9 @@ class DesktopPlayerController(
                 currentTrack = current
             )
         }
+        scope.launch(Dispatchers.IO) {
+            ArtworkBitmapCache.preloadThumbnails(tracks.mapNotNull { it.artPath }.distinct(), 96)
+        }
     }
 
     private fun updateLibraryLists(tracks: List<DesktopTrack>, history: List<PlayHistoryEntry>) {
@@ -326,6 +330,9 @@ class DesktopPlayerController(
             val cur = _uiState.value.currentTrack
             if (cur != null && _uiState.value.currentLyrics == null) {
                 loadLyricsForTrack(cur, allowOnline = false)
+            }
+            scope.launch(Dispatchers.IO) {
+                ArtworkBitmapCache.preloadThumbnails(tracks.mapNotNull { it.artPath }.distinct(), 96)
             }
         }
     }

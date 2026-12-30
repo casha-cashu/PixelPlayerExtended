@@ -78,8 +78,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -643,7 +646,7 @@ private fun TracksContent(
                     contentPadding = PaddingValues(top = 2.dp, bottom = bottomInset, end = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(sorted, key = { _, t -> t.id }) { idx, track ->
+                    itemsIndexed(sorted, key = { _, t -> t.id }, contentType = { _, _ -> "track_row" }) { idx, track ->
                         TrackRowItem(
                             index = idx + 1,
                             track = track,
@@ -696,10 +699,10 @@ private fun SortHeader(label: String, active: Boolean, asc: Boolean, modifier: M
 }
 
 /**
- * Mobile-authentic track card matching `alpha40_library.png`:
- * - Inactive rows are soft rounded cards (`18.dp`).
- * - Active playing row morphs into a FULL PILL (`28.dp`) highlighted card with circular playing EQ badge!
- * - Supports mouse hover states, `PointerIcon.Hand`, and desktop right-click `ContextMenuArea`.
+ * Ultra-lightweight mobile-authentic track card matching `alpha40_library.png`:
+ * - Zero `ContextMenuArea` / `hoverable` / `Surface` wrappers during scroll -> silky smooth 120 FPS.
+ * - `DropdownMenu` mounts ONLY when opened (via `⋮` button OR right-click!).
+ * - Active playing row morphs into a FULL PILL (`28.dp`) highlighted card with circular playing EQ badge.
  */
 @Composable
 fun TrackRowItem(
@@ -715,150 +718,137 @@ fun TrackRowItem(
     onAddToPlaylist: (String) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
 
     val shape = if (isPlaying) RoundedCornerShape(28.dp) else RoundedCornerShape(18.dp)
-    val bg = when {
-        isPlaying -> MaterialTheme.colorScheme.primaryContainer
-        hovered -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+    val bg = if (isPlaying) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
     }
     val titleColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     val subColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 
-    ContextMenuArea(
-        items = {
-            buildList {
-                add(ContextMenuItem("Играть") { onClick() })
-                add(ContextMenuItem("Играть следующим") { onPlayNext() })
-                add(ContextMenuItem("Добавить в очередь") { onAddToQueue() })
-                add(ContextMenuItem(if (track.isFavorite) "Убрать из избранного" else "В избранное") { onToggleFavorite() })
-                playlists.forEach { pl ->
-                    add(ContextMenuItem("Добавить в «${pl.name}»") { onAddToPlaylist(pl.id) })
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(track.id) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                            menuExpanded = true
+                        }
+                    }
                 }
             }
-        }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            shape = shape,
-            color = bg,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .hoverable(interaction)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(onClick = onClick)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
-                    if (isPlaying) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.GraphicEq,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Text("$index", style = MaterialTheme.typography.bodySmall, color = subColor)
-                    }
-                }
-                Row(Modifier.weight(2.2f).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ArtworkImage(
-                        artPath = track.artPath,
-                        contentDescription = track.title,
-                        shape = if (isPlaying) CircleShape else RoundedCornerShape(12.dp),
-                        iconSize = 18.dp,
-                        decodeSizePx = 96,
-                        modifier = Modifier.size(42.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            track.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            color = titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            track.artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = subColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (showAlbumColumn) {
-                    Text(
-                        track.album,
-                        Modifier.weight(1.3f).padding(end = 10.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = subColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Box(Modifier.width(102.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (track.isHiRes) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else if (isPlaying) {
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        }
-                    ) {
-                        Text(
-                            track.qualityBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (track.isHiRes) MaterialTheme.colorScheme.onTertiaryContainer else subColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1
-                        )
-                    }
-                }
-                Text(formatDurationMs(track.durationMs), Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, color = subColor)
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp).pointerHoverIcon(PointerIcon.Hand)) {
+        Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
+            if (isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        "Избранное",
-                        modifier = Modifier.size(18.dp),
-                        tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else subColor
+                        Icons.Rounded.GraphicEq,
+                        null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(34.dp).pointerHoverIcon(PointerIcon.Hand)) {
-                        Icon(Icons.Rounded.MoreVert, "Меню", tint = titleColor, modifier = Modifier.size(18.dp))
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Играть следующим") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = { onPlayNext(); menuExpanded = false })
-                        DropdownMenuItem(text = { Text("Добавить в очередь") }, leadingIcon = { Icon(Icons.Rounded.Add, null) }, onClick = { onAddToQueue(); menuExpanded = false })
-                        if (playlists.isNotEmpty()) {
-                            HorizontalDivider()
-                            playlists.forEach { pl ->
-                                DropdownMenuItem(
-                                    text = { Text("В «${pl.name}»") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
-                                    onClick = { onAddToPlaylist(pl.id); menuExpanded = false }
-                                )
-                            }
+            } else {
+                Text("$index", style = MaterialTheme.typography.bodySmall, color = subColor)
+            }
+        }
+        Row(Modifier.weight(2.2f).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ArtworkImage(
+                artPath = track.artPath,
+                contentDescription = track.title,
+                shape = if (isPlaying) CircleShape else RoundedCornerShape(12.dp),
+                iconSize = 18.dp,
+                decodeSizePx = 96,
+                modifier = Modifier.size(42.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    track.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (showAlbumColumn) {
+            Text(
+                track.album,
+                Modifier.weight(1.3f).padding(end = 10.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = subColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(Modifier.width(102.dp)) {
+            val badgeBg = when {
+                track.isHiRes -> MaterialTheme.colorScheme.tertiaryContainer
+                isPlaying -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+            }
+            Text(
+                track.qualityBadge,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (track.isHiRes) MaterialTheme.colorScheme.onTertiaryContainer else subColor,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(badgeBg)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
+        Text(formatDurationMs(track.durationMs), Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, color = subColor)
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+            Icon(
+                if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                "Избранное",
+                modifier = Modifier.size(18.dp),
+                tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else subColor
+            )
+        }
+        Box {
+            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Rounded.MoreVert, "Меню", tint = titleColor, modifier = Modifier.size(18.dp))
+            }
+            if (menuExpanded) {
+                DropdownMenu(expanded = true, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Играть") }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) }, onClick = { onClick(); menuExpanded = false })
+                    DropdownMenuItem(text = { Text("Играть следующим") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = { onPlayNext(); menuExpanded = false })
+                    DropdownMenuItem(text = { Text("Добавить в очередь") }, leadingIcon = { Icon(Icons.Rounded.Add, null) }, onClick = { onAddToQueue(); menuExpanded = false })
+                    if (playlists.isNotEmpty()) {
+                        HorizontalDivider()
+                        playlists.forEach { pl ->
+                            DropdownMenuItem(
+                                text = { Text("В «${pl.name}»") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
+                                onClick = { onAddToPlaylist(pl.id); menuExpanded = false }
+                            )
                         }
                     }
                 }

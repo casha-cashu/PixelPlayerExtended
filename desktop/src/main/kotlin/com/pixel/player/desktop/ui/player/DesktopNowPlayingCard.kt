@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -40,29 +41,36 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,6 +133,8 @@ fun DesktopNowPlayingCard(
     onDeleteTranslation: () -> Unit,
     onToggleTranslation: () -> Unit,
     onToggleRomanization: () -> Unit,
+    onSetAlignment: (String) -> Unit = {},
+    onOpenEqualizer: () -> Unit = {},
     onAdjustOffset: (Int) -> Unit,
     onResetLyrics: () -> Unit,
     onPlayQueueIndex: (Int) -> Unit,
@@ -162,6 +172,9 @@ fun DesktopNowPlayingCard(
                     onToggleMute = onToggleMute,
                     onOpenLyrics = { onSelectTab(RightPaneTab.LYRICS) },
                     onOpenQueue = { onSelectTab(RightPaneTab.QUEUE) },
+                    onOpenSearch = onOpenSearch,
+                    onTranslate = { onTranslate(lyrics?.hasTranslation == true) },
+                    onOpenEqualizer = onOpenEqualizer,
                     onFullscreen = onFullscreen
                 )
                 RightPaneTab.LYRICS -> DesktopLyricsPane(
@@ -169,18 +182,21 @@ fun DesktopNowPlayingCard(
                     lyrics = lyrics,
                     romanizations = romanizations,
                     positionMsFlow = positionMsFlow,
+                    durationMs = durationMs,
                     isPlaying = isPlaying,
                     settings = settings,
                     colors = colors,
                     isLoadingLyrics = isLoadingLyrics,
                     isTranslating = isTranslating,
                     isFullscreen = false,
+                    onPlayPause = onPlayPause,
                     onSeekTo = onSeekTo,
                     onOpenSearch = onOpenSearch,
                     onTranslate = onTranslate,
                     onDeleteTranslation = onDeleteTranslation,
                     onToggleTranslation = onToggleTranslation,
                     onToggleRomanization = onToggleRomanization,
+                    onSetAlignment = onSetAlignment,
                     onAdjustOffset = onAdjustOffset,
                     onResetLyrics = onResetLyrics,
                     onBackClick = { onSelectTab(RightPaneTab.PLAYER) }
@@ -219,10 +235,14 @@ fun MobilePlayerBody(
     onToggleMute: () -> Unit,
     onOpenLyrics: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onTranslate: () -> Unit = {},
+    onOpenEqualizer: () -> Unit = {},
     onFullscreen: () -> Unit,
     showVolumeRow: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    var showMoreMenu by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val compact = maxHeight < 710.dp
         val sideBtnSize = if (compact) 52.dp else 62.dp
@@ -317,7 +337,7 @@ fun MobilePlayerBody(
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.content,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE)
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -421,7 +441,7 @@ fun MobilePlayerBody(
 
             Spacer(Modifier.height(gap))
 
-            // Exact Mobile 5-Segment Connected Action Bar (`alpha40_player.png`!)
+            // Exact Mobile 6-Segment Connected Action Bar (`alpha40_player.png` + Cyberpunk screenshot!)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -476,12 +496,49 @@ fun MobilePlayerBody(
                     contentDesc = "Очередь (Q)",
                     active = activeTab == RightPaneTab.QUEUE,
                     isStart = false,
-                    isEnd = true,
+                    isEnd = false,
                     colors = colors,
                     heightDp = segH,
                     onClick = onOpenQueue,
                     modifier = Modifier.weight(1f)
                 )
+                Box(modifier = Modifier.weight(1f)) {
+                    SegmentActionButton(
+                        icon = Icons.Rounded.MoreHoriz,
+                        contentDesc = "Ещё",
+                        active = false,
+                        isStart = false,
+                        isEnd = true,
+                        colors = colors,
+                        heightDp = segH,
+                        onClick = { showMoreMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (showMoreMenu) {
+                        DropdownMenu(expanded = true, onDismissRequest = { showMoreMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Найти текст") },
+                                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                                onClick = { onOpenSearch(); showMoreMenu = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Перевести (Gemini)") },
+                                leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
+                                onClick = { onTranslate(); showMoreMenu = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Эквалайзер") },
+                                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) },
+                                onClick = { onOpenEqualizer(); showMoreMenu = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("На весь экран (F)") },
+                                leadingIcon = { Icon(Icons.Rounded.OpenInFull, null) },
+                                onClick = { onFullscreen(); showMoreMenu = false }
+                            )
+                        }
+                    }
+                }
             }
 
             if (showVolumeRow) {
@@ -755,19 +812,16 @@ fun FullscreenPlayerLyricsOverlay(
     onDeleteTranslation: () -> Unit,
     onToggleTranslation: () -> Unit,
     onToggleRomanization: () -> Unit,
+    onSetAlignment: (String) -> Unit = {},
+    onOpenEqualizer: () -> Unit = {},
     onAdjustOffset: (Int) -> Unit,
     onResetLyrics: () -> Unit
 ) {
-    val darkerBottom = Color(
-        red = colors.container.red * 0.84f,
-        green = colors.container.green * 0.84f,
-        blue = colors.container.blue * 0.84f,
-        alpha = 1f
-    )
+    // ONE single uniform opaque surface — ZERO seam/frame around the lyrics pane!
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(colors.container.copy(alpha = 1f), darkerBottom)))
+            .background(colors.container)
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp),
@@ -792,6 +846,9 @@ fun FullscreenPlayerLyricsOverlay(
                 onToggleMute = onToggleMute,
                 onOpenLyrics = {},
                 onOpenQueue = onClose,
+                onOpenSearch = onOpenSearch,
+                onTranslate = { onTranslate(lyrics?.hasTranslation == true) },
+                onOpenEqualizer = { onClose(); onOpenEqualizer() },
                 onFullscreen = onClose,
                 modifier = Modifier.weight(0.42f).fillMaxHeight()
             )
@@ -800,18 +857,21 @@ fun FullscreenPlayerLyricsOverlay(
                 lyrics = lyrics,
                 romanizations = romanizations,
                 positionMsFlow = positionMsFlow,
+                durationMs = durationMs,
                 isPlaying = isPlaying,
                 settings = settings,
                 colors = colors,
                 isLoadingLyrics = isLoadingLyrics,
                 isTranslating = isTranslating,
                 isFullscreen = true,
+                onPlayPause = onPlayPause,
                 onSeekTo = onSeekTo,
                 onOpenSearch = onOpenSearch,
                 onTranslate = onTranslate,
                 onDeleteTranslation = onDeleteTranslation,
                 onToggleTranslation = onToggleTranslation,
                 onToggleRomanization = onToggleRomanization,
+                onSetAlignment = onSetAlignment,
                 onAdjustOffset = onAdjustOffset,
                 onResetLyrics = onResetLyrics,
                 onBackClick = onClose,

@@ -23,7 +23,16 @@ data class LyricLine(
     val voice: String? = null
 ) {
     val hasRealWordTimings: Boolean
-        get() = words.size >= 2 && words.zipWithNext().any { (a, b) -> b.startMs > a.startMs }
+        get() = words.isNotEmpty() && (
+            (words.size >= 2 && words.zipWithNext().any { (a, b) -> b.startMs > a.startMs }) ||
+                (words.size == 1 && words[0].endMs > words[0].startMs + 80L)
+            )
+
+    val hasRealBackgroundWordTimings: Boolean
+        get() = backgroundWords.isNotEmpty() && (
+            (backgroundWords.size >= 2 && backgroundWords.zipWithNext().any { (a, b) -> b.startMs > a.startMs }) ||
+                (backgroundWords.size == 1 && backgroundWords[0].endMs > backgroundWords[0].startMs + 80L)
+            )
 }
 
 @Immutable

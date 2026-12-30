@@ -439,6 +439,8 @@ fun DesktopAppContent(
                             onDeleteTranslation = onDeleteTranslation,
                             onToggleTranslation = { onUpdateSettings { copy(showTranslation = !showTranslation) } },
                             onToggleRomanization = { onUpdateSettings { copy(showRomanization = !showRomanization) } },
+                            onSetAlignment = { align -> onUpdateSettings { copy(lyricsAlignment = align) } },
+                            onOpenEqualizer = { onSelectDestination(DesktopDestination.EQUALIZER) },
                             onAdjustOffset = onAdjustLyricsOffset,
                             onResetLyrics = onResetLyrics,
                             onPlayQueueIndex = onPlayQueueIndex,
@@ -485,6 +487,8 @@ fun DesktopAppContent(
                         onDeleteTranslation = onDeleteTranslation,
                         onToggleTranslation = { onUpdateSettings { copy(showTranslation = !showTranslation) } },
                         onToggleRomanization = { onUpdateSettings { copy(showRomanization = !showRomanization) } },
+                        onSetAlignment = { align -> onUpdateSettings { copy(lyricsAlignment = align) } },
+                        onOpenEqualizer = { onSelectDestination(DesktopDestination.EQUALIZER) },
                         onAdjustOffset = onAdjustLyricsOffset,
                         onResetLyrics = onResetLyrics
                     )

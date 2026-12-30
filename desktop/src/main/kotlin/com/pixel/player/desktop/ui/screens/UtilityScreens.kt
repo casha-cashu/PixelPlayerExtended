@@ -395,6 +395,33 @@ fun SettingsScreen(
                         onUpdateSettings { copy(lyricsBlurEnabled = it) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Сила размытия: ${String.format("%.1f", settings.lyricsBlurStrength)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.width(170.dp)
+                        )
+                        Slider(
+                            value = settings.lyricsBlurStrength,
+                            onValueChange = { onUpdateSettings { copy(lyricsBlurStrength = it) } },
+                            valueRange = 1f..4f,
+                            enabled = settings.lyricsBlurEnabled,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Выравнивание:", style = MaterialTheme.typography.bodyMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("left" to "Слева", "center" to "По центру", "right" to "Справа").forEach { (id, label) ->
+                                FilterChip(
+                                    selected = settings.lyricsAlignment == id,
+                                    onClick = { onUpdateSettings { copy(lyricsAlignment = id) } },
+                                    label = { Text(label) },
+                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Размер текста: ${settings.lyricsFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(170.dp))
                         Slider(
                             value = settings.lyricsFontSizeSp,

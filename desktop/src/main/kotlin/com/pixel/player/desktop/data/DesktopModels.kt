@@ -142,8 +142,9 @@ data class DesktopSettings(
     val showRomanization: Boolean = true,
     val showBackgroundVocals: Boolean = true,
     val lyricsBlurEnabled: Boolean = false,
+    val lyricsBlurStrength: Float = 2.0f,
     val lyricsFontSizeSp: Float = 26f,
-    val lyricsAlignment: String = "left",
+    val lyricsAlignment: String = "center",
     val enabledLyricsProviders: Set<String> = setOf(
         "lrclib", "better_lyrics", "lyricsplus", "binimum", "lrcmux", "paxsenix"
     ),

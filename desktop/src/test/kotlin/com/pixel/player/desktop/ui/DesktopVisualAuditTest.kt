@@ -209,7 +209,7 @@ class DesktopVisualAuditTest {
             DynamicPaletteExtractor.extractSeed(art)
         }
 
-        val posFlow = MutableStateFlow(12_400L)
+        val posFlow = MutableStateFlow(13_420L)
         val firstTrack = fixture.currentTrack
         val firstAlbum = fixture.albums.firstOrNull { a ->
             a.name.equals(firstTrack.album, ignoreCase = true)
@@ -239,7 +239,9 @@ class DesktopVisualAuditTest {
                 showTranslation = true,
                 showRomanization = true,
                 showBackgroundVocals = true,
-                lyricsBlurEnabled = false,
+                lyricsBlurEnabled = true,
+                lyricsBlurStrength = 2.0f,
+                lyricsAlignment = "center",
                 volume = 0.72f,
                 shuffleEnabled = true
             ),
@@ -366,12 +368,12 @@ class DesktopVisualAuditTest {
             """
             [00:00.00]<00:00.20>I <00:00.80>wanna <00:01.60>stay <00:02.40>right <00:03.20>here <00:04.00>tonight
             [00:00.00]Я хочу остаться здесь сегодня ночью
-            [00:05.00]
-            [00:09.00]<00:09.20>Put <00:09.80>your <00:10.50>money <00:11.60>where <00:12.60>your <00:13.20>mouth <00:13.90>be
-            [00:09.00]Подтверждай слова делом, не стой в тени
-            [00:15.50]И снова звучит любимый трек (дандандададан)
-            [00:15.50]Сквозь ночной неон летит бит
-            [00:20.00]Aye, aye, aye, aye
+            [00:05.00]<00:05.10>Pour<00:05.35>rion<00:05.60>s-<00:05.90>nous <00:06.20>revenir <00:06.80>sur <00:07.20>cette <00:07.60>his<00:07.90>toire ?
+            [00:08.00]
+            [00:09.00]<00:09.20>Put <00:09.80>your <00:10.50>body <00:11.60>on <00:12.60>my <00:13.20>jeans
+            [bg:<00:09.50>(Put <00:10.20>your <00:11.00>body <00:11.90>on <00:12.70>my <00:13.30>jeans)]
+            [00:15.50]Double C's, double cheats
+            [00:20.00]Double trust within me
             [00:24.50]Keep it moving till the morning light
             [00:24.50]Не останавливайся до самого утра
             """.trimIndent(),

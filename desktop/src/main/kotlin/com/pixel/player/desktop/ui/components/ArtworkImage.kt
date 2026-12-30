@@ -1,11 +1,6 @@
 package com.pixel.player.desktop.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -29,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +42,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.pixel.player.desktop.data.DesktopPaths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.Surface as SkiaSurface
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
@@ -56,10 +58,17 @@ import javax.imageio.ImageIO
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import org.jetbrains.skia.Image as SkiaImage
 
+@OptIn(ExperimentalCoroutinesApi::class)
 object ArtworkBitmapCache {
-    private val cache = object : LinkedHashMap<String, ImageBitmap>(96, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > 220
+    private val decodeDispatcher = Dispatchers.IO.limitedParallelism(3)
+    private val thumbsDir: File by lazy {
+        File(DesktopPaths.artCacheDir, "thumbs").apply { mkdirs() }
+    }
+
+    private val cache = object : LinkedHashMap<String, ImageBitmap>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > 260
     }
 
     fun get(key: String): ImageBitmap? = synchronized(cache) { cache[key] }
@@ -76,34 +85,100 @@ object ArtworkBitmapCache {
         return loaded
     }
 
-    internal fun decodeScaled(artPath: String, decodeSizePx: Int): ImageBitmap? = runCatching {
-        val file = File(artPath)
-        if (!file.isFile) return@runCatching null
-        val src = ImageIO.read(file) ?: return@runCatching null
-        val scaled = if (src.width > decodeSizePx || src.height > decodeSizePx) {
-            val ratio = minOf(
-                decodeSizePx.toFloat() / src.width.coerceAtLeast(1),
-                decodeSizePx.toFloat() / src.height.coerceAtLeast(1)
-            )
-            val w = (src.width * ratio).toInt().coerceAtLeast(1)
-            val h = (src.height * ratio).toInt().coerceAtLeast(1)
-            BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).also { out ->
-                val g = out.createGraphics()
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-                g.drawImage(src, 0, 0, w, h, null)
-                g.dispose()
+    suspend fun preloadThumbnails(artPaths: List<String>, decodeSizePx: Int = 96) {
+        withContext(decodeDispatcher) {
+            for (path in artPaths) {
+                val key = "$path@$decodeSizePx"
+                if (get(key) != null) continue
+                val loaded = decodeScaled(path, decodeSizePx)
+                if (loaded != null) put(key, loaded)
             }
-        } else {
-            src
         }
-        scaled.toComposeImageBitmap()
+    }
+
+    internal suspend fun decodeScaledAsync(artPath: String, decodeSizePx: Int): ImageBitmap? =
+        withContext(decodeDispatcher) { decodeScaled(artPath, decodeSizePx) }
+
+    internal fun decodeScaled(artPath: String, decodeSizePx: Int): ImageBitmap? {
+        val srcFile = File(artPath)
+        if (!srcFile.isFile) return null
+
+        val useDiskThumb = decodeSizePx <= 128
+        val thumbFile = if (useDiskThumb) {
+            File(thumbsDir, "${srcFile.nameWithoutExtension}_${decodeSizePx}.png")
+        } else null
+
+        // Fast path: disk-cached small thumbnail (< 0.2ms Skia decode)
+        if (thumbFile != null && thumbFile.isFile && thumbFile.length() > 0L) {
+            decodeWithSkia(thumbFile.readBytes(), decodeSizePx, writeThumbTo = null)?.let { return it }
+        }
+
+        val bytes = runCatching { srcFile.readBytes() }.getOrNull() ?: return null
+        decodeWithSkia(bytes, decodeSizePx, writeThumbTo = thumbFile)?.let { return it }
+
+        // Fallback to ImageIO if Skia cannot decode exotic image format
+        return runCatching {
+            val src = ImageIO.read(srcFile) ?: return@runCatching null
+            val scaled = if (src.width > decodeSizePx || src.height > decodeSizePx) {
+                val ratio = minOf(
+                    decodeSizePx.toFloat() / src.width.coerceAtLeast(1),
+                    decodeSizePx.toFloat() / src.height.coerceAtLeast(1)
+                )
+                val w = (src.width * ratio).toInt().coerceAtLeast(1)
+                val h = (src.height * ratio).toInt().coerceAtLeast(1)
+                BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB).also { out ->
+                    val g = out.createGraphics()
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+                    g.drawImage(src, 0, 0, w, h, null)
+                    g.dispose()
+                }
+            } else {
+                src
+            }
+            if (thumbFile != null && !thumbFile.isFile) {
+                runCatching { ImageIO.write(scaled, "png", thumbFile) }
+            }
+            scaled.toComposeImageBitmap()
+        }.getOrNull()
+    }
+
+    private fun decodeWithSkia(bytes: ByteArray, decodeSizePx: Int, writeThumbTo: File?): ImageBitmap? = runCatching {
+        val decoded = SkiaImage.makeFromEncoded(bytes)
+        val wSrc = decoded.width.coerceAtLeast(1)
+        val hSrc = decoded.height.coerceAtLeast(1)
+        val finalImage = if (wSrc > decodeSizePx || hSrc > decodeSizePx) {
+            val ratio = minOf(decodeSizePx.toFloat() / wSrc, decodeSizePx.toFloat() / hSrc)
+            val w = (wSrc * ratio).toInt().coerceAtLeast(1)
+            val h = (hSrc * ratio).toInt().coerceAtLeast(1)
+            val surface = SkiaSurface.makeRasterN32Premul(w, h)
+            surface.canvas.drawImageRect(
+                decoded,
+                Rect.makeWH(wSrc.toFloat(), hSrc.toFloat()),
+                Rect.makeWH(w.toFloat(), h.toFloat()),
+                SamplingMode.MITCHELL,
+                null,
+                true
+            )
+            val snapshot = surface.makeImageSnapshot()
+            surface.close()
+            decoded.close()
+            if (writeThumbTo != null && !writeThumbTo.isFile) {
+                snapshot.encodeToData(EncodedImageFormat.PNG)?.let { data ->
+                    runCatching { writeThumbTo.writeBytes(data.bytes) }
+                }
+            }
+            snapshot
+        } else {
+            decoded
+        }
+        finalImage.toComposeImageBitmap()
     }.getOrNull()
 }
 
 /**
- * Downscales album covers to [decodeSizePx] on `Dispatchers.IO` before uploading to Skia GPU memory,
- * avoiding 40-60x wasted VRAM and stutter on Intel UHD / integrated GPUs.
+ * Downscales album covers to [decodeSizePx] using native Skia on a bounded IO dispatcher
+ * with RAM + disk thumbnail caching so scrolling track lists stays buttery smooth.
  */
 @Composable
 fun ArtworkImage(
@@ -128,9 +203,7 @@ fun ArtworkImage(
             bitmap = it
             return@LaunchedEffect
         }
-        val loaded = withContext(Dispatchers.IO) {
-            ArtworkBitmapCache.decodeScaled(artPath, decodeSizePx)
-        }
+        val loaded = ArtworkBitmapCache.decodeScaledAsync(artPath, decodeSizePx)
         if (loaded != null) {
             ArtworkBitmapCache.put(cacheKey, loaded)
         }
@@ -182,9 +255,9 @@ val CookieFlowerShape: Shape = GenericShape { size, _ ->
 /**
  * Authentic Material 3 Expressive wavy seekbar matching mobile PixelPlayer Extended (`alpha40_player.png`).
  *
- * ZERO composable-body recompositions on playback ticks or animation frames:
- * [positionMsFlow], [ampState], and [phaseState] are read strictly inside the [Canvas] draw lambda,
- * reusing a single remembered [Path].
+ * - ZERO composable-body recompositions on playback ticks or animation frames.
+ * - Uses `LaunchedEffect(isPlaying)` + `withFrameNanos` instead of `rememberInfiniteTransition()`
+ *   so paused playback costs **0 FPS / 0% CPU-GPU**!
  */
 @Composable
 fun WavySeekBar(
@@ -203,19 +276,28 @@ fun WavySeekBar(
 
     val ampState = animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = tween(320)
+        animationSpec = tween(260)
     )
+    val phaseState = remember { mutableFloatStateOf(0f) }
 
-    val transition = rememberInfiniteTransition()
-    val phaseState = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        )
-    )
-    val zeroPhaseState = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = 0L
+        val twoPi = (2.0 * PI).toFloat()
+        val speedRadPerSec = twoPi / 1.6f
+        while (true) {
+            withFrameNanos { nanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                    if (dragFractionState.value == null) {
+                        phaseState.floatValue = (phaseState.floatValue + dt * speedRadPerSec) % twoPi
+                    }
+                }
+                lastNanos = nanos
+            }
+        }
+    }
+
     val wavePath = remember { Path() }
 
     Canvas(
@@ -247,7 +329,7 @@ fun WavySeekBar(
         val dragging = dragFractionState.value
         val fraction = (dragging ?: (positionState.value.toFloat() / safeDur)).coerceIn(0f, 1f)
         val effectiveAmp = if (dragging != null) 0f else ampState.value
-        val phase = if (isPlaying && dragging == null) phaseState.value else zeroPhaseState.floatValue
+        val phase = phaseState.floatValue
 
         val midY = size.height / 2f
         val thumbR = thumbRadiusDp.toPx()
@@ -272,7 +354,7 @@ fun WavySeekBar(
             center = Offset(size.width - 2f, midY)
         )
 
-        // Played wavy track (reuses single remembered Path)
+        // Played wavy track (reuses single remembered Path, step 5px for half the trig cost)
         val waveEnd = (thumbX - thumbR - 3f).coerceAtLeast(thumbR)
         if (waveEnd > thumbR) {
             if (effectiveAmp < 0.02f) {
@@ -287,7 +369,7 @@ fun WavySeekBar(
                 val amplitude = 4.2.dp.toPx() * effectiveAmp
                 val wavelength = 34.dp.toPx()
                 wavePath.reset()
-                val stepPx = 3f
+                val stepPx = 5f
                 var x = thumbR
                 var first = true
                 val twoPi = (2.0 * PI)

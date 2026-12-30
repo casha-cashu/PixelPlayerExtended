@@ -61,7 +61,11 @@ compose.desktop {
             "-Dswing.aatext=true",
             "-Dfile.encoding=UTF-8",
             "-Dskiko.renderApi=OPENGL",
-            "-Dskiko.vsync.enabled=true",
+            "-Dskiko.vsync.enabled=false",
+            "-Dskiko.gpu.resourceCacheLimit=134217728",
+            "-Xmx384m",
+            "-XX:+UseG1GC",
+            "-XX:MaxGCPauseMillis=25",
             "--enable-native-access=ALL-UNNAMED"
         )
         nativeDistributions {
