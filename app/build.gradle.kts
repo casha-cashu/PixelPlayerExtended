@@ -47,7 +47,20 @@ android {
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
-    ndkVersion = "30.0.16138531"
+    val configuredNdk = providers.gradleProperty("pixelplayer.ndkVersion").orNull
+    ndkVersion = if (!configuredNdk.isNullOrBlank()) {
+        configuredNdk
+    } else {
+        val localSdkDir = rootProject.file("local.properties").takeIf { it.isFile }?.let { prop ->
+            Properties().apply { prop.inputStream().use(::load) }.getProperty("sdk.dir")
+        }
+        val installedNdk = localSdkDir?.let { File(it, "ndk").listFiles() }
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+            ?.sorted()
+            ?.lastOrNull()
+        installedNdk ?: "27.2.12479018"
+    }
 
     externalNativeBuild {
         cmake {

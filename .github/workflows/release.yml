@@ -1,18 +1,13 @@
-name: PixelPlayer release
+name: Release
 
 on:
   push:
-    branches: [master]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "assets/**"
-      - "LICENSE"
-      - ".github/**"
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       channel:
-        description: Publish to GitHub Releases
+        description: Release channel
         required: true
         type: choice
         default: alpha
@@ -22,91 +17,124 @@ permissions:
   contents: write
 
 concurrency:
-  group: pixelplayer-release
+  group: pixelplayer-extended-release
   cancel-in-progress: false
 
 jobs:
   release:
-    if: >-
-      github.repository == 'PixelPlayerHQ/PixelPlayer' && github.ref == 'refs/heads/master' &&
-      (github.event_name == 'workflow_dispatch' || vars.PUBLISH_ALPHAS == 'true')
-    runs-on: blacksmith-4vcpu-ubuntu-2604
-    timeout-minutes: 30
-    environment: release
-    env:
-      CHANNEL: ${{ inputs.channel || 'alpha' }}
+    if: github.repository == 'casha-cashu/PixelPlayerExtended'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          persist-credentials: false
           fetch-depth: 0
 
-      - name: Select release version
+      - name: Resolve version and code
         id: version
         run: |
-          version=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2)
-          code=$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d= -f2)
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$code" =~ ^[1-9][0-9]*$ ]] ||
-            (( code < 100000 || code > 2100000000 || code % 100000 != 0 )); then
-            echo "::error::Expected a stable X.Y.Z version and a valid multiple of 100000."
-            exit 1
-          fi
-          if git show-ref --quiet --verify "refs/tags/v$version"; then
-            echo "v$version already exists. Open the next version in gradle.properties."
-            [[ "$GITHUB_EVENT_NAME" == push ]] && exit 0
-            exit 1
-          fi
-          if [[ "$CHANNEL" == alpha ]]; then
-            if (( GITHUB_RUN_NUMBER < 1 || GITHUB_RUN_NUMBER >= 100000 )); then
-              echo "::error::Alpha run number is outside the reserved version range."
-              exit 1
+          base_version=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2)
+          base_code=$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d= -f2)
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+            if [[ "$version" == *-* ]]; then
+              channel="alpha"
+            else
+              channel="stable"
             fi
-            version="$version-alpha.$GITHUB_RUN_NUMBER"
-            code=$((code - 100000 + GITHUB_RUN_NUMBER))
+            code=$((base_code + GITHUB_RUN_NUMBER))
+          else
+            channel="${{ inputs.channel || 'alpha' }}"
+            if [[ "$channel" == "alpha" ]]; then
+              version="${base_version}-alpha.${GITHUB_RUN_NUMBER}"
+              code=$((base_code - 100000 + GITHUB_RUN_NUMBER))
+            else
+              version="$base_version"
+              code="$base_code"
+            fi
+            tag="v$version"
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "name=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-java@v6
-        if: steps.version.outputs.name != ''
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v6.5.0
-        if: steps.version.outputs.name != ''
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Build unsigned release APKs
-        if: steps.version.outputs.name != ''
-        run: >
-          ./gradlew :app:assembleRelease
-          -Ppixelplayer.enableAbiSplits=true
-          -Ppixelplayer.disableReleaseSigning=true
-          -PAPP_VERSION_NAME=${{ steps.version.outputs.name }}
-          -PAPP_VERSION_CODE=${{ steps.version.outputs.code }}
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Sign and verify both APKs
-        if: steps.version.outputs.name != ''
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Set up optional release keystore
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > release.jks
+            {
+              echo "storeFile=release.jks"
+              echo "storePassword=$RELEASE_STORE_PASSWORD"
+              echo "keyAlias=$RELEASE_KEY_ALIAS"
+              echo "keyPassword=$RELEASE_KEY_PASSWORD"
+            } > keystore.properties
+          else
+            echo "No release keystore secrets configured; falling back to debug signing."
+          fi
+
+      - name: Build release split APKs
+        run: >
+          ./gradlew :app:assembleRelease
+          -Ppixelplayer.enableAbiSplits=true
+          -PAPP_VERSION_NAME=${{ steps.version.outputs.name }}
+          -PAPP_VERSION_CODE=${{ steps.version.outputs.code }}
+          --no-daemon
+
+      - name: Package and verify APKs
         run: |
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          bash .github/scripts/package-release.sh "$tools" "${{ steps.version.outputs.name }}" "${{ steps.version.outputs.code }}"
+          mkdir -p release-apks
+          for abi in arm64-v8a armeabi-v7a; do
+            src="app/build/outputs/apk/release/app-$abi-release.apk"
+            dst="release-apks/PixelPlayerExtended-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}-$abi.apk"
+            cp "$src" "$dst"
+            "$tools/aapt2" dump badging "$dst" >/dev/null
+            "$tools/apksigner" verify --verbose "$dst"
+          done
+          mapping="app/build/outputs/mapping/release/mapping.txt"
+          test -s "$mapping"
+          gzip -9 -c "$mapping" > "release-apks/PixelPlayerExtended-${{ steps.version.outputs.name }}-mapping.txt.gz"
 
-      - name: Publish verified artifacts
-        if: steps.version.outputs.name != ''
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
         run: |
           flags=(--latest)
-          if [[ "$CHANNEL" == alpha ]]; then flags=(--prerelease); fi
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "PixelPlayer $VERSION" \
-            --generate-notes "${flags[@]}" release-apks/*.apk release-apks/*.txt.gz
+          if [[ "$CHANNEL" == "alpha" ]]; then
+            flags=(--prerelease)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber release-apks/*.apk release-apks/*.txt.gz
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "PixelPlayer Extended $VERSION" \
+              --generate-notes "${flags[@]}" release-apks/*.apk release-apks/*.txt.gz
+          fi
