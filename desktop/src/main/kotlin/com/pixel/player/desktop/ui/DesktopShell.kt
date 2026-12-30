@@ -1,13 +1,20 @@
 package com.pixel.player.desktop.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -258,9 +265,12 @@ fun DesktopAppContent(
                 val contentBottomInset = if (showRightCard) 20.dp else 96.dp
                 val rightCardWidth = if (maxWidth >= 1480.dp) 412.dp else 384.dp
 
-                // Skip rendering hidden underlying workspace during fullscreen so zero duplicate
-                // WavySeekBar / marquee / Library recompositions run behind the overlay!
-                if (!state.isFullscreenLyrics) {
+                // Keep underlying workspace alive only while fading in/out fullscreen so transitions
+                // never flash dark or cold-recompose; pause background clocks immediately!
+                val fullscreenTransition = updateTransition(state.isFullscreenLyrics, label = "fullscreenLyrics")
+                val fullyOpaqueFullscreen = fullscreenTransition.currentState && fullscreenTransition.targetState
+                val backgroundIsPlaying = isPlaying && !state.isFullscreenLyrics
+                if (!fullyOpaqueFullscreen) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     // Clean 7-item scrollable Navigation Rail (never clips at 560dp height!)
                     DesktopNavRail(
@@ -287,7 +297,16 @@ fun DesktopAppContent(
                             )
 
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                when (state.destination) {
+                                AnimatedContent(
+                                    targetState = state.destination,
+                                    transitionSpec = {
+                                        (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                                            slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 32 })
+                                            .togetherWith(fadeOut(tween(130)))
+                                    },
+                                    label = "destinationTransition"
+                                ) { destination ->
+                                when (destination) {
                                     DesktopDestination.HOME -> HomeScreen(
                                         tracks = state.tracks,
                                         albums = state.albums,
@@ -374,6 +393,7 @@ fun DesktopAppContent(
                                         onUpdateSettings = onUpdateSettings
                                     )
                                 }
+                                }
                             }
                         }
 
@@ -397,7 +417,7 @@ fun DesktopAppContent(
                                 track = state.currentTrack,
                                 positionMsFlow = positionMsFlow,
                                 durationMs = durationMs,
-                                isPlaying = isPlaying,
+                                isPlaying = backgroundIsPlaying,
                                 colors = albumColors,
                                 onPlayPause = onPlayPause,
                                 onPrev = onPrev,
@@ -422,7 +442,7 @@ fun DesktopAppContent(
                             queueIndex = state.queueIndex,
                             positionMsFlow = positionMsFlow,
                             durationMs = durationMs,
-                            isPlaying = isPlaying,
+                            isPlaying = backgroundIsPlaying,
                             settings = state.settings,
                             colors = albumColors,
                             isLoadingLyrics = state.isLoadingLyrics,
@@ -460,10 +480,12 @@ fun DesktopAppContent(
                 }
 
                 // Seamless full-window Player + Lyrics overlay (`F`)
-                AnimatedVisibility(
-                    visible = state.isFullscreenLyrics,
-                    enter = fadeIn(tween(420, easing = ImmersiveEase)),
-                    exit = fadeOut(tween(340, easing = ImmersiveEase))
+                fullscreenTransition.AnimatedVisibility(
+                    visible = { it },
+                    enter = fadeIn(tween(280, easing = ImmersiveEase)) +
+                        scaleIn(tween(300, easing = ImmersiveEase), initialScale = 0.965f),
+                    exit = fadeOut(tween(220, easing = ImmersiveEase)) +
+                        scaleOut(tween(220, easing = ImmersiveEase), targetScale = 0.975f)
                 ) {
                     FullscreenPlayerLyricsOverlay(
                         track = state.currentTrack,

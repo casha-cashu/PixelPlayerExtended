@@ -1,5 +1,16 @@
 package com.pixel.player.desktop.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.VerticalScrollbar
@@ -389,12 +400,27 @@ fun LibraryScreen(
     onDeletePlaylist: (String) -> Unit,
     onRemoveFromPlaylist: (String, Int) -> Unit
 ) {
-    if (selectedAlbumKey != null) {
-        val album = albums.find { it.key == selectedAlbumKey }
+    val detailKey = when {
+        selectedAlbumKey != null && albums.any { it.key == selectedAlbumKey } -> "album:$selectedAlbumKey"
+        selectedArtistName != null && artists.any { it.name.equals(selectedArtistName, ignoreCase = true) } -> "artist:$selectedArtistName"
+        else -> "root"
+    }
+    AnimatedContent(
+        targetState = detailKey,
+        transitionSpec = {
+            (fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 36 })
+                .togetherWith(fadeOut(tween(120)))
+        },
+        label = "libraryDetailTransition"
+    ) { activeKey ->
+    if (activeKey.startsWith("album:")) {
+        val key = activeKey.removePrefix("album:")
+        val album = albums.find { it.key == key }
         if (album != null) {
-            val albumTracks = remember(tracks, selectedAlbumKey) {
+            val albumTracks = remember(tracks, key) {
                 tracks
-                    .filter { "${it.albumArtist.lowercase()}||${it.album.lowercase()}" == selectedAlbumKey }
+                    .filter { "${it.albumArtist.lowercase()}||${it.album.lowercase()}" == key }
                     .sortedWith(compareBy({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
             }
             AlbumDetailView(
@@ -412,15 +438,16 @@ fun LibraryScreen(
                 onAddToPlaylist = onAddToPlaylist,
                 onOpenArtist = onOpenArtist
             )
-            return
+            return@AnimatedContent
         }
     }
 
-    if (selectedArtistName != null) {
-        val artist = artists.find { it.name.equals(selectedArtistName, ignoreCase = true) }
+    if (activeKey.startsWith("artist:")) {
+        val name = activeKey.removePrefix("artist:")
+        val artist = artists.find { it.name.equals(name, ignoreCase = true) }
         if (artist != null) {
-            val artistTracks = remember(tracks, selectedArtistName) {
-                tracks.filter { it.artist.equals(selectedArtistName, ignoreCase = true) }
+            val artistTracks = remember(tracks, name) {
+                tracks.filter { it.artist.equals(name, ignoreCase = true) }
             }
             val artistAlbums = remember(albums, artistTracks) {
                 val keys = artistTracks.map { "${it.albumArtist.lowercase()}||${it.album.lowercase()}" }.toSet()
@@ -442,7 +469,7 @@ fun LibraryScreen(
                 onPlayNext = onPlayNext,
                 onAddToPlaylist = onAddToPlaylist
             )
-            return
+            return@AnimatedContent
         }
     }
 
@@ -530,7 +557,16 @@ fun LibraryScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            when (tab) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    (fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 36 })
+                        .togetherWith(fadeOut(tween(120)))
+                },
+                label = "libraryTabTransition"
+            ) { activeTab ->
+            when (activeTab) {
                 LibraryTab.TRACKS -> TracksContent(
                     tracks = tracks,
                     currentTrackId = currentTrackId,
@@ -574,7 +610,9 @@ fun LibraryScreen(
                     onRemoveFromPlaylist = onRemoveFromPlaylist
                 )
             }
+            }
         }
+    }
     }
 }
 
@@ -719,12 +757,21 @@ fun TrackRowItem(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val shape = if (isPlaying) RoundedCornerShape(28.dp) else RoundedCornerShape(18.dp)
-    val bg = if (isPlaying) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-    }
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPlaying) 28.dp else 18.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "trackRowRadius"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (isPlaying) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+        },
+        animationSpec = tween(200),
+        label = "trackRowBg"
+    )
+    val shape = RoundedCornerShape(cornerRadius)
     val titleColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     val subColor = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
 

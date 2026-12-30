@@ -200,6 +200,54 @@ class DesktopVisualAuditTest {
         }
     }
 
+    @Test
+    fun lyricRowFocusTransitionDoesNotRecomposeWhileSettling() {
+        val posFlow = MutableStateFlow(1000L)
+        val isActiveState = androidx.compose.runtime.mutableStateOf(false)
+        var recompositions = 0
+        val line = LyricLine(
+            timeMs = 1000L,
+            endMs = 3000L,
+            text = "Smooth transition line",
+            translation = "Плавная строка"
+        )
+        val colors = buildAlbumPlayerColors(DynamicPaletteExtractor.DEFAULT_SEED, ThemeMode.DARK)
+        val scene = ImageComposeScene(width = 600, height = 200, density = Density(1f)) {
+            val posState = posFlow.collectAsState()
+            PixelDesktopTheme(ThemeMode.DARK) {
+                Surface(color = colors.container) {
+                    CountingLyricRow(
+                        line = line,
+                        isActive = isActiveState.value,
+                        distance = if (isActiveState.value) 0 else 1,
+                        positionState = posState,
+                        colors = colors,
+                        onComposed = { recompositions++ }
+                    )
+                }
+            }
+        }
+        try {
+            var nano = 0L
+            repeat(3) {
+                nano += 16_000_000L
+                scene.render(nano)
+            }
+            // Flip active state -> allow exactly 1 recomposition for the state flip, then 0 while settling!
+            isActiveState.value = true
+            nano += 16_000_000L
+            scene.render(nano)
+            val afterFlip = recompositions
+            repeat(20) {
+                nano += 16_000_000L
+                scene.render(nano)
+            }
+            assertEquals(afterFlip, recompositions, "Focus color/alpha/scale animations must not recompose DesktopLyricRow while settling")
+        } finally {
+            scene.close()
+        }
+    }
+
     @Composable
     private fun CountingLyricRow(
         line: LyricLine,

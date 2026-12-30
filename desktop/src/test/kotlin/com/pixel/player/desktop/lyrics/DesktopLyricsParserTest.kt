@@ -1,7 +1,11 @@
 package com.pixel.player.desktop.lyrics
 
+import com.pixel.player.desktop.ui.lyrics.DesktopLyricsClock
+import com.pixel.player.desktop.ui.lyrics.DesktopLyricsScrollCascade
 import com.pixel.player.desktop.ui.lyrics.resolveActiveLineIndices
 import com.pixel.player.desktop.ui.lyrics.resolveDisplayEndTimesMs
+import com.pixel.player.desktop.ui.lyrics.resolveWordEmphasisScale
+import com.pixel.player.desktop.ui.lyrics.resolveWordEmphasisSwell
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -175,5 +179,52 @@ class DesktopLyricsParserTest {
 
         // Before the first line starts, nothing is active
         assertEquals(emptySet<Int>(), resolveActiveLineIndices(lines, displayEnds, 10_000L))
+    }
+
+    @Test
+    fun `lyrics clock adjusts pace smoothly on small drift and jumps on seek`() {
+        val clock = DesktopLyricsClock(10_000L)
+        clock.advanceTo(1_000_000_000L, 1f) // prime lastFrameNanos
+        clock.advanceTo(1_100_000_000L, 1f) // +100ms
+        assertEquals(10_100L, clock.positionMs)
+
+        // Small negative drift (-40ms) must NOT step backward; pace gently slows
+        clock.report(10_060L)
+        assertTrue(clock.positionMs >= 10_100L, "Clock must never jump backward on small poll drift")
+        clock.advanceTo(1_200_000_000L, 1f)
+        assertTrue(clock.positionMs in 10_190L..10_200L, "Clock should catch up gently: ${clock.positionMs}")
+
+        // Large jump (>= 300ms) is a seek and applies immediately
+        clock.report(15_000L)
+        assertEquals(15_000L, clock.positionMs)
+    }
+
+    @Test
+    fun `word emphasis scales subtly on short words and fuller on held notes`() {
+        assertEquals(0f, resolveWordEmphasisSwell(900L, 1000L, 1200L))
+        assertEquals(1f, resolveWordEmphasisScale(900L, 1000L, 1200L))
+        assertEquals(0f, resolveWordEmphasisSwell(1200L, 1000L, 1200L))
+
+        val shortMidScale = resolveWordEmphasisScale(1060L, 1000L, 1120L)
+        val heldMidScale = resolveWordEmphasisScale(1500L, 1000L, 2000L)
+        assertTrue(shortMidScale in 1.01f..1.022f, "Short word scale should be subtle: $shortMidScale")
+        assertTrue(heldMidScale in 1.035f..1.05f, "Held word scale should rise smoothly: $heldMidScale")
+        assertTrue(heldMidScale > shortMidScale)
+    }
+
+    @Test
+    fun `scroll cascade trails lines below focus and settles cleanly to zero`() {
+        val cascade = DesktopLyricsScrollCascade()
+        cascade.focusOn(2)
+        cascade.onScroll(frameNanos = 100_000_000L, consumedPx = 40f, velocity = 500f)
+        assertTrue(cascade.isMoving)
+        val trailingOffset = cascade.offsetPx(index = 5, maxPx = 42f)
+        assertTrue(trailingOffset > 0f, "Line below focus must trail the scroll: $trailingOffset")
+        assertEquals(0f, cascade.offsetPx(index = 1, maxPx = 42f), 0.01f)
+
+        // Advance well past MAX_TRAILING_LINES * LINE_DELAY_NANOS (210ms)
+        cascade.onFrame(frameNanos = 400_000_000L)
+        assertFalse(cascade.isMoving)
+        assertEquals(0f, cascade.offsetPx(index = 5, maxPx = 42f), 0.01f)
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +57,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import org.jetbrains.skia.Image as SkiaImage
@@ -270,7 +272,6 @@ fun WavySeekBar(
     modifier: Modifier = Modifier,
     thumbRadiusDp: Dp = 7.dp
 ) {
-    val positionState = positionMsFlow.collectAsState()
     val dragFractionState = remember { mutableStateOf<Float?>(null) }
     val safeDur = durationMs.coerceAtLeast(1L)
 
@@ -280,17 +281,46 @@ fun WavySeekBar(
     )
     val phaseState = remember { mutableFloatStateOf(0f) }
 
+    // Smooth 120Hz thumb clock between coarse 100ms libmpv polls (0% CPU when paused, 0 recompositions!)
+    val smoothPosMs = remember { mutableLongStateOf(positionMsFlow.value) }
+    val anchorPosMs = remember { mutableLongStateOf(positionMsFlow.value) }
+    val anchorNanos = remember { mutableLongStateOf(System.nanoTime()) }
+    val clockPace = remember { mutableFloatStateOf(1f) }
+
+    LaunchedEffect(positionMsFlow, isPlaying) {
+        positionMsFlow.collect { reported ->
+            val now = System.nanoTime()
+            val sinceLast = now - anchorNanos.longValue
+            val drift = reported - smoothPosMs.longValue
+            anchorPosMs.longValue = reported
+            anchorNanos.longValue = now
+            if (!isPlaying || abs(drift) >= 300L || sinceLast < 2_000_000L) {
+                smoothPosMs.longValue = reported
+                clockPace.floatValue = 1f
+            } else {
+                clockPace.floatValue = (1.0 + drift / 1_000.0).coerceIn(0.85, 1.15).toFloat()
+            }
+        }
+    }
+
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
         var lastNanos = 0L
         val twoPi = (2.0 * PI).toFloat()
         val speedRadPerSec = twoPi / 1.6f
+        anchorNanos.longValue = System.nanoTime()
         while (true) {
             withFrameNanos { nanos ->
                 if (lastNanos != 0L) {
-                    val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                    val dtNanos = (nanos - lastNanos).coerceIn(0L, 100_000_000L)
                     if (dragFractionState.value == null) {
+                        val dt = dtNanos / 1_000_000_000f
                         phaseState.floatValue = (phaseState.floatValue + dt * speedRadPerSec) % twoPi
+                        val elapsedMs = (nanos - anchorNanos.longValue).coerceAtLeast(0L) / 1_000_000.0
+                        val target = (anchorPosMs.longValue + elapsedMs * clockPace.floatValue).toLong()
+                        if (target > smoothPosMs.longValue) {
+                            smoothPosMs.longValue = target.coerceAtMost(safeDur)
+                        }
                     }
                 }
                 lastNanos = nanos
@@ -327,7 +357,7 @@ fun WavySeekBar(
             }
     ) {
         val dragging = dragFractionState.value
-        val fraction = (dragging ?: (positionState.value.toFloat() / safeDur)).coerceIn(0f, 1f)
+        val fraction = (dragging ?: (smoothPosMs.longValue.toFloat() / safeDur)).coerceIn(0f, 1f)
         val effectiveAmp = if (dragging != null) 0f else ampState.value
         val phase = phaseState.floatValue
 

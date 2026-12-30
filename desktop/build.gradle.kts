@@ -61,7 +61,7 @@ compose.desktop {
             "-Dswing.aatext=true",
             "-Dfile.encoding=UTF-8",
             "-Dskiko.renderApi=OPENGL",
-            "-Dskiko.vsync.enabled=false",
+            "-Dskiko.vsync.enabled=true",
             "-Dskiko.gpu.resourceCacheLimit=134217728",
             "-Xmx384m",
             "-XX:+UseG1GC",

@@ -5,11 +5,19 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.runtime.Stable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlin.math.exp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -133,8 +141,213 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val ImmersiveEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private const val SWEEP_FEATHER_EM = 0.36f
+private const val SWEEP_FEATHER_EM = 0.50f
 private const val BG_VOCALS_ALPHA = 0.78f
+private const val SCROLL_STIFFNESS = 130f
+private const val ACTIVE_WORD_SWELL_EDGE_MS = 150L
+private const val ACTIVE_WORD_SCALE_DELTA = 0.045f
+private const val ACTIVE_WORD_MIN_SCALE_DELTA = 0.018f
+private const val ACTIVE_WORD_LIFT_DP = 1.5f
+private const val SEEK_THRESHOLD_MS = 300L
+private const val NANOS_PER_MS = 1_000_000.0
+
+/**
+ * Port of Android `LyricsMotion.kt` `landingSpring`: a critically damped spring that matches
+ * any existing scroll velocity so interrupted scrolls never overshoot or come back.
+ */
+internal fun landingSpring(distancePx: Float, velocity: Float): SpringSpec<Float> {
+    val approachRate = if (distancePx == 0f) 0f else (velocity / distancePx).coerceAtLeast(0f)
+    return spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = maxOf(SCROLL_STIFFNESS, approachRate * approachRate),
+        visibilityThreshold = 0.5f
+    )
+}
+
+/**
+ * Port of Android `LyricsMotion.kt` `LyricsClock`: adjusts playback pace gently on small poll
+ * drift instead of stepping backward or stalling, and jumps immediately on seeks >= 300ms.
+ */
+internal class DesktopLyricsClock(startMs: Long) {
+    private var exactMs = startMs.coerceAtLeast(0L).toDouble()
+    private var pace = 1.0
+    private var lastFrameNanos = NO_FRAME
+
+    val positionMs: Long get() = exactMs.toLong()
+
+    fun jumpTo(positionMs: Long) {
+        exactMs = positionMs.coerceAtLeast(0L).toDouble()
+        pace = 1.0
+    }
+
+    fun report(reportedMs: Long) {
+        val driftMs = reportedMs - exactMs
+        if (abs(driftMs) >= SEEK_THRESHOLD_MS) {
+            jumpTo(reportedMs)
+        } else {
+            pace = (1.0 + driftMs / CATCH_UP_MS).coerceIn(0.85, 1.15)
+        }
+    }
+
+    fun resume() {
+        lastFrameNanos = NO_FRAME
+        pace = 1.0
+    }
+
+    fun advanceTo(frameNanos: Long, speed: Float) {
+        if (lastFrameNanos != NO_FRAME) {
+            exactMs += ((frameNanos - lastFrameNanos).coerceAtLeast(0L) / NANOS_PER_MS) * speed * pace
+        }
+        lastFrameNanos = frameNanos
+    }
+
+    private companion object {
+        const val NO_FRAME = Long.MIN_VALUE
+        const val CATCH_UP_MS = 1_000.0
+    }
+}
+
+/**
+ * Port of Android `LyricsMotion.kt` `LyricsScrollCascade`: lines below the sung line trail
+ * the scroll slightly for an organic wave-like feel, using only draw-phase `translationY`.
+ */
+@Stable
+internal class DesktopLyricsScrollCascade {
+    private val sampleNanos = LongArray(SAMPLES)
+    private val sampleScrolledPx = FloatArray(SAMPLES)
+    private var newestSample = 0
+    private var sampleCount = 0
+
+    private var scrolledPx = 0f
+    private var lastVelocity = 0f
+    private var focus = 0f
+    private var targetFocus = 0f
+    private var frameNanos by mutableLongStateOf(0L)
+
+    var isMoving by mutableStateOf(false)
+        private set
+
+    val velocity: Float
+        get() = if (isMoving && frameNanos - sampleNanos[newestSample] <= VELOCITY_KEEP_NANOS) lastVelocity else 0f
+
+    fun focusOn(index: Int) {
+        targetFocus = index.toFloat()
+        if (!isMoving) focus = targetFocus
+    }
+
+    fun onScroll(frameNanos: Long, consumedPx: Float, velocity: Float) {
+        if (!isMoving) {
+            scrolledPx = 0f
+            sampleCount = 0
+            this.frameNanos = frameNanos
+            record(frameNanos - FRAME_NANOS)
+            isMoving = true
+        }
+        advanceTo(frameNanos)
+        scrolledPx += consumedPx
+        lastVelocity = velocity
+        record(frameNanos)
+    }
+
+    fun onFrame(frameNanos: Long) {
+        advanceTo(frameNanos)
+        if (frameNanos - sampleNanos[newestSample] > MAX_TRAILING_LINES * LINE_DELAY_NANOS) {
+            isMoving = false
+            focus = targetFocus
+        }
+    }
+
+    fun offsetPx(index: Int, maxPx: Float): Float {
+        if (!isMoving) return 0f
+        val linesBelow = (index - focus).coerceIn(0f, MAX_TRAILING_LINES)
+        val drawnPx = scrolledAt(frameNanos - (linesBelow * LINE_DELAY_NANOS).toLong())
+        return (scrolledPx - drawnPx).coerceIn(0f, maxPx)
+    }
+
+    private fun advanceTo(frameNanos: Long) {
+        val elapsedNanos = (frameNanos - this.frameNanos).coerceAtLeast(0L)
+        focus += (targetFocus - focus) * (1f - exp(-elapsedNanos / FOCUS_GLIDE_NANOS))
+        this.frameNanos = frameNanos
+    }
+
+    private fun record(nanos: Long) {
+        newestSample = (newestSample + 1) % SAMPLES
+        sampleNanos[newestSample] = nanos
+        sampleScrolledPx[newestSample] = scrolledPx
+        if (sampleCount < SAMPLES) sampleCount++
+    }
+
+    private fun scrolledAt(nanos: Long): Float {
+        var newer = newestSample
+        if (nanos >= sampleNanos[newer]) return sampleScrolledPx[newer]
+        repeat(sampleCount - 1) {
+            val older = (newer + SAMPLES - 1) % SAMPLES
+            if (nanos >= sampleNanos[older]) {
+                val denom = (sampleNanos[newer] - sampleNanos[older]).coerceAtLeast(1L).toFloat()
+                val fraction = (nanos - sampleNanos[older]).toFloat() / denom
+                return sampleScrolledPx[older] + (sampleScrolledPx[newer] - sampleScrolledPx[older]) * fraction
+            }
+            newer = older
+        }
+        return sampleScrolledPx[newer]
+    }
+
+    private companion object {
+        const val SAMPLES = 64
+        const val FRAME_NANOS = 16_666_667L
+        const val LINE_DELAY_NANOS = 35_000_000f
+        const val MAX_TRAILING_LINES = 6f
+        const val FOCUS_GLIDE_NANOS = 80_000_000f
+        const val VELOCITY_KEEP_NANOS = 50_000_000L
+    }
+}
+
+@Composable
+private fun LyricsScrollCascadeEffect(cascade: DesktopLyricsScrollCascade) {
+    LaunchedEffect(cascade) {
+        while (true) {
+            snapshotFlow { cascade.isMoving }.first { it }
+            while (cascade.isMoving) withFrameNanos(cascade::onFrame)
+        }
+    }
+}
+
+/**
+ * Port of Android `LyricsWordHighlight.kt` `resolveWordEmphasisSwell`: continuous breathing
+ * envelope sustained across the sung word without twitching.
+ */
+internal fun resolveWordEmphasisSwell(
+    positionMs: Long,
+    wordStartMs: Long,
+    wordEndMs: Long
+): Float {
+    if (positionMs < wordStartMs) return 0f
+    val totalMs = (wordEndMs - wordStartMs).coerceAtLeast(1L)
+    if (positionMs >= wordStartMs + totalMs) return 0f
+
+    val elapsed = (positionMs - wordStartMs).toFloat()
+    val edgeMs = (totalMs * 0.28f).coerceIn(1f, ACTIVE_WORD_SWELL_EDGE_MS.toFloat())
+    val overallProgress = (elapsed / totalMs.toFloat()).coerceIn(0f, 1f)
+
+    val attack = (elapsed / edgeMs).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    val release = ((totalMs - elapsed) / edgeMs).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    val envelope = minOf(attack, release)
+    val arc = 0.72f + 0.28f * sin(overallProgress * PI).toFloat()
+    return (envelope * arc).coerceIn(0f, 1f)
+}
+
+/** Duration-adaptive scale: +1.8% on fast syllables up to +4.5% on held notes. */
+internal fun resolveWordEmphasisScale(
+    positionMs: Long,
+    wordStartMs: Long,
+    wordEndMs: Long
+): Float {
+    val swell = resolveWordEmphasisSwell(positionMs, wordStartMs, wordEndMs)
+    if (swell <= 0f) return 1f
+    val durationFactor = (((wordEndMs - wordStartMs) - 180L).toFloat() / 260f).coerceIn(0f, 1f)
+    val amplitude = ACTIVE_WORD_MIN_SCALE_DELTA + (ACTIVE_WORD_SCALE_DELTA - ACTIVE_WORD_MIN_SCALE_DELTA) * durationFactor
+    return 1f + amplitude * swell
+}
 
 private class TextLayoutHolder {
     var layout: TextLayoutResult? = null
@@ -211,42 +424,67 @@ private object BlurredLyricBitmapCache {
 }
 
 /**
- * Interpolates playback position smoothly at display refresh rate (120 FPS) between coarse
- * 100ms `libmpv` polls, while costing **0% CPU/GPU when paused**.
+ * Smooth 120 FPS playback clock powered by [DesktopLyricsClock].
+ * - When [everyFrame] is true (word-synced songs), advances smoothly on `withFrameNanos`.
+ * - When [everyFrame] is false (line-synced `.lrc`), sleeps until the exact next line start
+ *   instead of waking up every display frame!
+ * - Costs **0% CPU/GPU when paused**.
  */
 @Composable
 fun rememberSmoothPlaybackPosition(
     positionMsFlow: StateFlow<Long>,
     isPlaying: Boolean,
-    playbackSpeed: Float = 1f
+    playbackSpeed: Float = 1f,
+    lines: List<LyricLine> = emptyList(),
+    syncOffsetMs: Int = 0,
+    everyFrame: Boolean = true
 ): State<Long> {
-    val smoothMs = remember { mutableLongStateOf(positionMsFlow.value) }
-    val anchorPosMs = remember { mutableLongStateOf(positionMsFlow.value) }
-    val anchorNanos = remember { mutableLongStateOf(System.nanoTime()) }
+    val clock = remember { DesktopLyricsClock(positionMsFlow.value) }
+    val smoothMs = remember { mutableLongStateOf(clock.positionMs) }
 
-    LaunchedEffect(positionMsFlow, isPlaying) {
-        positionMsFlow.collect { pos ->
-            val now = System.nanoTime()
-            val sinceLast = now - anchorNanos.longValue
-            val drift = abs(pos - smoothMs.longValue)
-            anchorPosMs.longValue = pos
-            anchorNanos.longValue = now
-            // Snap immediately on pause, seek, track switch, or rapid synthetic test ticks.
-            if (!isPlaying || drift > 90L || sinceLast < 2_000_000L) {
-                smoothMs.longValue = pos
+    LaunchedEffect(positionMsFlow, lines, syncOffsetMs, isPlaying, playbackSpeed, everyFrame) {
+        val speed = playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+        when {
+            !isPlaying -> {
+                clock.jumpTo(positionMsFlow.value)
+                smoothMs.longValue = clock.positionMs
+                positionMsFlow.collect { pos ->
+                    clock.jumpTo(pos)
+                    smoothMs.longValue = clock.positionMs
+                }
             }
-        }
-    }
-
-    LaunchedEffect(isPlaying, playbackSpeed) {
-        if (!isPlaying) return@LaunchedEffect
-        val speed = playbackSpeed.coerceIn(0.5f, 2f).toDouble()
-        while (true) {
-            withFrameNanos { now ->
-                val elapsedMs = ((now - anchorNanos.longValue).coerceAtLeast(0L) * speed / 1_000_000.0).toLong()
-                val target = anchorPosMs.longValue + elapsedMs
-                if (target > smoothMs.longValue) {
-                    smoothMs.longValue = target
+            everyFrame -> {
+                var lastReported = positionMsFlow.value
+                clock.resume()
+                clock.report(lastReported)
+                smoothMs.longValue = clock.positionMs
+                while (true) {
+                    withFrameNanos { now ->
+                        clock.advanceTo(now, speed)
+                        val latest = positionMsFlow.value
+                        if (latest != lastReported) {
+                            lastReported = latest
+                            clock.report(latest)
+                        }
+                        smoothMs.longValue = clock.positionMs
+                    }
+                }
+            }
+            else -> {
+                positionMsFlow.collectLatest { reported ->
+                    val behindMs = clock.positionMs - reported
+                    if (behindMs !in 0L until SEEK_THRESHOLD_MS) clock.jumpTo(reported)
+                    smoothMs.longValue = clock.positionMs
+                    while (true) {
+                        val nextMs = lines
+                            .firstOrNull { it.timeMs - syncOffsetMs > clock.positionMs }
+                            ?.let { it.timeMs - syncOffsetMs }
+                            ?: break
+                        val waitMs = ((nextMs - clock.positionMs) / speed).toLong().coerceAtLeast(1L)
+                        delay(waitMs)
+                        clock.jumpTo(nextMs)
+                        smoothMs.longValue = nextMs
+                    }
                 }
             }
         }
@@ -360,9 +598,21 @@ fun DesktopLyricsPane(
         }
     }
 
-    // Smooth 120 FPS monotonic playback clock (0% CPU/GPU when paused, zero 40ms stepping!)
-    val positionState = rememberSmoothPlaybackPosition(positionMsFlow, isPlaying, settings.playbackSpeed)
+    val hasWordTimings = remember(lyrics?.syncedLines) {
+        lyrics?.syncedLines?.any { it.hasRealWordTimings || it.hasRealBackgroundWordTimings } == true
+    }
     val offsetMs = lyrics?.syncOffsetMs ?: 0
+    val positionState = rememberSmoothPlaybackPosition(
+        positionMsFlow = positionMsFlow,
+        isPlaying = isPlaying,
+        playbackSpeed = settings.playbackSpeed,
+        lines = lyrics?.syncedLines.orEmpty(),
+        syncOffsetMs = offsetMs,
+        everyFrame = hasWordTimings
+    )
+    val cascade = remember(listState) { DesktopLyricsScrollCascade() }
+    LyricsScrollCascadeEffect(cascade)
+    val maxCascadePx = with(LocalDensity.current) { 42.dp.toPx() }
     val activeIndex by remember(lyrics, offsetMs) {
         derivedStateOf {
             val lines = lyrics?.syncedLines.orEmpty()
@@ -389,12 +639,13 @@ fun DesktopLyricsPane(
         }
     }
 
-    // Smooth uninterrupted auto-scroll matching PixelPlayer Extended on mobile
+    // Smooth velocity-preserving spring scroll + organic cascade matching mobile PixelPlayer Extended
     LaunchedEffect(activeIndex, showSynced, lyrics?.rawContent) {
         if (!showSynced) return@LaunchedEffect
         if (System.currentTimeMillis() < userScrollHoldUntilMs) return@LaunchedEffect
         val lines = lyrics?.syncedLines.orEmpty()
         if (activeIndex !in lines.indices) return@LaunchedEffect
+        cascade.focusOn(activeIndex)
         val info = listState.layoutInfo
         val viewportH = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(1)
         val targetOffset = (viewportH * 0.36f).toInt()
@@ -406,21 +657,19 @@ fun DesktopLyricsPane(
                 listState.animateScrollToItem(activeIndex, -targetOffset)
             } else {
                 val delta = (visible.offset - targetOffset).toFloat()
-                if (abs(delta) > 4f) {
-                    val cur = lines[activeIndex]
-                    val next = lines.getOrNull(activeIndex + 1)
-                    val duration = ((next?.timeMs ?: (cur.timeMs + 1000L)) - cur.timeMs)
-                        .coerceIn(320L, 1200L)
-                        .toInt()
+                if (abs(delta) > 2f) {
+                    val initialVelocity = cascade.velocity
+                    val spec = landingSpring(delta, initialVelocity)
                     listState.scroll {
                         var prev = 0f
-                        AnimationState(0f).animateTo(
+                        AnimationState(initialValue = 0f, initialVelocity = initialVelocity).animateTo(
                             targetValue = delta,
-                            animationSpec = tween(duration, easing = ImmersiveEasing)
+                            animationSpec = spec
                         ) {
                             val d = value - prev
                             val consumed = scrollBy(d)
                             prev = value
+                            cascade.onScroll(lastFrameTimeNanos, consumed, velocity)
                             if (abs(d - consumed) > 0.5f) cancelAnimation()
                         }
                     }
@@ -509,6 +758,17 @@ fun DesktopLyricsPane(
                             line.text.isNotBlank() &&
                             nextLine.text.isNotBlank() &&
                             (nextLine.timeMs - line.endMs) >= 5_000L
+                        val motionModifier = Modifier.graphicsLayer {
+                            val cascadeY = cascade.offsetPx(idx, maxCascadePx)
+                            val info = listState.layoutInfo
+                            val item = info.visibleItemsInfo.firstOrNull { it.index == idx }
+                            val viewportCenter = (info.viewportEndOffset / 2f).coerceAtLeast(1f)
+                            val ratio = item?.let {
+                                ((it.offset + it.size / 2f) - viewportCenter) / viewportCenter
+                            }?.coerceIn(-1f, 1f) ?: 0f
+                            val parallaxY = ratio * ratio * ratio * 24f
+                            translationY = cascadeY + parallaxY
+                        }
                         DesktopLyricRow(
                             line = line,
                             romanization = romanizations.getOrNull(idx),
@@ -527,6 +787,7 @@ fun DesktopLyricsPane(
                             blurStrength = settings.lyricsBlurStrength,
                             colors = colors,
                             isFullscreen = isFullscreen,
+                            modifier = motionModifier,
                             onClick = {
                                 userScrollHoldUntilMs = 0L
                                 onSeekTo((line.timeMs - offsetMs).coerceAtLeast(0L))
@@ -981,6 +1242,7 @@ fun DesktopLyricRow(
     blurStrength: Float = 2.0f,
     colors: AlbumPlayerColors,
     isFullscreen: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val horizAlign = when (lyricsAlignment) {
@@ -1050,7 +1312,11 @@ fun DesktopLyricRow(
     val scaleState = animateFloatAsState(targetScale, spring(stiffness = Spring.StiffnessVeryLow, dampingRatio = Spring.DampingRatioMediumBouncy))
 
     val inactiveTint = colors.content.copy(alpha = 0.72f)
-    val lineColor by animateColorAsState(if (isActive) colors.accent else inactiveTint, tween(240))
+    val lineColorState = animateColorAsState(
+        targetValue = if (isActive) colors.accent else inactiveTint,
+        animationSpec = spring(stiffness = Spring.StiffnessVeryLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "lyricLineColor"
+    )
     // Use stable static colors for cached blurred bitmaps so animated color transitions NEVER cause cache misses!
     val stableBlurTextColor = if (isActive) colors.accent else inactiveTint
     val clusters = remember(line.words) {
@@ -1063,11 +1329,25 @@ fun DesktopLyricRow(
 
     // Avoid forcing full-row offscreen saveLayer when using cached blurred bitmaps (pass alpha directly to drawImage!).
     val useLayerAlpha = blurPx <= 0
-    val staticRowAlpha = alphaState.value
     val rowClipMod = if (isActive) Modifier.clip(RoundedCornerShape(14.dp)) else Modifier
+    val rowAlphaProvider = remember(alphaState) { { alphaState.value } }
+    val mainColorProvider = remember(lineColorState, stableBlurTextColor, blurPx) {
+        if (blurPx > 0) ({ stableBlurTextColor }) else ({ lineColorState.value })
+    }
+    val romanColorProvider = remember(lineColorState, stableBlurTextColor, blurPx) {
+        if (blurPx > 0) ({ stableBlurTextColor.copy(alpha = 0.80f) }) else ({ lineColorState.value.copy(alpha = lineColorState.value.alpha * 0.80f) })
+    }
+    val bgColorProvider = remember(lineColorState, stableBlurTextColor, blurPx) {
+        if (blurPx > 0) ({ stableBlurTextColor.copy(alpha = stableBlurTextColor.alpha * BG_VOCALS_ALPHA) })
+        else ({ lineColorState.value.copy(alpha = lineColorState.value.alpha * BG_VOCALS_ALPHA) })
+    }
+    val translationColor = colors.content.copy(alpha = if (isActive) 0.78f else 0.52f)
+    val translationColorProvider = remember(translationColor) { { translationColor } }
+    val bgTranslationColor = colors.content.copy(alpha = 0.50f)
+    val bgTranslationColorProvider = remember(bgTranslationColor) { { bgTranslationColor } }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isFullscreen) 14.dp else 6.dp)
             .then(rowClipMod)
@@ -1089,7 +1369,7 @@ fun DesktopLyricRow(
                 positionState = positionState,
                 syncOffsetMs = syncOffsetMs,
                 fontSizeSp = baseFontSizeSp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 fontFamily = fontFamily,
                 accentColor = colors.accent,
                 unsungColor = colors.content.copy(alpha = 0.36f),
@@ -1101,10 +1381,10 @@ fun DesktopLyricRow(
                 text = line.text,
                 fontFamily = fontFamily,
                 fontSize = baseFontSizeSp.sp,
-                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
+                fontWeight = FontWeight.Bold,
                 lineHeight = (baseFontSizeSp * 1.20f).sp,
-                color = if (blurPx > 0) stableBlurTextColor else lineColor,
-                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
+                colorProvider = mainColorProvider,
+                drawAlphaProvider = if (blurPx > 0) rowAlphaProvider else ({ 1f }),
                 textAlign = textAlign,
                 blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth()
@@ -1118,8 +1398,8 @@ fun DesktopLyricRow(
                 fontSize = (baseFontSizeSp * 0.54f).sp,
                 fontWeight = FontWeight.Normal,
                 lineHeight = (baseFontSizeSp * 0.68f).sp,
-                color = (if (blurPx > 0) stableBlurTextColor else lineColor).copy(alpha = 0.80f),
-                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
+                colorProvider = romanColorProvider,
+                drawAlphaProvider = if (blurPx > 0) rowAlphaProvider else ({ 1f }),
                 textAlign = textAlign,
                 blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
@@ -1146,15 +1426,14 @@ fun DesktopLyricRow(
                     modifier = Modifier.padding(top = 4.dp)
                 )
             } else {
-                val baseBgColor = if (blurPx > 0) stableBlurTextColor else lineColor
                 CachedBlurText(
                     text = "($cleanBgText)",
                     fontFamily = bgFamily,
                     fontSize = bgFontSize.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = (bgFontSize * 1.20f).sp,
-                    color = baseBgColor.copy(alpha = baseBgColor.alpha * BG_VOCALS_ALPHA),
-                    drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
+                    colorProvider = bgColorProvider,
+                    drawAlphaProvider = if (blurPx > 0) rowAlphaProvider else ({ 1f }),
                     textAlign = textAlign,
                     blurPx = blurPx,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
@@ -1169,8 +1448,8 @@ fun DesktopLyricRow(
                 fontSize = (baseFontSizeSp * 0.58f).sp,
                 fontWeight = FontWeight.Normal,
                 lineHeight = (baseFontSizeSp * 0.74f).sp,
-                color = colors.content.copy(alpha = if (isActive) 0.78f else 0.52f),
-                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
+                colorProvider = translationColorProvider,
+                drawAlphaProvider = if (blurPx > 0) rowAlphaProvider else ({ 1f }),
                 textAlign = textAlign,
                 blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
@@ -1185,8 +1464,8 @@ fun DesktopLyricRow(
                 fontSize = (baseFontSizeSp * 0.52f).sp,
                 fontWeight = FontWeight.Normal,
                 lineHeight = (baseFontSizeSp * 0.66f).sp,
-                color = colors.content.copy(alpha = 0.50f),
-                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
+                colorProvider = bgTranslationColorProvider,
+                drawAlphaProvider = if (blurPx > 0) rowAlphaProvider else ({ 1f }),
                 textAlign = textAlign,
                 blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
@@ -1202,21 +1481,26 @@ private fun CachedBlurText(
     fontSize: TextUnit,
     fontWeight: FontWeight,
     lineHeight: TextUnit,
-    color: Color,
-    drawAlpha: Float = 1f,
+    colorProvider: () -> Color,
+    drawAlphaProvider: () -> Float = { 1f },
     textAlign: TextAlign,
     blurPx: Int,
     modifier: Modifier = Modifier
 ) {
-    if (blurPx <= 0) {
-        Text(
-            text = text,
+    val style = remember(fontFamily, fontSize, fontWeight, lineHeight, textAlign) {
+        TextStyle(
             fontFamily = fontFamily,
             fontSize = fontSize,
             fontWeight = fontWeight,
             lineHeight = lineHeight,
-            color = color,
-            textAlign = textAlign,
+            textAlign = textAlign
+        )
+    }
+    if (blurPx <= 0) {
+        BasicText(
+            text = text,
+            style = style,
+            color = ColorProducer { colorProvider() },
             modifier = modifier
         )
         return
@@ -1224,14 +1508,10 @@ private fun CachedBlurText(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val layoutHolder = remember { TextLayoutHolder() }
-    Text(
+    BasicText(
         text = text,
-        fontFamily = fontFamily,
-        fontSize = fontSize,
-        fontWeight = fontWeight,
-        lineHeight = lineHeight,
-        color = color,
-        textAlign = textAlign,
+        style = style,
+        color = ColorProducer { colorProvider() },
         onTextLayout = { layoutHolder.layout = it },
         modifier = modifier.drawWithContent {
             val layout = layoutHolder.layout
@@ -1239,7 +1519,8 @@ private fun CachedBlurText(
                 BlurredLyricBitmapCache.getOrRender(layout, text, blurPx, density, layoutDirection)
             } else null
             if (cached != null) {
-                val effectiveAlpha = (color.alpha * drawAlpha).coerceIn(0f, 1f)
+                val color = colorProvider()
+                val effectiveAlpha = (color.alpha * drawAlphaProvider()).coerceIn(0f, 1f)
                 drawImage(
                     image = cached.bitmap,
                     topLeft = Offset(-cached.padPx.toFloat(), -cached.padPx.toFloat()),
@@ -1370,21 +1651,15 @@ private fun ActiveSoftFeatherWordCluster(
     }
     val layoutHolder = remember { TextLayoutHolder() }
 
+    val maxLiftPx = remember(density) { with(density) { ACTIVE_WORD_LIFT_DP.dp.toPx() } }
     val emphasisModifier = if (emphasisEnabled) {
         Modifier.graphicsLayer {
             val eff = (positionState.value + syncOffsetMs).coerceAtLeast(0L)
-            if (eff in startMs..endMs) {
-                val t = ((eff - startMs).toFloat() / durMs).coerceIn(0f, 1f)
-                val swell = sin(t * PI).toFloat()
-                val s = 1f + 0.038f * swell
-                scaleX = s
-                scaleY = s
-                translationY = -1.8f * swell
-            } else {
-                scaleX = 1f
-                scaleY = 1f
-                translationY = 0f
-            }
+            val swell = resolveWordEmphasisSwell(eff, startMs, endMs)
+            val s = resolveWordEmphasisScale(eff, startMs, endMs)
+            scaleX = s
+            scaleY = s
+            translationY = -maxLiftPx * swell
         }
     } else {
         Modifier

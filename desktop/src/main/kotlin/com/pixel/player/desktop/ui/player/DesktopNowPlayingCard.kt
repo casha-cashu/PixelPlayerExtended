@@ -1,12 +1,18 @@
 package com.pixel.player.desktop.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.VerticalScrollbar
@@ -17,6 +23,7 @@ import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,6 +87,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -152,7 +160,15 @@ fun DesktopNowPlayingCard(
     ) {
         AnimatedContent(
             targetState = tab,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }
+            transitionSpec = {
+                (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                    slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 18 })
+                    .togetherWith(
+                        fadeOut(tween(150)) +
+                            slideOutVertically(tween(180)) { -it / 24 }
+                    )
+            },
+            label = "rightPaneTab"
         ) { activeTab ->
             when (activeTab) {
                 RightPaneTab.PLAYER -> MobilePlayerBody(
@@ -383,6 +399,27 @@ fun MobilePlayerBody(
                 targetValue = if (isPlaying) 20.dp else 38.dp,
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
             )
+            val prevInteraction = remember { MutableInteractionSource() }
+            val prevPressed by prevInteraction.collectIsPressedAsState()
+            val prevScale by animateFloatAsState(
+                if (prevPressed) 0.92f else 1f,
+                spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "prevScale"
+            )
+            val playInteraction = remember { MutableInteractionSource() }
+            val playPressed by playInteraction.collectIsPressedAsState()
+            val playScale by animateFloatAsState(
+                if (playPressed) 0.92f else 1f,
+                spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "playScale"
+            )
+            val nextInteraction = remember { MutableInteractionSource() }
+            val nextPressed by nextInteraction.collectIsPressedAsState()
+            val nextScale by animateFloatAsState(
+                if (nextPressed) 0.92f else 1f,
+                spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "nextScale"
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -393,9 +430,10 @@ fun MobilePlayerBody(
                     color = colors.secondaryButtonContainer,
                     modifier = Modifier
                         .size(sideBtnSize)
+                        .graphicsLayer { scaleX = prevScale; scaleY = prevScale }
                         .clip(CircleShape)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onPrev)
+                        .clickable(interactionSource = prevInteraction, indication = null, onClick = onPrev)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -411,17 +449,29 @@ fun MobilePlayerBody(
                     color = colors.playPauseContainer,
                     modifier = Modifier
                         .size(width = playW, height = playH)
+                        .graphicsLayer { scaleX = playScale; scaleY = playScale }
                         .clip(RoundedCornerShape(playRadius))
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onPlayPause)
+                        .clickable(interactionSource = playInteraction, indication = null, onClick = onPlayPause)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            "Воспроизведение",
-                            tint = colors.playPauseContent,
-                            modifier = Modifier.size(if (compact) 30.dp else 34.dp)
-                        )
+                        AnimatedContent(
+                            targetState = isPlaying,
+                            transitionSpec = {
+                                (fadeIn(tween(150)) + scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.72f))
+                                    .togetherWith(
+                                        fadeOut(tween(110)) + scaleOut(tween(120), targetScale = 0.72f)
+                                    )
+                            },
+                            label = "playPauseIcon"
+                        ) { playing ->
+                            Icon(
+                                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                "Воспроизведение",
+                                tint = colors.playPauseContent,
+                                modifier = Modifier.size(if (compact) 30.dp else 34.dp)
+                            )
+                        }
                     }
                 }
                 Surface(
@@ -429,9 +479,10 @@ fun MobilePlayerBody(
                     color = colors.secondaryButtonContainer,
                     modifier = Modifier
                         .size(sideBtnSize)
+                        .graphicsLayer { scaleX = nextScale; scaleY = nextScale }
                         .clip(CircleShape)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onNext)
+                        .clickable(interactionSource = nextInteraction, indication = null, onClick = onNext)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -683,14 +734,22 @@ private fun SegmentActionButton(
             bottomEnd = if (isEnd) 24.dp else 8.dp
         )
     }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        if (pressed) 0.92f else 1f,
+        spring(stiffness = Spring.StiffnessMedium, dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "segPressScale"
+    )
     Surface(
         shape = shape,
         color = if (active) colors.secondaryButtonContainer else colors.pillContainer,
         modifier = modifier
             .height(heightDp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .clip(shape)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
