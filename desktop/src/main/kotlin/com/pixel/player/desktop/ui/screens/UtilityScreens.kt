@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -301,8 +302,8 @@ fun SettingsScreen(
                     title = "Папки медиатеки",
                     subtitle = "Локальные каталоги с аудиофайлами",
                     icon = Icons.Rounded.Folder,
-                    badgeBg = MaterialTheme.colorScheme.primaryContainer,
-                    badgeFg = MaterialTheme.colorScheme.onPrimaryContainer
+                    badgeBg = Color(0xFF174E75),
+                    badgeFg = Color(0xFFA6D8FF)
                 ) {
                     settings.musicFolders.forEach { folder ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -319,8 +320,15 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = folderDraft,
                             onValueChange = { folderDraft = it },
-                            label = { Text("Добавить путь к папке с музыкой") },
+                            placeholder = { Text("Добавить путь к папке с музыкой") },
                             singleLine = true,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                         Button(
@@ -343,24 +351,19 @@ fun SettingsScreen(
                     title = "Оформление",
                     subtitle = "Тема, AMOLED и динамический HCT-цвет обложки",
                     icon = Icons.Rounded.Palette,
-                    badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
-                    badgeFg = MaterialTheme.colorScheme.onTertiaryContainer
+                    badgeBg = Color(0xFF5D3A4F),
+                    badgeFg = Color(0xFFFFD8E7)
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { onUpdateSettings { copy(themeMode = mode) } },
-                                label = {
-                                    Text(
-                                        when (mode) {
-                                            ThemeMode.DARK -> "Тёмная"
-                                            ThemeMode.LIGHT -> "Светлая"
-                                            ThemeMode.AMOLED -> "AMOLED"
-                                        }
-                                    )
+                            ExpressiveOptionPill(
+                                label = when (mode) {
+                                    ThemeMode.DARK -> "Тёмная"
+                                    ThemeMode.LIGHT -> "Светлая"
+                                    ThemeMode.AMOLED -> "AMOLED"
                                 },
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                selected = settings.themeMode == mode,
+                                onClick = { onUpdateSettings { copy(themeMode = mode) } }
                             )
                         }
                     }
@@ -379,8 +382,8 @@ fun SettingsScreen(
                     title = "Тексты песен",
                     subtitle = "Отображение, шрифт и 6 онлайн-источников",
                     icon = Icons.Rounded.Lyrics,
-                    badgeBg = MaterialTheme.colorScheme.secondaryContainer,
-                    badgeFg = MaterialTheme.colorScheme.onSecondaryContainer
+                    badgeBg = Color(0xFF563244),
+                    badgeFg = Color(0xFFFFC5DE)
                 ) {
                     SwitchRow("Показывать перевод", null, settings.showTranslation) {
                         onUpdateSettings { copy(showTranslation = it) }
@@ -410,13 +413,12 @@ fun SettingsScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Выравнивание:", style = MaterialTheme.typography.bodyMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("left" to "Слева", "center" to "По центру", "right" to "Справа").forEach { (id, label) ->
-                                FilterChip(
+                                ExpressiveOptionPill(
+                                    label = label,
                                     selected = settings.lyricsAlignment == id,
-                                    onClick = { onUpdateSettings { copy(lyricsAlignment = id) } },
-                                    label = { Text(label) },
-                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                    onClick = { onUpdateSettings { copy(lyricsAlignment = id) } }
                                 )
                             }
                         }
@@ -462,14 +464,21 @@ fun SettingsScreen(
                     title = "Перевод через Gemini AI",
                     subtitle = "Поющий перевод с учётом контекста трека",
                     icon = Icons.Rounded.AutoAwesome,
-                    badgeBg = MaterialTheme.colorScheme.primaryContainer,
-                    badgeFg = MaterialTheme.colorScheme.onPrimaryContainer
+                    badgeBg = Color(0xFF473F77),
+                    badgeFg = Color(0xFFE5DEFF)
                 ) {
                     OutlinedTextField(
                         value = settings.geminiApiKey,
                         onValueChange = { onUpdateSettings { copy(geminiApiKey = it) } },
-                        label = { Text("Gemini API Key") },
+                        placeholder = { Text("Gemini API Key") },
                         singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -486,19 +495,25 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = settings.geminiTargetLanguage,
                         onValueChange = { onUpdateSettings { copy(geminiTargetLanguage = it) } },
-                        label = { Text("Язык перевода (например, Russian)") },
+                        placeholder = { Text("Язык перевода (например, Russian)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Ризонинг:", style = MaterialTheme.typography.bodyMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             DesktopGeminiLyricsClient.THINKING_LEVELS.forEach { lvl ->
-                                FilterChip(
+                                ExpressiveOptionPill(
+                                    label = lvl,
                                     selected = settings.geminiThinkingLevel.equals(lvl, ignoreCase = true),
-                                    onClick = { onUpdateSettings { copy(geminiThinkingLevel = lvl) } },
-                                    label = { Text(lvl) },
-                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                    onClick = { onUpdateSettings { copy(geminiThinkingLevel = lvl) } }
                                 )
                             }
                         }
@@ -515,8 +530,8 @@ fun SettingsScreen(
                     title = "Система и О приложении",
                     subtitle = "Состояние libmpv, MPRIS и версия",
                     icon = Icons.Rounded.Info,
-                    badgeBg = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    badgeFg = MaterialTheme.colorScheme.onSurface
+                    badgeBg = Color(0xFF3E4A5C),
+                    badgeFg = Color(0xFFCCE0FF)
                 ) {
                     Text("Аудио движок: ${if (mpvAvailable) "libmpv (PipeWire) — готов" else "НЕ НАЙДЕН"}", style = MaterialTheme.typography.bodyMedium)
                     Text("Linux MPRIS (playerctl / Waybar): ${if (mprisRegistered) "активен" else "недоступен"}", style = MaterialTheme.typography.bodyMedium)
@@ -585,6 +600,33 @@ fun SettingsScreen(
                 }) { Text("Сохранить") }
             },
             dismissButton = { TextButton(onClick = { showModelDialog = false }) { Text("Отмена") } }
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveOptionPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = if (selected) CircleShape else RoundedCornerShape(14.dp)
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = shape,
+        color = bg,
+        modifier = Modifier
+            .clip(shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
         )
     }
 }

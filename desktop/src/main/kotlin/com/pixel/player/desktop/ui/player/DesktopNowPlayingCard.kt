@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -83,9 +84,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -257,6 +261,7 @@ fun MobilePlayerBody(
     onTranslate: () -> Unit = {},
     onOpenEqualizer: () -> Unit = {},
     onFullscreen: () -> Unit,
+    isFullscreenMode: Boolean = false,
     showVolumeRow: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -276,17 +281,32 @@ fun MobilePlayerBody(
                 .padding(horizontal = 22.dp, vertical = vPad),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Mobile header row: "Воспроизведение из / <album>" + PipeWire pill + fullscreen button
+            // Mobile header row: collapse/expand circle + "Воспроизведение из / <album>" + PipeWire pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (isFullscreenMode) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.pillContainer,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(onClick = onFullscreen)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.KeyboardArrowDown, "Свернуть (Esc)", tint = colors.content, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "Воспроизведение из",
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.content.copy(alpha = 0.70f),
+                        color = colors.content.copy(alpha = 0.72f),
                         maxLines = 1
                     )
                     Text(
@@ -300,7 +320,7 @@ fun MobilePlayerBody(
                 }
                 Surface(shape = CircleShape, color = colors.pillContainer) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -308,17 +328,19 @@ fun MobilePlayerBody(
                         Text("PipeWire", style = MaterialTheme.typography.labelSmall, color = colors.content, maxLines = 1)
                     }
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = colors.pillContainer,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(onClick = onFullscreen)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.OpenInFull, "На весь экран (F)", tint = colors.content, modifier = Modifier.size(16.dp))
+                if (!isFullscreenMode) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.pillContainer,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(onClick = onFullscreen)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.OpenInFull, "На весь экран (F)", tint = colors.content, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -348,17 +370,20 @@ fun MobilePlayerBody(
             // Title & artist
             Column(modifier = Modifier.fillMaxWidth()) {
                 val titleText = track?.title ?: "Ничего не играет"
+                var titleOverflows by remember(titleText, isFullscreenMode) { mutableStateOf(false) }
                 Text(
                     text = titleText,
                     fontFamily = DesktopFonts.lyricsFontFor(titleText),
-                    fontSize = if (compact) 20.sp else 23.sp,
+                    fontSize = if (isFullscreenMode) 26.sp else if (compact) 21.sp else 23.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.content,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { titleOverflows = it.hasVisualOverflow },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (isPlaying) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
+                        .then(if (titleOverflows) Modifier.fadingRightEdge(edgeWidth = 22.dp) else Modifier)
+                        .then(if (isPlaying && titleOverflows) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -921,6 +946,7 @@ fun FullscreenPlayerLyricsOverlay(
                 onTranslate = { onTranslate(lyrics?.hasTranslation == true) },
                 onOpenEqualizer = { onClose(); onOpenEqualizer() },
                 onFullscreen = onClose,
+                isFullscreenMode = true,
                 modifier = Modifier.weight(0.42f).fillMaxHeight()
             )
             DesktopLyricsPane(
@@ -951,3 +977,21 @@ fun FullscreenPlayerLyricsOverlay(
         }
     }
 }
+
+private fun Modifier.fadingRightEdge(edgeWidth: androidx.compose.ui.unit.Dp): Modifier =
+    this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val edgePx = edgeWidth.toPx().coerceAtMost(size.width * 0.25f)
+            if (edgePx > 0f && size.width > 0f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Black, Color.Transparent),
+                        startX = size.width - edgePx,
+                        endX = size.width
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+        }

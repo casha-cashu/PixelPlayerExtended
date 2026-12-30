@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -94,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -148,6 +150,10 @@ private const val ACTIVE_WORD_SWELL_EDGE_MS = 150L
 private const val ACTIVE_WORD_SCALE_DELTA = 0.045f
 private const val ACTIVE_WORD_MIN_SCALE_DELTA = 0.018f
 private const val ACTIVE_WORD_LIFT_DP = 1.5f
+private const val GLOW_MIN_HOLD_MS = 900L
+private const val GLOW_FULL_HOLD_MS = 2_000L
+private const val GLOW_DELAY_MS = 200f
+private const val GLOW_FADE_MS = 500L
 private const val SEEK_THRESHOLD_MS = 300L
 private const val NANOS_PER_MS = 1_000_000.0
 
@@ -347,6 +353,21 @@ internal fun resolveWordEmphasisScale(
     val durationFactor = (((wordEndMs - wordStartMs) - 180L).toFloat() / 260f).coerceIn(0f, 1f)
     val amplitude = ACTIVE_WORD_MIN_SCALE_DELTA + (ACTIVE_WORD_SCALE_DELTA - ACTIVE_WORD_MIN_SCALE_DELTA) * durationFactor
     return 1f + amplitude * swell
+}
+
+private fun smoothStep(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Port of Android `LyricsMotion.kt` `resolveWordGlow`: held words softly bloom. */
+internal fun resolveWordGlow(positionMs: Long, wordStartMs: Long, wordEndMs: Long): Float {
+    val holdMs = (wordEndMs - wordStartMs).toFloat()
+    val strength = ((holdMs - GLOW_MIN_HOLD_MS) / (GLOW_FULL_HOLD_MS - GLOW_MIN_HOLD_MS)).coerceIn(0f, 1f)
+    if (strength == 0f) return 0f
+    val rise = smoothStep((positionMs - wordStartMs - GLOW_DELAY_MS) / (holdMs * 0.5f))
+    val fade = smoothStep((wordEndMs + GLOW_FADE_MS - positionMs).toFloat() / GLOW_FADE_MS)
+    return strength * rise * fade
 }
 
 private class TextLayoutHolder {
@@ -735,10 +756,10 @@ fun DesktopLyricsPane(
                     contentPadding = PaddingValues(
                         start = if (isFullscreen) 28.dp else 20.dp,
                         end = if (isFullscreen) 28.dp else 20.dp,
-                        top = if (isFullscreen) 120.dp else 92.dp,
+                        top = if (isFullscreen) 120.dp else 96.dp,
                         bottom = bottomPaddingForControls
                     ),
-                    verticalArrangement = Arrangement.spacedBy(if (isFullscreen) 10.dp else 6.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (isFullscreen) 14.dp else 10.dp)
                 ) {
                     itemsIndexed(
                         items = lyrics.syncedLines,
@@ -908,15 +929,16 @@ fun DesktopLyricsPane(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Docked right-pane Lyrics shows mobile Play/Pause squircle + WavySeekBar right above pills
+            // Docked right-pane Lyrics matches mobile `hybrid_font_real_lyrics.png`:
+            // pastel squircle Play/Pause + WavySeekBar inside a dark pill container!
             if (!isFullscreen && track != null) {
                 val effDur = durationMs.takeIf { it > 0L } ?: track.durationMs
                 val cornerRadius by animateDpAsState(
-                    targetValue = if (isPlaying) 14.dp else 26.dp,
+                    targetValue = if (isPlaying) 16.dp else 28.dp,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -924,7 +946,7 @@ fun DesktopLyricsPane(
                         shape = RoundedCornerShape(cornerRadius),
                         color = colors.playPauseContainer,
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(54.dp)
                             .clip(RoundedCornerShape(cornerRadius))
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable(onClick = onPlayPause)
@@ -935,34 +957,46 @@ fun DesktopLyricsPane(
                                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     "Воспроизведение",
                                     tint = colors.playPauseContent,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
                         }
                     }
-                    WavySeekBar(
-                        positionMsFlow = positionMsFlow,
-                        durationMs = effDur,
-                        isPlaying = isPlaying,
-                        onSeekTo = onSeekTo,
-                        activeColor = colors.accent,
-                        inactiveColor = colors.content.copy(alpha = 0.24f),
-                        thumbRadiusDp = 6.dp,
-                        modifier = Modifier.weight(1f).height(28.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.controlContainer,
+                        modifier = Modifier.weight(1f).height(54.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
+                            WavySeekBar(
+                                positionMsFlow = positionMsFlow,
+                                durationMs = effDur,
+                                isPlaying = isPlaying,
+                                onSeekTo = onSeekTo,
+                                activeColor = colors.accent,
+                                inactiveColor = colors.controlContent.copy(alpha = 0.24f),
+                                thumbRadiusDp = 6.5.dp,
+                                modifier = Modifier.fillMaxWidth().height(28.dp)
+                            )
+                        }
+                    }
                 }
             }
 
-            // Floating mobile pill toolbar: [←] [Синхронно] [Текст] [✨] [⋮]
+            // Floating mobile pill toolbar matching `LyricsFloatingToolbar.kt`:
+            // [←] [  Синхронно  ] [ Текст ] [✨] [⋮]
+            val iconBtnSize = if (isFullscreen) 46.dp else 40.dp
+            val barGap = if (isFullscreen) 8.dp else 6.dp
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = if (isFullscreen) Modifier.widthIn(max = 520.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(barGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = CircleShape,
                     color = colors.controlContainer,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(iconBtnSize)
                         .clip(CircleShape)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(onClick = onBackClick)
@@ -972,7 +1006,7 @@ fun DesktopLyricsPane(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             "Назад",
                             tint = colors.controlContent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(if (isFullscreen) 20.dp else 18.dp)
                         )
                     }
                 }
@@ -985,7 +1019,9 @@ fun DesktopLyricsPane(
                         activeFg = colors.accentContent,
                         inactiveBg = colors.controlContainer,
                         inactiveFg = colors.controlContent,
-                        onClick = { showSynced = true }
+                        compact = !isFullscreen,
+                        onClick = { showSynced = true },
+                        modifier = Modifier.weight(if (isFullscreen) 1f else 1.42f)
                     )
                 }
                 if (lyrics != null) {
@@ -996,7 +1032,9 @@ fun DesktopLyricsPane(
                         activeFg = colors.accentContent,
                         inactiveBg = colors.controlContainer,
                         inactiveFg = colors.controlContent,
-                        onClick = { showSynced = false }
+                        compact = !isFullscreen,
+                        onClick = { showSynced = false },
+                        modifier = Modifier.weight(if (isFullscreen) 1f else 0.92f)
                     )
                 }
 
@@ -1005,7 +1043,7 @@ fun DesktopLyricsPane(
                         shape = CircleShape,
                         color = colors.controlContainer,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(iconBtnSize)
                             .clip(CircleShape)
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable(enabled = !isTranslating) {
@@ -1020,7 +1058,7 @@ fun DesktopLyricsPane(
                                     if (lyrics.hasTranslation) Icons.Rounded.Refresh else Icons.Rounded.AutoAwesome,
                                     if (lyrics.hasTranslation) "Перегенерировать перевод" else "Перевести через Gemini",
                                     tint = colors.accent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(if (isFullscreen) 20.dp else 18.dp)
                                 )
                             }
                         }
@@ -1032,7 +1070,7 @@ fun DesktopLyricsPane(
                         shape = CircleShape,
                         color = colors.controlContainer,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(iconBtnSize)
                             .clip(CircleShape)
                             .pointerHoverIcon(PointerIcon.Hand)
                             .clickable { showMoreMenu = true }
@@ -1127,7 +1165,7 @@ private fun LyricsTrackChip(
                 decodeSizePx = 112,
                 modifier = Modifier.size(40.dp)
             )
-            Column(Modifier.widthIn(max = 200.dp)) {
+            Column(Modifier.widthIn(max = 180.dp)) {
                 Text(
                     track.title,
                     style = MaterialTheme.typography.titleSmall,
@@ -1144,6 +1182,12 @@ private fun LyricsTrackChip(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Icon(
+                Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = contentColor.copy(alpha = 0.90f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -1156,26 +1200,33 @@ private fun ToolbarPillButton(
     activeFg: Color,
     inactiveBg: Color,
     inactiveFg: Color,
-    onClick: () -> Unit
+    compact: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val bg by animateColorAsState(if (active) activeBg else inactiveBg, tween(220))
     val fg by animateColorAsState(if (active) activeFg else inactiveFg, tween(220))
+    val corner by animateDpAsState(
+        targetValue = if (active) 24.dp else 14.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy)
+    )
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(corner),
         color = bg,
-        modifier = Modifier
-            .height(44.dp)
-            .clip(CircleShape)
+        modifier = modifier
+            .height(if (compact) 40.dp else 46.dp)
+            .clip(RoundedCornerShape(corner))
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = if (compact) 8.dp else 16.dp)) {
             Text(
                 label,
-                style = MaterialTheme.typography.labelLarge,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = fg,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1296,9 +1347,9 @@ fun DesktopLyricRow(
         else -> 0.30f
     }
     val targetScale = when {
-        isActive -> if (isFullscreen) 1.03f else 1.05f
+        isActive -> if (isFullscreen) 1.05f else 1.06f
         effectiveDistance == 1 -> 0.95f
-        else -> 0.87f
+        else -> 0.86f
     }
     // Quantize inactive blur to 2 stable levels cached as Skia bitmaps (zero per-frame blur shaders!).
     val blurPx = if (blurEnabled && !isActive && effectiveDistance > 0) {
@@ -1372,7 +1423,7 @@ fun DesktopLyricRow(
                 fontWeight = FontWeight.Bold,
                 fontFamily = fontFamily,
                 accentColor = colors.accent,
-                unsungColor = colors.content.copy(alpha = 0.36f),
+                unsungColor = colors.content.copy(alpha = 0.26f),
                 lyricsAlignment = lyricsAlignment,
                 emphasisEnabled = true
             )
@@ -1688,7 +1739,15 @@ private fun ActiveSoftFeatherWordCluster(
                             startX = edgeX - half,
                             endX = edgeX + half
                         )
-                        drawText(layout, brush = brush, alpha = 1f)
+                        val glow = if (emphasisEnabled) resolveWordGlow(eff, startMs, endMs) else 0f
+                        val shadow = if (glow > 0.01f) {
+                            Shadow(
+                                color = accentColor.copy(alpha = 0.45f * glow),
+                                offset = Offset.Zero,
+                                blurRadius = 16f
+                            )
+                        } else null
+                        drawText(layout, brush = brush, alpha = 1f, shadow = shadow)
                     }
                 }
             }

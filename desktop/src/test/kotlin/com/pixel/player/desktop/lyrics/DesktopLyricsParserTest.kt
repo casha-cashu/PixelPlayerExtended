@@ -227,4 +227,38 @@ class DesktopLyricsParserTest {
         assertFalse(cascade.isMoving)
         assertEquals(0f, cascade.offsetPx(index = 5, maxPx = 42f), 0.01f)
     }
+
+    @Test
+    fun `romanizer handles japanese sokuon, particles, compounds, kanji-only lines, chinese, and korean`() {
+        val jaLines = DesktopRomanizer.romanizeLines(
+            listOf(
+                "変に色気あるから困った",
+                "鏡よ鏡答えちゃって",
+                "革命道中",
+                "私は家へ",
+                "一人と今日"
+            )
+        )
+        assertEquals("Hen ni iroke aru kara komatta", jaLines[0])
+        assertEquals("Kagami yo kagami kotaechatte", jaLines[1])
+        assertTrue(jaLines[0]!!.none { it == 'っ' || it == 'ッ' })
+        assertTrue(jaLines[1]!!.none { it == 'っ' || it == 'ッ' })
+        assertTrue(jaLines[2]!!.contains("kakumei", ignoreCase = true), "Pure kanji in JP song must stay Japanese: ${jaLines[2]}")
+        assertTrue(jaLines[3]!!.contains("wa") && jaLines[3]!!.endsWith("e"), "Particles must romanize as wa/e: ${jaLines[3]}")
+        assertTrue(jaLines[4]!!.startsWith("Hitori") && jaLines[4]!!.endsWith("kyou"), "Compounds must use overrides: ${jaLines[4]}")
+
+        val katakanaLong = DesktopRomanizer.katakanaToRomaji("コーヒー")
+        assertEquals("koohii", katakanaLong)
+
+        // Trailing sokuon must never leak raw `っ` into romaji
+        assertFalse(DesktopRomanizer.katakanaToRomaji("あっ").contains('っ'))
+
+        // Chinese erhua & polyphone
+        val zh = DesktopRomanizer.romanizeLines(listOf("快乐"))[0]
+        assertEquals("Kuai le", zh)
+
+        // Korean assimilation
+        val ko = DesktopRomanizer.romanizeLines(listOf("사랑해"))[0]
+        assertEquals("Saranghae", ko)
+    }
 }

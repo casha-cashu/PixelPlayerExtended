@@ -422,7 +422,50 @@ class DesktopVisualAuditTest {
             posFlow = posFlow,
             appIcon = appIcon
         )
-        println("AUDIT_SCREENSHOTS: wrote 7 PNGs to ${outDir.absolutePath}")
+        val jaLyrics = ParsedLyrics(
+            rawContent = "",
+            syncedLines = listOf(
+                LyricLine(
+                    timeMs = 10_000L,
+                    endMs = 12_800L,
+                    text = "変に色気あるから困った",
+                    words = listOf(
+                        LyricWord(10_000L, 10_900L, "変に", true),
+                        LyricWord(10_900L, 11_700L, "色気", false),
+                        LyricWord(11_700L, 12_200L, "あるから", false),
+                        LyricWord(12_200L, 12_800L, "困った", false)
+                    ),
+                    translation = "Странно, но от этой харизмы я растерялся"
+                ),
+                LyricLine(
+                    timeMs = 12_800L,
+                    endMs = 16_000L,
+                    text = "鏡よ鏡答えちゃって",
+                    translation = "Зеркало, зеркало, ответь же"
+                ),
+                LyricLine(
+                    timeMs = 16_000L,
+                    endMs = 19_000L,
+                    text = "革命道中",
+                    translation = "На пути революции"
+                )
+            ),
+            provider = "LyricsPlus"
+        )
+        val jaRoman = com.pixel.player.desktop.lyrics.DesktopRomanizer.romanizeLines(jaLyrics.syncedLines.map { it.text })
+        renderPng(
+            file = File(outDir, "audit_ja_lyrics_1360x840.png"),
+            width = 1360,
+            height = 840,
+            state = baseState.copy(
+                isFullscreenLyrics = true,
+                currentLyrics = jaLyrics,
+                currentRomanizations = jaRoman
+            ),
+            posFlow = MutableStateFlow(10_650L),
+            appIcon = appIcon
+        )
+        println("AUDIT_SCREENSHOTS: wrote 8 PNGs to ${outDir.absolutePath}")
     }
 
     private fun renderPng(

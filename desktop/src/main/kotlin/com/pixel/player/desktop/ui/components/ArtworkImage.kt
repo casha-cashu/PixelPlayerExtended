@@ -270,7 +270,7 @@ fun WavySeekBar(
     activeColor: Color,
     inactiveColor: Color,
     modifier: Modifier = Modifier,
-    thumbRadiusDp: Dp = 7.dp
+    thumbRadiusDp: Dp = 7.5.dp
 ) {
     val dragFractionState = remember { mutableStateOf<Float?>(null) }
     val safeDur = durationMs.coerceAtLeast(1L)
@@ -363,7 +363,7 @@ fun WavySeekBar(
 
         val midY = size.height / 2f
         val thumbR = thumbRadiusDp.toPx()
-        val strokeW = 3.6.dp.toPx()
+        val strokeW = 4.2.dp.toPx()
         val usableW = (size.width - thumbR * 2f).coerceAtLeast(1f)
         val thumbX = thumbR + fraction * usableW
 
@@ -396,8 +396,8 @@ fun WavySeekBar(
                     cap = StrokeCap.Round
                 )
             } else {
-                val amplitude = 4.2.dp.toPx() * effectiveAmp
-                val wavelength = 34.dp.toPx()
+                val amplitude = 3.4.dp.toPx() * effectiveAmp
+                val wavelength = 30.dp.toPx()
                 wavePath.reset()
                 val stepPx = 5f
                 var x = thumbR

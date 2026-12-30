@@ -609,11 +609,12 @@ class DesktopPlayerController(
 
     private suspend fun applyLyricsIfCurrent(trackId: String, parsed: ParsedLyrics) {
         val romanizations = withContext(Dispatchers.IO) {
-            if (parsed.isSynced) {
-                parsed.syncedLines.map { line -> DesktopRomanizer.romanize(line.text) }
+            val texts = if (parsed.isSynced) {
+                parsed.syncedLines.map { it.text }
             } else {
-                parsed.plainLines.map { line -> DesktopRomanizer.romanize(line) }
+                parsed.plainLines
             }
+            DesktopRomanizer.romanizeLines(texts)
         }
         if (_uiState.value.currentTrack?.id == trackId) {
             _uiState.update {

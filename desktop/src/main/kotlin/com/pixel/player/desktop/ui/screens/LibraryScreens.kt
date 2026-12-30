@@ -155,28 +155,28 @@ fun HomeScreen(
         ) {
             item {
                 val collageArts = remember(albums, tracks) {
-                    (albums.mapNotNull { it.artPath } + tracks.mapNotNull { it.artPath }).distinct().take(4)
+                    (albums.mapNotNull { it.artPath } + tracks.mapNotNull { it.artPath }).distinct().take(5)
                 }
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val narrow = maxWidth < 660.dp
-                    val titleSize = if (narrow) 42.sp else 54.sp
-                    val collageW = if (narrow) 216.dp else 292.dp
-                    val collageH = if (narrow) 168.dp else 216.dp
-                    val scale = if (narrow) 0.76f else 1f
+                    val narrow = maxWidth < 680.dp
+                    val titleSize = if (narrow) 44.sp else 56.sp
+                    val collageW = if (narrow) 240.dp else 330.dp
+                    val collageH = if (narrow) 172.dp else 224.dp
+                    val scale = if (narrow) 0.74f else 1f
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 24.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 28.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Ваш\nмикс",
                                 fontFamily = DesktopFonts.displayFontFor("Ваш микс"),
                                 fontSize = titleSize,
-                                lineHeight = titleSize * 0.96f,
+                                lineHeight = titleSize * 0.92f,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -189,7 +189,7 @@ fun HomeScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(20.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -198,7 +198,7 @@ fun HomeScreen(
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier
-                                        .size(if (narrow) 56.dp else 66.dp)
+                                        .size(if (narrow) 60.dp else 72.dp)
                                         .clip(CircleShape)
                                         .pointerHoverIcon(PointerIcon.Hand)
                                         .clickable(enabled = tracks.isNotEmpty()) {
@@ -210,7 +210,7 @@ fun HomeScreen(
                                             Icons.Rounded.Shuffle,
                                             "Перемешать всё",
                                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            modifier = Modifier.size(if (narrow) 24.dp else 28.dp)
+                                            modifier = Modifier.size(if (narrow) 26.dp else 30.dp)
                                         )
                                     }
                                 }
@@ -218,7 +218,7 @@ fun HomeScreen(
                                     onClick = { if (tracks.isNotEmpty()) onPlayQueue(tracks, false) },
                                     enabled = tracks.isNotEmpty(),
                                     shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = if (narrow) 18.dp else 24.dp, vertical = 14.dp),
+                                    contentPadding = PaddingValues(horizontal = if (narrow) 20.dp else 26.dp, vertical = 15.dp),
                                     modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
                                 ) {
                                     Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
@@ -228,8 +228,19 @@ fun HomeScreen(
                             }
                         }
 
-                        // Organic collage inspired directly by `alpha40_home.png`
+                        // 5-shape non-colliding M3E collage matching `alpha40_home.png`
                         Box(modifier = Modifier.size(width = collageW, height = collageH)) {
+                            ArtworkImage(
+                                artPath = collageArts.getOrNull(3),
+                                contentDescription = null,
+                                shape = CircleShape,
+                                decodeSizePx = 160,
+                                iconSize = 20.dp,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 10.dp * scale, top = 10.dp * scale)
+                                    .size(64.dp * scale)
+                            )
                             ArtworkImage(
                                 artPath = collageArts.getOrNull(0),
                                 contentDescription = null,
@@ -238,19 +249,31 @@ fun HomeScreen(
                                 iconSize = 36.dp,
                                 modifier = Modifier
                                     .align(Alignment.Center)
-                                    .size(width = 128.dp * scale, height = 186.dp * scale)
+                                    .padding(bottom = 14.dp * scale, end = 6.dp * scale)
+                                    .size(width = 114.dp * scale, height = 168.dp * scale)
                                     .graphicsLayer { rotationZ = 28f }
+                            )
+                            ArtworkImage(
+                                artPath = collageArts.getOrNull(4) ?: collageArts.getOrNull(1),
+                                contentDescription = null,
+                                shape = CircleShape,
+                                decodeSizePx = 160,
+                                iconSize = 18.dp,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 4.dp * scale, bottom = 22.dp * scale)
+                                    .size(66.dp * scale)
                             )
                             ArtworkImage(
                                 artPath = collageArts.getOrNull(1),
                                 contentDescription = null,
-                                shape = RoundedCornerShape(24.dp * scale),
+                                shape = RoundedCornerShape(22.dp * scale),
                                 decodeSizePx = 220,
                                 iconSize = 26.dp,
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(start = 6.dp * scale, bottom = 6.dp * scale)
-                                    .size(86.dp * scale)
+                                    .padding(start = 24.dp * scale, bottom = 6.dp * scale)
+                                    .size(84.dp * scale)
                                     .graphicsLayer { rotationZ = -18f }
                             )
                             ArtworkImage(
@@ -261,19 +284,8 @@ fun HomeScreen(
                                 iconSize = 26.dp,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(end = 6.dp * scale, bottom = 10.dp * scale)
-                                    .size(92.dp * scale)
-                            )
-                            ArtworkImage(
-                                artPath = collageArts.getOrNull(3),
-                                contentDescription = null,
-                                shape = CircleShape,
-                                decodeSizePx = 160,
-                                iconSize = 20.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(start = 18.dp * scale, top = 12.dp * scale)
-                                    .size(62.dp * scale)
+                                    .padding(end = 42.dp * scale, bottom = 2.dp * scale)
+                                    .size(86.dp * scale)
                             )
                         }
                     }
@@ -473,24 +485,26 @@ fun LibraryScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
-        // Mobile-style bold Library header + Shuffle button
+    Column(modifier = Modifier.fillMaxSize().padding(top = 6.dp)) {
+        // Mobile-authentic lavender Library headline (`alpha40_library.png`)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 6.dp),
+                .padding(horizontal = 24.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 "Библиотека",
-                style = MaterialTheme.typography.headlineMedium,
+                fontFamily = DesktopFonts.displayFontFor("Библиотека"),
+                fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier
                     .clip(CircleShape)
                     .pointerHoverIcon(PointerIcon.Hand)
@@ -499,17 +513,17 @@ fun LibraryScreen(
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.Shuffle, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
-                    Text("Перемешать", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Icon(Icons.Rounded.Shuffle, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(17.dp))
+                    Text("Перемешать", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
             }
         }
 
-        // Expressive horizontal pill tab strip (`alpha40_library.png`)
+        // Bright active pill tab strip matching `alpha40_library.png`
         val tabs = remember {
             listOf(
                 LibraryTab.TRACKS to "ТРЕКИ",
@@ -523,14 +537,14 @@ fun LibraryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             tabs.forEach { (id, label) ->
                 val active = tab == id
                 Surface(
                     shape = CircleShape,
-                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
                         .clip(CircleShape)
                         .pointerHoverIcon(PointerIcon.Hand)
@@ -539,9 +553,9 @@ fun LibraryScreen(
                     Text(
                         label,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
                         maxLines = 1
                     )
                 }
@@ -659,22 +673,65 @@ private fun TracksContent(
     }
 
     val listState = rememberLazyListState()
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        val wide = maxWidth >= 660.dp
+    val sortLabel = when (sortBy) {
+        TrackSort.TITLE -> "Название"
+        TrackSort.ARTIST -> "Артист"
+        TrackSort.ALBUM -> "Альбом"
+        TrackSort.DURATION -> "Время"
+        TrackSort.BITRATE -> "Качество"
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        val wide = maxWidth >= 640.dp
         Column(Modifier.fillMaxSize()) {
-            // Subtle sortable header row
+            // Mobile-authentic compact controls row (`alpha40_library.png`)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 22.dp, top = 12.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("#", Modifier.width(34.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SortHeader("Трек · Артист", sortBy == TrackSort.TITLE, ascending, Modifier.weight(2.2f)) { clickHeader(TrackSort.TITLE) }
-                if (wide) {
-                    SortHeader("Альбом", sortBy == TrackSort.ALBUM, ascending, Modifier.weight(1.3f)) { clickHeader(TrackSort.ALBUM) }
+                Text(
+                    pluralTracksRu(sorted.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable {
+                            val entries = TrackSort.entries
+                            sortBy = entries[(entries.indexOf(sortBy) + 1) % entries.size]
+                        }
+                ) {
+                    Text(
+                        "Сорт: $sortLabel",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
                 }
-                SortHeader("Качество", sortBy == TrackSort.BITRATE, ascending, Modifier.width(102.dp)) { clickHeader(TrackSort.BITRATE) }
-                SortHeader("Время", sortBy == TrackSort.DURATION, ascending, Modifier.width(56.dp)) { clickHeader(TrackSort.DURATION) }
-                Spacer(Modifier.width(72.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable { ascending = !ascending }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                            "Направление сортировки",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -682,7 +739,7 @@ private fun TracksContent(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 2.dp, bottom = bottomInset, end = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     itemsIndexed(sorted, key = { _, t -> t.id }, contentType = { _, _ -> "track_row" }) { idx, track ->
                         TrackRowItem(
@@ -740,7 +797,7 @@ private fun SortHeader(label: String, active: Boolean, asc: Boolean, modifier: M
  * Ultra-lightweight mobile-authentic track card matching `alpha40_library.png`:
  * - Zero `ContextMenuArea` / `hoverable` / `Surface` wrappers during scroll -> silky smooth 120 FPS.
  * - `DropdownMenu` mounts ONLY when opened (via `⋮` button OR right-click!).
- * - Active playing row morphs into a FULL PILL (`28.dp`) highlighted card with circular playing EQ badge.
+ * - Active playing row morphs into a FULL PILL (`32.dp`) with circular playing EQ badge and `primary` `⋮` button!
  */
 @Composable
 fun TrackRowItem(
@@ -758,7 +815,7 @@ fun TrackRowItem(
     var menuExpanded by remember { mutableStateOf(false) }
 
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPlaying) 28.dp else 18.dp,
+        targetValue = if (isPlaying) 32.dp else 20.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioNoBouncy),
         label = "trackRowRadius"
     )
@@ -766,7 +823,7 @@ fun TrackRowItem(
         targetValue = if (isPlaying) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)
         },
         animationSpec = tween(200),
         label = "trackRowBg"
@@ -792,102 +849,114 @@ fun TrackRowItem(
                 }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
-            if (isPlaying) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.GraphicEq,
-                        null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            } else {
-                Text("$index", style = MaterialTheme.typography.bodySmall, color = subColor)
+        if (isPlaying) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.GraphicEq,
+                    null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
-        }
-        Row(Modifier.weight(2.2f).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        } else {
             ArtworkImage(
                 artPath = track.artPath,
                 contentDescription = track.title,
-                shape = if (isPlaying) CircleShape else RoundedCornerShape(12.dp),
-                iconSize = 18.dp,
-                decodeSizePx = 96,
-                modifier = Modifier.size(42.dp)
+                shape = RoundedCornerShape(14.dp),
+                iconSize = 20.dp,
+                decodeSizePx = 112,
+                modifier = Modifier.size(48.dp)
             )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    track.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    color = titleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    track.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = subColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
-        if (showAlbumColumn) {
+        Column(Modifier.weight(1f)) {
             Text(
-                track.album,
-                Modifier.weight(1.3f).padding(end = 10.dp),
+                track.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (showAlbumColumn && track.album.isNotBlank()) {
+                    "${track.artist} · ${track.album}"
+                } else {
+                    track.artist
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = subColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Box(Modifier.width(102.dp)) {
-            val badgeBg = when {
-                track.isHiRes -> MaterialTheme.colorScheme.tertiaryContainer
-                isPlaying -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-                else -> MaterialTheme.colorScheme.surfaceContainerHighest
-            }
-            Text(
-                track.qualityBadge,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (track.isHiRes) MaterialTheme.colorScheme.onTertiaryContainer else subColor,
-                maxLines = 1,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            )
+        val badgeBg = when {
+            track.isHiRes -> MaterialTheme.colorScheme.tertiaryContainer
+            isPlaying -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
         }
-        Text(formatDurationMs(track.durationMs), Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, color = subColor)
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
-            Icon(
-                if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                "Избранное",
-                modifier = Modifier.size(18.dp),
-                tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else subColor
-            )
+        Text(
+            track.qualityBadge,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (track.isHiRes) MaterialTheme.colorScheme.onTertiaryContainer else subColor,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(badgeBg)
+                .padding(horizontal = 9.dp, vertical = 4.dp)
+        )
+        Text(
+            formatDurationMs(track.durationMs),
+            style = MaterialTheme.typography.bodySmall,
+            color = subColor,
+            maxLines = 1
+        )
+        if (track.isFavorite) {
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    Icons.Rounded.Favorite,
+                    "Избранное",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
         Box {
-            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Rounded.MoreVert, "Меню", tint = titleColor, modifier = Modifier.size(18.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { menuExpanded = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    "Меню",
+                    tint = if (isPlaying) MaterialTheme.colorScheme.onPrimary else titleColor,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             if (menuExpanded) {
                 DropdownMenu(expanded = true, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(text = { Text("Играть") }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) }, onClick = { onClick(); menuExpanded = false })
                     DropdownMenuItem(text = { Text("Играть следующим") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = { onPlayNext(); menuExpanded = false })
                     DropdownMenuItem(text = { Text("Добавить в очередь") }, leadingIcon = { Icon(Icons.Rounded.Add, null) }, onClick = { onAddToQueue(); menuExpanded = false })
+                    DropdownMenuItem(
+                        text = { Text(if (track.isFavorite) "Убрать из избранного" else "В избранное") },
+                        leadingIcon = { Icon(if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null) },
+                        onClick = { onToggleFavorite(); menuExpanded = false }
+                    )
                     if (playlists.isNotEmpty()) {
                         HorizontalDivider()
                         playlists.forEach { pl ->

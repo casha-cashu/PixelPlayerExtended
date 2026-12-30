@@ -285,12 +285,12 @@ fun DesktopAppContent(
                             MobileStyleTopBar(
                                 appIcon = appIcon,
                                 showBrandText = !compactTopBar,
-                                query = state.searchQuery,
-                                onQueryChange = onSearchQueryChange,
                                 isScanning = state.isScanning,
                                 scanStatus = state.scanProgress?.let { "${it.current}/${it.total}" },
                                 themeMode = state.settings.themeMode,
                                 showPlayerToggle = !showRightCard,
+                                onOpenSearch = { onSelectDestination(DesktopDestination.SEARCH) },
+                                onOpenSettings = { onSelectDestination(DesktopDestination.SETTINGS) },
                                 onTogglePlayerCard = onToggleRightPane,
                                 onRescan = onRescan,
                                 onToggleTheme = onToggleTheme
@@ -562,8 +562,8 @@ private fun DesktopNavRail(
         )
     }
     NavigationRail(
-        containerColor = MaterialTheme.colorScheme.background,
-        modifier = Modifier.width(78.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.width(80.dp),
         header = {
             if (appIcon != null) {
                 Image(
@@ -616,12 +616,12 @@ private fun DesktopNavRail(
 private fun MobileStyleTopBar(
     appIcon: ImageBitmap?,
     showBrandText: Boolean,
-    query: String,
-    onQueryChange: (String) -> Unit,
     isScanning: Boolean,
     scanStatus: String?,
     themeMode: ThemeMode,
     showPlayerToggle: Boolean,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     onTogglePlayerCard: () -> Unit,
     onRescan: () -> Unit,
     onToggleTheme: () -> Unit
@@ -629,11 +629,11 @@ private fun MobileStyleTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Mobile-style brand pill chip (`alpha40_home.png`)
+        // Mobile-authentic brand pill chip (`alpha40_home.png`)
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -641,18 +641,18 @@ private fun MobileStyleTopBar(
             Row(
                 modifier = Modifier.padding(
                     start = 8.dp,
-                    end = if (showBrandText) 14.dp else 8.dp,
+                    end = if (showBrandText) 16.dp else 8.dp,
                     top = 7.dp,
                     bottom = 7.dp
                 ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (appIcon != null) {
                     Image(
                         bitmap = appIcon,
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                        modifier = Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
                     )
                 }
                 if (showBrandText) {
@@ -666,29 +666,22 @@ private fun MobileStyleTopBar(
             }
         }
 
-        // Borderless tonal pill search field
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text("Поиск музыки… (Ctrl+K)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp)) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Rounded.Close, "Очистить", modifier = Modifier.size(18.dp))
-                    }
-                }
-            },
-            singleLine = true,
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+
+        // Clean mobile circular icon cluster (`alpha40_home.png`)
+        Surface(
             shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent
-            ),
-            modifier = Modifier.weight(1f).height(50.dp)
-        )
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onOpenSearch)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Search, "Поиск (Ctrl+K)", modifier = Modifier.size(20.dp))
+            }
+        }
 
         if (isScanning) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -751,6 +744,20 @@ private fun MobileStyleTopBar(
                     "Сменить тему",
                     modifier = Modifier.size(20.dp)
                 )
+            }
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(onClick = onOpenSettings)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Settings, "Настройки", modifier = Modifier.size(20.dp))
             }
         }
     }

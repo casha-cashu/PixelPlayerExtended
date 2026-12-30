@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 @OptIn(ExperimentalTextApi::class)
 object DesktopFonts {
@@ -98,11 +99,27 @@ object DesktopFonts {
         if (gflexHero != null) FontFamily(gflexHero) else GoogleSansFlex
     }
 
+    val NotoSansCjk: FontFamily by lazy {
+        val boldFile = File("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc")
+        val regularFile = File("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc")
+        val loaded = buildList {
+            if (regularFile.isFile) {
+                runCatching { Font(file = regularFile, weight = FontWeight.Normal) }.getOrNull()?.let(::add)
+                runCatching { Font(file = regularFile, weight = FontWeight.Medium) }.getOrNull()?.let(::add)
+            }
+            if (boldFile.isFile) {
+                runCatching { Font(file = boldFile, weight = FontWeight.SemiBold) }.getOrNull()?.let(::add)
+                runCatching { Font(file = boldFile, weight = FontWeight.Bold) }.getOrNull()?.let(::add)
+                runCatching { Font(file = boldFile, weight = FontWeight.ExtraBold) }.getOrNull()?.let(::add)
+            }
+        }
+        if (loaded.isNotEmpty()) FontFamily(loaded) else FontFamily.SansSerif
+    }
+
     /**
-     * `gflex_variable.ttf` contains NO Cyrillic glyphs. On Skia desktop, mixing it with Cyrillic
-     * falls back to system DejaVu Sans with mismatched metrics & baseline. Only use Google Sans
-     * Flex when every letter is guaranteed basic ASCII / Latin-1; otherwise use rounded Nunito
-     * which covers both Latin and full Cyrillic cleanly in one font.
+     * `gflex_variable.ttf` contains NO Cyrillic or CJK glyphs. On Skia desktop, mixing it with
+     * non-Latin scripts falls back to mismatched system fonts. Use Google Sans Flex for basic
+     * Latin, Noto Sans CJK (when installed) for JP/ZH/KO, and rounded Nunito for Cyrillic!
      */
     fun String.isPureBasicLatin(): Boolean {
         for (ch in this) {
@@ -111,11 +128,32 @@ object DesktopFonts {
         return true
     }
 
-    fun displayFontFor(text: String): FontFamily =
-        if (text.isNotEmpty() && text.isPureBasicLatin()) DisplayHero else NunitoCyrillic
+    fun String.hasCjkOrHangul(): Boolean {
+        for (ch in this) {
+            val block = Character.UnicodeBlock.of(ch)
+            if (block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS ||
+                block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A ||
+                block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B ||
+                block == Character.UnicodeBlock.HIRAGANA ||
+                block == Character.UnicodeBlock.KATAKANA ||
+                block == Character.UnicodeBlock.HANGUL_SYLLABLES ||
+                block == Character.UnicodeBlock.HANGUL_JAMO
+            ) return true
+        }
+        return false
+    }
 
-    fun lyricsFontFor(text: String): FontFamily =
-        if (text.isNotEmpty() && text.isPureBasicLatin()) GoogleSansFlex else NunitoCyrillic
+    fun displayFontFor(text: String): FontFamily = when {
+        text.isNotEmpty() && text.isPureBasicLatin() -> DisplayHero
+        text.hasCjkOrHangul() -> NotoSansCjk
+        else -> NunitoCyrillic
+    }
+
+    fun lyricsFontFor(text: String): FontFamily = when {
+        text.isNotEmpty() && text.isPureBasicLatin() -> GoogleSansFlex
+        text.hasCjkOrHangul() -> NotoSansCjk
+        else -> NunitoCyrillic
+    }
 
     val Typography: Typography by lazy {
         val f = NunitoCyrillic
