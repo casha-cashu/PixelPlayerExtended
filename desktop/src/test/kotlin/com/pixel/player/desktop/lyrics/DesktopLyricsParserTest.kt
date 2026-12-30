@@ -1,5 +1,7 @@
 package com.pixel.player.desktop.lyrics
 
+import com.pixel.player.desktop.ui.lyrics.resolveActiveLineIndices
+import com.pixel.player.desktop.ui.lyrics.resolveDisplayEndTimesMs
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -112,5 +114,66 @@ class DesktopLyricsParserTest {
         val clusters = DesktopLyricsParser.clusterWords(words)
         assertEquals(4, clusters.size)
         assertFalse(clusters.last().hasLeadingSpace)
+    }
+
+    @Test
+    fun `keeps active lyric line lit through gaps, simultaneous starts, overlaps, and end of song`() {
+        val lines = listOf(
+            // L0 ends at 26_929, next line starts at 28_032 -> 1.1s gap after last word
+            LyricLine(
+                timeMs = 25_000L,
+                endMs = 26_929L,
+                text = "Put your body on my jeans",
+                words = listOf(
+                    LyricWord(25_000L, 26_929L, "jeans", startsNewWord = true)
+                )
+            ),
+            // L1 & L2 share the same start time (duet) and end at 30_000 / 31_000
+            LyricLine(
+                timeMs = 28_032L,
+                endMs = 30_000L,
+                text = "Line A",
+                words = listOf(LyricWord(28_032L, 30_000L, "Line A", startsNewWord = true))
+            ),
+            LyricLine(
+                timeMs = 28_032L,
+                endMs = 31_000L,
+                text = "Line B",
+                words = listOf(LyricWord(28_032L, 31_000L, "Line B", startsNewWord = true))
+            ),
+            // L3 starts at 32_000, ends at 34_500 (overlaps L4 which starts at 33_000)
+            LyricLine(
+                timeMs = 32_000L,
+                endMs = 34_500L,
+                text = "Overlap start",
+                words = listOf(LyricWord(32_000L, 34_500L, "Overlap start", startsNewWord = true))
+            ),
+            // L4 is the last line and finishes its last word at 35_000
+            LyricLine(
+                timeMs = 33_000L,
+                endMs = 35_000L,
+                text = "Last line",
+                words = listOf(LyricWord(33_000L, 35_000L, "Last line", startsNewWord = true))
+            )
+        )
+
+        val displayEnds = resolveDisplayEndTimesMs(lines)
+
+        // 1. After L0's last word ends (26_929 < eff < 28_032), L0 MUST stay active
+        assertEquals(setOf(0), resolveActiveLineIndices(lines, displayEnds, 27_500L))
+
+        // 2. Simultaneous duet lines stay active together even after L1's explicit endMs
+        assertEquals(setOf(1, 2), resolveActiveLineIndices(lines, displayEnds, 30_500L))
+        assertEquals(setOf(1, 2), resolveActiveLineIndices(lines, displayEnds, 31_500L))
+
+        // 3. Overlapping line stays active alongside L4 until its last word ends at 34_500
+        assertEquals(setOf(3, 4), resolveActiveLineIndices(lines, displayEnds, 33_500L))
+        assertEquals(setOf(4), resolveActiveLineIndices(lines, displayEnds, 34_600L))
+
+        // 4. Last line stays active after its last word finishes
+        assertEquals(setOf(4), resolveActiveLineIndices(lines, displayEnds, 40_000L))
+
+        // Before the first line starts, nothing is active
+        assertEquals(emptySet<Int>(), resolveActiveLineIndices(lines, displayEnds, 10_000L))
     }
 }

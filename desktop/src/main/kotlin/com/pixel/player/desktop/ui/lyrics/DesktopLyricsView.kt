@@ -265,6 +265,43 @@ private fun resolveEffectiveAlignment(voice: String?, userAlignment: String, has
     }
 }
 
+internal fun resolveDisplayEndTimesMs(lines: List<LyricLine>): LongArray {
+    if (lines.isEmpty()) return LongArray(0)
+    val endTimes = LongArray(lines.size)
+    var nextStartMs = Long.MAX_VALUE
+    for (index in lines.indices.reversed()) {
+        val line = lines[index]
+        val following = lines.getOrNull(index + 1)
+        if (following != null && following.timeMs != line.timeMs) {
+            nextStartMs = following.timeMs
+        }
+        val lastWordEnd = maxOf(
+            line.words.maxOfOrNull { it.endMs } ?: 0L,
+            line.backgroundWords.maxOfOrNull { it.endMs } ?: 0L
+        )
+        endTimes[index] = maxOf(nextStartMs, line.endMs, lastWordEnd, line.timeMs + 100L)
+    }
+    return endTimes
+}
+
+internal fun resolveActiveLineIndices(
+    lines: List<LyricLine>,
+    displayEndTimesMs: LongArray,
+    effMs: Long
+): Set<Int> {
+    if (lines.isEmpty()) return emptySet()
+    val matching = buildSet {
+        for (i in lines.indices) {
+            val start = lines[i].timeMs
+            val end = displayEndTimesMs.getOrElse(i) { Long.MAX_VALUE }
+            if (effMs in start..<end) add(i)
+        }
+    }
+    if (matching.isNotEmpty()) return matching
+    val last = lines.indexOfLast { effMs >= it.timeMs }
+    return if (last >= 0) setOf(last) else emptySet()
+}
+
 /**
  * 1:1 mobile-authentic PixelPlayer Extended LyricsSheet adapted for desktop:
  * - Zero rectangular seam in fullscreen mode (`Color.Transparent` root inside uniform parent).
@@ -336,30 +373,18 @@ fun DesktopLyricsPane(
             }
         }
     }
+    val displayEndTimesMs = remember(lyrics?.syncedLines) {
+        resolveDisplayEndTimesMs(lyrics?.syncedLines.orEmpty())
+    }
     // Support simultaneous overlapping lines (e.g. TTML L47 + L48 sharing begin=2:49.757) just like mobile!
-    val activeIndices by remember(lyrics, offsetMs) {
+    // Every active line stays lit until the next line with a different start time begins (or its last word ends).
+    val activeIndices by remember(lyrics, displayEndTimesMs, offsetMs) {
         derivedStateOf {
             val lines = lyrics?.syncedLines.orEmpty()
             if (lines.isEmpty()) emptySet()
             else {
                 val eff = (positionState.value + offsetMs).coerceAtLeast(0L)
-                val matching = buildSet {
-                    for (i in lines.indices) {
-                        val l = lines[i]
-                        if (eff in l.timeMs..<l.endMs) add(i)
-                    }
-                }
-                if (matching.isNotEmpty()) {
-                    matching
-                } else {
-                    val last = lines.indexOfLast { eff >= it.timeMs }
-                    if (last >= 0) {
-                        val cur = lines[last]
-                        val next = lines.getOrNull(last + 1)
-                        val isExplicitGap = cur.endMs > cur.timeMs && eff >= cur.endMs && next != null && eff < next.timeMs
-                        if (isExplicitGap) emptySet() else setOf(last)
-                    } else emptySet()
-                }
+                resolveActiveLineIndices(lines, displayEndTimesMs, eff)
             }
         }
     }
@@ -474,9 +499,9 @@ fun DesktopLyricsPane(
                         val isActive = idx in activeIndices
                         val dist = when {
                             isActive -> 0
-                            activeIndices.isNotEmpty() -> activeIndices.minOf { abs(idx - it) }
+                            activeIndices.isNotEmpty() -> activeIndices.minOf { abs(idx - it) }.coerceAtLeast(1)
                             activeIndex < 0 -> idx + 1
-                            else -> abs(idx - activeIndex)
+                            else -> abs(idx - activeIndex).coerceAtLeast(1)
                         }
                         val lineAlign = resolveEffectiveAlignment(line.voice, settings.lyricsAlignment, hasDuet)
                         val nextLine = lyrics.syncedLines.getOrNull(idx + 1)
@@ -1002,19 +1027,20 @@ fun DesktopLyricRow(
         return
     }
 
+    val effectiveDistance = if (isActive) 0 else distance.coerceAtLeast(1)
     val targetAlpha = when {
         isActive -> 1f
-        distance == 1 -> 0.58f
+        effectiveDistance == 1 -> 0.58f
         else -> 0.30f
     }
     val targetScale = when {
         isActive -> if (isFullscreen) 1.03f else 1.05f
-        distance == 1 -> 0.95f
+        effectiveDistance == 1 -> 0.95f
         else -> 0.87f
     }
     // Quantize inactive blur to 2 stable levels cached as Skia bitmaps (zero per-frame blur shaders!).
-    val blurPx = if (blurEnabled && !isActive && distance > 0) {
-        when (distance) {
+    val blurPx = if (blurEnabled && !isActive && effectiveDistance > 0) {
+        when (effectiveDistance) {
             1 -> blurStrength.roundToInt().coerceIn(1, 3)
             else -> (blurStrength * 1.5f).roundToInt().coerceIn(2, 4)
         }

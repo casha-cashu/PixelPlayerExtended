@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,7 +73,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -823,20 +823,17 @@ fun FullscreenPlayerLyricsOverlay(
     onAdjustOffset: (Int) -> Unit,
     onResetLyrics: () -> Unit
 ) {
-    // ONE single uniform opaque surface + consume all unconsumed pointer/scroll events so
-    // clicks and wheel scrolls NEVER pass through to the Library behind fullscreen!
+    // ONE single uniform opaque surface; underlying workspace is already omitted while fullscreen is open,
+    // and clickable(indication = null) absorbs stray background taps without intercepting child buttons.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.container)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        event.changes.forEach { it.consume() }
-                    }
-                }
-            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp),
