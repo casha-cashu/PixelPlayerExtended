@@ -256,10 +256,10 @@ class MpvAudioEngine(
         pollJob = scope.launch {
             while (isActive) {
                 val snap = readSnapshot()
-                if (snap != null) {
+                if (snap != null && snap != _snapshot.value) {
                     _snapshot.value = snap
                 }
-                val delayMs = if (snap?.isPlaying == true) 25L else 180L
+                val delayMs = if (snap?.isPlaying == true) 40L else 300L
                 delay(delayMs)
             }
         }

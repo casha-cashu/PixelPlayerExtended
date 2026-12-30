@@ -59,6 +59,7 @@ compose.desktop {
             "-Dawt.useSystemAAFontSettings=on",
             "-Dswing.aatext=true",
             "-Dfile.encoding=UTF-8",
+            "-Dskiko.vsync.enabled=true",
             "--enable-native-access=ALL-UNNAMED"
         )
         nativeDistributions {

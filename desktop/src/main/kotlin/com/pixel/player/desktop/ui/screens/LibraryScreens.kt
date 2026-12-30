@@ -56,16 +56,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pixel.player.desktop.data.DesktopAlbum
 import com.pixel.player.desktop.data.DesktopArtist
 import com.pixel.player.desktop.data.DesktopPlaylist
 import com.pixel.player.desktop.data.DesktopTrack
 import com.pixel.player.desktop.data.PlayHistoryEntry
 import com.pixel.player.desktop.ui.components.ArtworkImage
+import com.pixel.player.desktop.ui.components.CookieFlowerShape
 import com.pixel.player.desktop.ui.components.formatDurationMs
+import com.pixel.player.desktop.ui.theme.DesktopFonts
 
 @Composable
 fun HomeScreen(
@@ -87,58 +91,122 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            // Expressive mobile-authentic hero ("alpha40_home.png"):
+            // Bold display "Ваш / микс" + circular plum Shuffle FAB + organic 4-shape album collage.
+            val collageArts = remember(albums, tracks) {
+                (albums.mapNotNull { it.artPath } + tracks.mapNotNull { it.artPath }).distinct().take(4)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "PixelPlayer Extended",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        val hiRes = tracks.count { it.isHiRes }
-                        Text(
-                            "${tracks.size} треков · ${albums.size} альбомов · $hiRes Hi-Res",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { if (tracks.isNotEmpty()) onPlayQueue(tracks, false) },
-                                enabled = tracks.isNotEmpty()
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Слушать всё")
-                            }
-                            FilledTonalButton(
-                                onClick = { if (tracks.isNotEmpty()) onPlayQueue(tracks.shuffled(), true) },
-                                enabled = tracks.isNotEmpty()
-                            ) {
-                                Icon(Icons.Rounded.Shuffle, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Перемешать")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Ваш\nмикс",
+                        fontFamily = DesktopFonts.displayFontFor("Ваш микс"),
+                        fontSize = 54.sp,
+                        lineHeight = 52.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val hiRes = tracks.count { it.isHiRes }
+                    Text(
+                        text = "Микс на сегодня · ${tracks.size} треков · $hiRes Hi-Res",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = tracks.isNotEmpty()) {
+                                    onPlayQueue(tracks.shuffled(), true)
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Shuffle,
+                                    "Перемешать всё",
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(28.dp)
+                                )
                             }
                         }
+                        Button(
+                            onClick = { if (tracks.isNotEmpty()) onPlayQueue(tracks, false) },
+                            enabled = tracks.isNotEmpty(),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Слушать всё", style = MaterialTheme.typography.titleSmall)
+                        }
                     }
-                    tracks.firstOrNull { it.artPath != null }?.let { hero ->
-                        Spacer(Modifier.width(20.dp))
-                        ArtworkImage(
-                            artPath = hero.artPath,
-                            contentDescription = null,
-                            shape = RoundedCornerShape(22.dp),
-                            iconSize = 48.dp,
-                            modifier = Modifier.size(140.dp)
-                        )
-                    }
+                }
+
+                // Organic collage inspired directly by `alpha40_home.png`
+                Box(modifier = Modifier.size(width = 300.dp, height = 220.dp)) {
+                    // Main tilted capsule pill
+                    ArtworkImage(
+                        artPath = collageArts.getOrNull(0),
+                        contentDescription = null,
+                        shape = CircleShape,
+                        decodeSizePx = 320,
+                        iconSize = 40.dp,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(width = 128.dp, height = 186.dp)
+                            .graphicsLayer { rotationZ = 28f }
+                    )
+                    // Tilted squircle bottom-left
+                    ArtworkImage(
+                        artPath = collageArts.getOrNull(1),
+                        contentDescription = null,
+                        shape = RoundedCornerShape(24.dp),
+                        decodeSizePx = 220,
+                        iconSize = 28.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 6.dp, bottom = 6.dp)
+                            .size(86.dp)
+                            .graphicsLayer { rotationZ = -18f }
+                    )
+                    // Cookie flower bottom-right
+                    ArtworkImage(
+                        artPath = collageArts.getOrNull(2),
+                        contentDescription = null,
+                        shape = CookieFlowerShape,
+                        decodeSizePx = 220,
+                        iconSize = 28.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 6.dp, bottom = 10.dp)
+                            .size(92.dp)
+                    )
+                    // Floating small circle top-left
+                    ArtworkImage(
+                        artPath = collageArts.getOrNull(3),
+                        contentDescription = null,
+                        shape = CircleShape,
+                        decodeSizePx = 160,
+                        iconSize = 22.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 18.dp, top = 12.dp)
+                            .size(62.dp)
+                    )
                 }
             }
         }
@@ -153,7 +221,7 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier.width(132.dp).clip(RoundedCornerShape(16.dp)).clickable { onPlayTrack(t, tracks) }.padding(6.dp)
                         ) {
-                            ArtworkImage(t.artPath, t.title, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(120.dp))
+                            ArtworkImage(t.artPath, t.title, shape = RoundedCornerShape(18.dp), decodeSizePx = 240, modifier = Modifier.size(124.dp))
                             Spacer(Modifier.height(8.dp))
                             Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(t.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -174,7 +242,7 @@ fun HomeScreen(
                             albTracks.firstOrNull()?.let { onPlayTrack(it, albTracks) }
                         }.padding(6.dp)
                     ) {
-                        ArtworkImage(alb.artPath, alb.name, shape = RoundedCornerShape(16.dp), modifier = Modifier.size(134.dp))
+                        ArtworkImage(alb.artPath, alb.name, shape = RoundedCornerShape(20.dp), decodeSizePx = 280, modifier = Modifier.size(138.dp))
                         Spacer(Modifier.height(8.dp))
                         Text(alb.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(alb.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -342,7 +410,7 @@ fun TrackRowItem(
             }
         }
         Row(Modifier.weight(2.2f), verticalAlignment = Alignment.CenterVertically) {
-            ArtworkImage(track.artPath, track.title, shape = RoundedCornerShape(8.dp), iconSize = 18.dp, modifier = Modifier.size(40.dp))
+            ArtworkImage(track.artPath, track.title, shape = RoundedCornerShape(10.dp), iconSize = 18.dp, decodeSizePx = 96, modifier = Modifier.size(40.dp))
             Spacer(Modifier.width(12.dp))
             Text(
                 track.title,
@@ -422,7 +490,7 @@ fun AlbumsScreen(
                     modifier = Modifier.clickable { if (albTracks.isNotEmpty()) onPlayAlbum(albTracks) }
                 ) {
                     Column(Modifier.padding(12.dp)) {
-                        ArtworkImage(alb.artPath, alb.name, shape = RoundedCornerShape(14.dp), iconSize = 40.dp, modifier = Modifier.fillMaxWidth().height(156.dp))
+                        ArtworkImage(alb.artPath, alb.name, shape = RoundedCornerShape(16.dp), iconSize = 40.dp, decodeSizePx = 320, modifier = Modifier.fillMaxWidth().height(156.dp))
                         Spacer(Modifier.height(10.dp))
                         Text(alb.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -461,7 +529,7 @@ fun ArtistsScreen(
                     modifier = Modifier.clickable { if (aTracks.isNotEmpty()) onPlayArtist(aTracks) }
                 ) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        ArtworkImage(artist.artPath, artist.name, shape = CircleShape, iconSize = 36.dp, modifier = Modifier.size(112.dp))
+                        ArtworkImage(artist.artPath, artist.name, shape = CircleShape, iconSize = 36.dp, decodeSizePx = 240, modifier = Modifier.size(112.dp))
                         Spacer(Modifier.height(10.dp))
                         Text(artist.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${artist.trackCount} тр. · ${artist.albumCount} альб.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

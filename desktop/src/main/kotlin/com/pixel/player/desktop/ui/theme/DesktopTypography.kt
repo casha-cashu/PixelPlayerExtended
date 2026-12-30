@@ -1,64 +1,127 @@
 package com.pixel.player.desktop.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.sp
 
+@OptIn(ExperimentalTextApi::class)
 object DesktopFonts {
 
-    private fun loadResourceFont(path: String, weight: FontWeight): Font? = runCatching {
-        val bytes = DesktopFonts::class.java.classLoader?.getResourceAsStream(path)?.readBytes()
-            ?: return null
-        Font(identity = "${path}_${weight.weight}", data = bytes, weight = weight)
-    }.getOrNull()
+    private val gflexBytes: ByteArray? by lazy {
+        DesktopFonts::class.java.classLoader?.getResourceAsStream("fonts/gflex_variable.ttf")?.readBytes()
+    }
+
+    private val nunitoBytes: ByteArray? by lazy {
+        DesktopFonts::class.java.classLoader?.getResourceAsStream("fonts/nunito_variable.ttf")?.readBytes()
+    }
+
+    private fun buildVarFont(
+        bytes: ByteArray?,
+        tag: String,
+        weight: FontWeight,
+        settings: FontVariation.Settings
+    ): Font? {
+        if (bytes == null) return null
+        return runCatching {
+            Font(
+                identity = "${tag}_${weight.weight}_${settings.settings.joinToString("_") { "${it.axisName}${it.toVariationValue(null)}" }}",
+                data = bytes,
+                weight = weight,
+                variationSettings = settings
+            )
+        }.getOrElse {
+            runCatching { Font(identity = "${tag}_fb_${weight.weight}", data = bytes, weight = weight) }.getOrNull()
+        }
+    }
 
     val NunitoCyrillic: FontFamily by lazy {
-        val loaded = listOfNotNull(
-            loadResourceFont("fonts/nunito_variable.ttf", FontWeight.Normal),
-            loadResourceFont("fonts/nunito_variable.ttf", FontWeight.Medium),
-            loadResourceFont("fonts/nunito_variable.ttf", FontWeight.SemiBold),
-            loadResourceFont("fonts/nunito_variable.ttf", FontWeight.Bold),
-            loadResourceFont("fonts/nunito_variable.ttf", FontWeight.ExtraBold)
+        val weights = listOf(
+            FontWeight.Normal,
+            FontWeight.Medium,
+            FontWeight.SemiBold,
+            FontWeight.Bold,
+            FontWeight.ExtraBold
         )
+        val loaded = weights.mapNotNull { w ->
+            // Match Android Type.kt +100 weight offset so Cyrillic matches Google Sans Flex optical weight
+            val optical = (w.weight + 100).coerceIn(200, 1000)
+            buildVarFont(
+                nunitoBytes,
+                "nunito",
+                w,
+                FontVariation.Settings(FontVariation.weight(optical))
+            )
+        }
         if (loaded.isNotEmpty()) FontFamily(loaded) else FontFamily.SansSerif
     }
 
     val GoogleSansFlex: FontFamily by lazy {
-        val loaded = listOfNotNull(
-            loadResourceFont("fonts/gflex_variable.ttf", FontWeight.Normal),
-            loadResourceFont("fonts/gflex_variable.ttf", FontWeight.Medium),
-            loadResourceFont("fonts/gflex_variable.ttf", FontWeight.SemiBold),
-            loadResourceFont("fonts/gflex_variable.ttf", FontWeight.Bold),
-            loadResourceFont("fonts/gflex_variable.ttf", FontWeight.ExtraBold)
+        val weights = listOf(
+            FontWeight.Normal,
+            FontWeight.Medium,
+            FontWeight.SemiBold,
+            FontWeight.Bold,
+            FontWeight.ExtraBold
         )
+        val loaded = weights.mapNotNull { w ->
+            buildVarFont(
+                gflexBytes,
+                "gflex",
+                w,
+                FontVariation.Settings(
+                    FontVariation.weight(w.weight),
+                    FontVariation.Setting("ROND", 100f)
+                )
+            )
+        }
         if (loaded.isNotEmpty()) FontFamily(loaded) else FontFamily.SansSerif
     }
 
-    /** Hybrid matching PixelPlayer Extended on Android: Google Sans Flex for Latin, Nunito for Cyrillic. */
+    /** Expressive wide rounded display font for "Ваш микс" & hero headlines matching alpha.40 Home. */
+    val DisplayHero: FontFamily by lazy {
+        val gflexHero = buildVarFont(
+            gflexBytes,
+            "gflex_hero",
+            FontWeight.Bold,
+            FontVariation.Settings(
+                FontVariation.weight(760),
+                FontVariation.Setting("wdth", 142f),
+                FontVariation.Setting("ROND", 100f)
+            )
+        )
+        if (gflexHero != null) FontFamily(gflexHero) else GoogleSansFlex
+    }
+
+    fun displayFontFor(text: String): FontFamily =
+        if (text.any { it in '\u0400'..'\u04FF' }) NunitoCyrillic else DisplayHero
+
+    /** Hybrid matching PixelPlayer Extended on Android: Google Sans Flex (ROND=100) for Latin, Nunito (+100) for Cyrillic. */
     fun lyricsFontFor(text: String): FontFamily =
         if (text.any { it in '\u0400'..'\u04FF' }) NunitoCyrillic else GoogleSansFlex
 
     val Typography: Typography by lazy {
         val f = NunitoCyrillic
         Typography(
-            displayLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 50.sp),
-            displayMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 42.sp),
-            headlineLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp),
-            headlineMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 30.sp),
-            headlineSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+            displayLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.ExtraBold, fontSize = 52.sp, lineHeight = 52.sp, letterSpacing = (-0.8).sp),
+            displayMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-0.5).sp),
+            headlineLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp),
+            headlineMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
+            headlineSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
             titleLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp),
             titleMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
-            titleSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
+            titleSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp),
             bodyLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
             bodyMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 19.sp),
             bodySmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
             labelLarge = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp),
             labelMedium = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-            labelSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp)
+            labelSmall = TextStyle(fontFamily = f, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp)
         )
     }
 }

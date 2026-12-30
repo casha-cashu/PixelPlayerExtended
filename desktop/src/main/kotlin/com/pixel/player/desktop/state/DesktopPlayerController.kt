@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.Closeable
 
 enum class DesktopDestination {
@@ -49,6 +50,7 @@ enum class DesktopDestination {
 }
 
 enum class RightPaneTab {
+    PLAYER,
     LYRICS,
     QUEUE
 }
@@ -78,7 +80,7 @@ data class DesktopUiState(
     val mpvAvailable: Boolean = false,
     val mprisRegistered: Boolean = false,
     val destination: DesktopDestination = DesktopDestination.HOME,
-    val rightPaneTab: RightPaneTab = RightPaneTab.LYRICS,
+    val rightPaneTab: RightPaneTab = RightPaneTab.PLAYER,
     val rightPaneOpen: Boolean = true,
     val isFullscreenLyrics: Boolean = false,
     val searchQuery: String = ""
@@ -100,6 +102,16 @@ class DesktopPlayerController(
     )
 
     val playbackFlow: StateFlow<PlaybackSnapshot> = audioEngine.snapshot
+
+    // Split hot playback fields so 40ms position ticks NEVER recompose the whole window.
+    private val _positionMsFlow = MutableStateFlow(0L)
+    val positionMsFlow: StateFlow<Long> = _positionMsFlow.asStateFlow()
+
+    private val _isPlayingFlow = MutableStateFlow(false)
+    val isPlayingFlow: StateFlow<Boolean> = _isPlayingFlow.asStateFlow()
+
+    private val _durationMsFlow = MutableStateFlow(0L)
+    val durationMsFlow: StateFlow<Long> = _durationMsFlow.asStateFlow()
 
     private val _uiState = MutableStateFlow(
         DesktopUiState(
@@ -164,6 +176,9 @@ class DesktopPlayerController(
 
         scope.launch {
             playbackFlow.collectLatest { snap ->
+                if (_positionMsFlow.value != snap.positionMs) _positionMsFlow.value = snap.positionMs
+                if (_isPlayingFlow.value != snap.isPlaying) _isPlayingFlow.value = snap.isPlaying
+                if (_durationMsFlow.value != snap.durationMs) _durationMsFlow.value = snap.durationMs
                 val state = _uiState.value
                 mprisController.updateState(
                     track = state.currentTrack,
@@ -198,10 +213,10 @@ class DesktopPlayerController(
         }
     }
 
-    private fun reloadFromDb() {
-        val tracks = database.getAllTracks()
-        val playlists = database.getPlaylists()
-        val history = database.getRecentHistory(80)
+    private suspend fun reloadFromDb() {
+        val (tracks, playlists, history) = withContext(Dispatchers.IO) {
+            Triple(database.getAllTracks(), database.getPlaylists(), database.getRecentHistory(80))
+        }
         _uiState.update { state ->
             val current = state.currentTrack?.let { ct -> tracks.find { it.id == ct.id } ?: ct }
             state.copy(
@@ -235,8 +250,9 @@ class DesktopPlayerController(
             val tracks = scanner.scanFolders(folders) { progress ->
                 _uiState.update { it.copy(scanProgress = progress) }
             }
-            val playlists = database.getPlaylists()
-            val history = database.getRecentHistory(80)
+            val (playlists, history) = withContext(Dispatchers.IO) {
+                database.getPlaylists() to database.getRecentHistory(80)
+            }
             _uiState.update { state ->
                 val cur = state.currentTrack?.let { ct -> tracks.find { it.id == ct.id } ?: ct }
                 state.copy(
@@ -439,7 +455,7 @@ class DesktopPlayerController(
 
     fun toggleFavorite(track: DesktopTrack) {
         val next = !track.isFavorite
-        database.setFavorite(track.id, next)
+        scope.launch(Dispatchers.IO) { database.setFavorite(track.id, next) }
         _uiState.update { state ->
             val updated = state.tracks.map { if (it.id == track.id) it.copy(isFavorite = next) else it }
             val updatedQueue = state.queue.map { if (it.id == track.id) it.copy(isFavorite = next) else it }
@@ -453,42 +469,59 @@ class DesktopPlayerController(
 
     fun createPlaylist(name: String) {
         if (name.isBlank()) return
-        database.createPlaylist(name)
-        _uiState.update { it.copy(playlists = database.getPlaylists()) }
+        scope.launch(Dispatchers.IO) {
+            database.createPlaylist(name)
+            val playlists = database.getPlaylists()
+            _uiState.update { it.copy(playlists = playlists) }
+        }
     }
 
     fun renamePlaylist(id: String, name: String) {
         if (name.isBlank()) return
-        database.renamePlaylist(id, name)
-        _uiState.update { it.copy(playlists = database.getPlaylists()) }
+        scope.launch(Dispatchers.IO) {
+            database.renamePlaylist(id, name)
+            val playlists = database.getPlaylists()
+            _uiState.update { it.copy(playlists = playlists) }
+        }
     }
 
     fun deletePlaylist(id: String) {
-        database.deletePlaylist(id)
-        _uiState.update { it.copy(playlists = database.getPlaylists()) }
+        scope.launch(Dispatchers.IO) {
+            database.deletePlaylist(id)
+            val playlists = database.getPlaylists()
+            _uiState.update { it.copy(playlists = playlists) }
+        }
     }
 
     fun addTrackToPlaylist(playlistId: String, trackId: String) {
-        database.addTrackToPlaylist(playlistId, trackId)
-        _uiState.update {
-            it.copy(
-                playlists = database.getPlaylists(),
-                toastMessage = "Трек добавлен в плейлист"
-            )
+        scope.launch(Dispatchers.IO) {
+            database.addTrackToPlaylist(playlistId, trackId)
+            val playlists = database.getPlaylists()
+            _uiState.update {
+                it.copy(
+                    playlists = playlists,
+                    toastMessage = "Трек добавлен в плейлист"
+                )
+            }
         }
     }
 
     fun removeTrackFromPlaylist(playlistId: String, position: Int) {
-        database.removeTrackFromPlaylist(playlistId, position)
-        _uiState.update { it.copy(playlists = database.getPlaylists()) }
+        scope.launch(Dispatchers.IO) {
+            database.removeTrackFromPlaylist(playlistId, position)
+            val playlists = database.getPlaylists()
+            _uiState.update { it.copy(playlists = playlists) }
+        }
     }
 
     private fun loadLyricsForTrack(track: DesktopTrack, allowOnline: Boolean) {
         scope.launch {
             _uiState.update { it.copy(isLoadingLyrics = true) }
-            val stored = database.getLyrics(track.id)
+            val stored = withContext(Dispatchers.IO) { database.getLyrics(track.id) }
             if (stored != null) {
-                val parsed = DesktopLyricsParser.parse(stored.rawContent, stored.provider, stored.syncOffsetMs)
+                val parsed = withContext(Dispatchers.Default) {
+                    DesktopLyricsParser.parse(stored.rawContent, stored.provider, stored.syncOffsetMs)
+                }
                 applyLyricsIfCurrent(track.id, parsed)
                 return@launch
             }
@@ -503,8 +536,10 @@ class DesktopPlayerController(
             }.getOrDefault(emptyList())
             val best = found.firstOrNull { it.isSynced } ?: found.firstOrNull()
             if (best != null) {
-                database.saveLyrics(track.id, best.rawContent, best.providerName, 0, userEdited = false)
-                val parsed = DesktopLyricsParser.parse(best.rawContent, best.providerName, 0)
+                val parsed = withContext(Dispatchers.IO) {
+                    database.saveLyrics(track.id, best.rawContent, best.providerName, 0, userEdited = false)
+                    DesktopLyricsParser.parse(best.rawContent, best.providerName, 0)
+                }
                 applyLyricsIfCurrent(track.id, parsed)
             } else if (_uiState.value.currentTrack?.id == track.id) {
                 _uiState.update { it.copy(currentLyrics = null, currentRomanizations = emptyList(), isLoadingLyrics = false) }
@@ -513,10 +548,13 @@ class DesktopPlayerController(
     }
 
     private suspend fun applyLyricsIfCurrent(trackId: String, parsed: ParsedLyrics) {
-        val romanizations = if (parsed.isSynced) {
-            parsed.syncedLines.map { line -> DesktopRomanizer.romanize(line.text) }
-        } else {
-            parsed.plainLines.map { line -> DesktopRomanizer.romanize(line) }
+        // Offload Kuromoji / Pinyin4j dictionary loading & tokenization to IO/Default so UI never freezes.
+        val romanizations = withContext(Dispatchers.IO) {
+            if (parsed.isSynced) {
+                parsed.syncedLines.map { line -> DesktopRomanizer.romanize(line.text) }
+            } else {
+                parsed.plainLines.map { line -> DesktopRomanizer.romanize(line) }
+            }
         }
         if (_uiState.value.currentTrack?.id == trackId) {
             _uiState.update {

@@ -141,7 +141,7 @@ data class DesktopSettings(
     val showTranslation: Boolean = true,
     val showRomanization: Boolean = true,
     val showBackgroundVocals: Boolean = true,
-    val lyricsBlurEnabled: Boolean = true,
+    val lyricsBlurEnabled: Boolean = false,
     val lyricsFontSizeSp: Float = 26f,
     val lyricsAlignment: String = "left",
     val enabledLyricsProviders: Set<String> = setOf(
