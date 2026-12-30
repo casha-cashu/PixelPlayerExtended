@@ -8,7 +8,7 @@ import kotlin.math.roundToLong
 object DesktopLyricsParser {
 
     private val LRC_TIME_REGEX = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
-    private val ELRC_WORD_REGEX = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>([^<]+)""")
+    private val ELRC_WORD_REGEX = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>([^<]*)""")
     private val BG_VOCAL_REGEX = Regex("""\s*\(([^()]{2,})\)\s*$""")
     private val META_TAG_REGEX = Regex("""^\[(ti|ar|al|by|offset|re|ve|length|id|la):.*]$""", RegexOption.IGNORE_CASE)
     private val VOICE_PREFIX_REGEX = Regex("""^v(\d+):\s*""", RegexOption.IGNORE_CASE)
@@ -114,23 +114,42 @@ object DesktopLyricsParser {
         val wordMatches = ELRC_WORD_REGEX.findAll(body).toList()
         if (wordMatches.isEmpty()) return emptyList<LyricWord>() to body
 
+        val collected = mutableListOf<LyricWord>()
         var prevEndedWithSpace = false
-        val words = wordMatches.mapIndexed { idx, wm ->
+        for ((idx, wm) in wordMatches.withIndex()) {
             val start = toMillis(wm.groupValues[1], wm.groupValues[2], wm.groupValues[3])
             var rawToken = wm.groupValues[4]
             if (idx == 0) {
                 rawToken = VOICE_PREFIX_REGEX.replace(rawToken, "")
             }
-            val startsNew = idx == 0 || rawToken.firstOrNull()?.isWhitespace() == true || prevEndedWithSpace
-            prevEndedWithSpace = rawToken.lastOrNull()?.isWhitespace() == true
             val tokenText = rawToken.trim()
-            LyricWord(startMs = start, endMs = start, text = tokenText, startsNewWord = startsNew)
-        }.filter { it.text.isNotEmpty() }
+            if (tokenText.isEmpty()) {
+                // Closing timestamp marker like `<00:01.00>Put<00:01.40> <00:01.80>your<00:02.10>`
+                if (collected.isNotEmpty()) {
+                    val last = collected.last()
+                    if (start > last.startMs && last.endMs <= last.startMs) {
+                        collected[collected.lastIndex] = last.copy(endMs = start)
+                    }
+                }
+                if (rawToken.any { it.isWhitespace() }) {
+                    prevEndedWithSpace = true
+                }
+                continue
+            }
+            val startsNew = collected.isEmpty() || rawToken.firstOrNull()?.isWhitespace() == true || prevEndedWithSpace
+            prevEndedWithSpace = rawToken.lastOrNull()?.isWhitespace() == true
+            collected += LyricWord(startMs = start, endMs = start, text = tokenText, startsNewWord = startsNew)
+        }
 
-        val finalized = words.mapIndexed { idx, w ->
-            val nextStart = words.getOrNull(idx + 1)?.startMs ?: (w.startMs + 450L)
+        val finalized = collected.mapIndexed { idx, w ->
+            val resolvedEnd = if (w.endMs > w.startMs) {
+                w.endMs
+            } else {
+                val nextStart = collected.getOrNull(idx + 1)?.startMs ?: (w.startMs + 450L)
+                maxOf(w.startMs + 60L, nextStart)
+            }
             w.copy(
-                endMs = maxOf(w.startMs + 60L, nextStart),
+                endMs = resolvedEnd,
                 startsNewWord = if (idx == 0) true else w.startsNewWord
             )
         }

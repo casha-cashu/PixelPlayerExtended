@@ -205,6 +205,8 @@ class DesktopPlayerController(
             rescanLibrary()
         }
 
+        externalLyricsClient.warmUpAppleToken()
+
         // Fast hot-field splitter (stays lightweight — NO D-Bus or SQLite calls here!)
         scope.launch {
             playbackFlow.collectLatest { snap ->
@@ -636,15 +638,19 @@ class DesktopPlayerController(
 
     fun searchLyricsOnline(title: String, artist: String?) {
         val track = _uiState.value.currentTrack
+        val matchesCurrentTrack = track != null &&
+            title.trim().equals(track.title.trim(), ignoreCase = true) &&
+            (artist.orEmpty().trim().isEmpty() || artist.orEmpty().trim().equals(track.artist.trim(), ignoreCase = true))
         _uiState.update { it.copy(isSearchingLyrics = true, lyricsSearchError = null) }
         scope.launch {
             val results = runCatching {
                 externalLyricsClient.searchByQuery(
                     title = title,
                     artist = artist,
-                    album = track?.album.orEmpty(),
-                    durationSec = ((track?.durationMs ?: 0L) / 1000L).toInt(),
-                    enabledProviderIds = _uiState.value.settings.enabledLyricsProviders
+                    album = if (matchesCurrentTrack) track.album else "",
+                    durationSec = if (matchesCurrentTrack) (track.durationMs / 1000L).toInt() else 0,
+                    enabledProviderIds = _uiState.value.settings.enabledLyricsProviders,
+                    fastAutoMode = false
                 )
             }
             results.onSuccess { list ->
