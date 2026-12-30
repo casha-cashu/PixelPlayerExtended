@@ -31,3 +31,5 @@ dependencyResolutionManagement {
 rootProject.name = "PixelPlayer"
 include(":app")
 include(":baselineprofile")
+include(":sync-protocol")
+include(":desktop")
