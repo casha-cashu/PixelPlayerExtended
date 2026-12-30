@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.LinearScale
@@ -41,6 +45,7 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -129,6 +134,7 @@ fun LyricsSettingsScreen(
     val geminiGoogleSearchEnabled by settingsViewModel.geminiGoogleSearchEnabled.collectAsStateWithLifecycle()
     val geminiSendAudioEnabled by settingsViewModel.geminiSendAudioEnabled.collectAsStateWithLifecycle()
     var showGeminiKeyDialog by remember { mutableStateOf(false) }
+    var showGeminiModelDialog by remember { mutableStateOf(false) }
     var showGeminiLanguageDialog by remember { mutableStateOf(false) }
     var fontSizeDraft by remember(uiState.lyricsFontSizeSp) { mutableFloatStateOf(uiState.lyricsFontSizeSp) }
     var blurStrengthDraft by remember(uiState.animatedLyricsBlurStrength) {
@@ -143,7 +149,7 @@ fun LyricsSettingsScreen(
             "item_lyrics_source_priority",
             "item_lyrics_embedded_fallback",
             "item_lyrics_reset_imported" -> 4
-            "item_lyrics_gemini_api_key" -> 5
+            "item_lyrics_gemini_api_key" -> 6
             "item_lyrics_upcoming_look" -> 2
             "item_lyrics_current_look",
             "item_lyrics_current_size",
@@ -456,12 +462,67 @@ fun LyricsSettingsScreen(
                 }
             }
 
+            item(key = "online_lyrics_providers") {
+                Spacer(modifier = Modifier.height(16.dp))
+                LyricsSettingsSubsection(
+                    title = stringResource(R.string.setcat_online_providers_title),
+                    addBottomSpace = false
+                ) {
+                    val providers = listOf(
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LRCLIB,
+                            "LRCLIB",
+                            stringResource(R.string.provider_desc_lrclib)
+                        ),
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_BETTER_LYRICS,
+                            "Better Lyrics",
+                            stringResource(R.string.provider_desc_better_lyrics)
+                        ),
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LYRICS_PLUS,
+                            "LyricsPlus",
+                            stringResource(R.string.provider_desc_lyricsplus)
+                        ),
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_BINIMUM,
+                            "Binimum",
+                            stringResource(R.string.provider_desc_binimum)
+                        ),
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_LRCMUX,
+                            "LRCMUX",
+                            stringResource(R.string.provider_desc_lrcmux)
+                        ),
+                        Triple(
+                            com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.PROVIDER_ID_PAXSENIX,
+                            "Apple Music · Paxsenix",
+                            stringResource(R.string.provider_desc_paxsenix)
+                        )
+                    )
+                    providers.forEach { (id, title, subtitle) ->
+                        SwitchSettingItem(
+                            title = title,
+                            subtitle = subtitle,
+                            checked = id in uiState.enabledOnlineLyricsProviders,
+                            onCheckedChange = { enabled ->
+                                settingsViewModel.setOnlineLyricsProviderEnabled(id, enabled)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.rounded_lyrics_24),
+                                    null,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
             item(key = "gemini_translation") {
                 Spacer(modifier = Modifier.height(16.dp))
                 LyricsSettingsSubsection(title = stringResource(R.string.settings_gemini_section_title)) {
-                    val modelOptions = remember {
-                        com.pixel.player.data.network.gemini.GeminiLyricsClient.PRESET_MODELS.associateWith { it }
-                    }
                     val thinkingOptions = mapOf(
                         com.pixel.player.data.network.gemini.GeminiThinkingLevel.MINIMAL to
                             stringResource(R.string.settings_gemini_thinking_minimal),
@@ -482,13 +543,12 @@ fun LyricsSettingsScreen(
                         modifier = Modifier.settingHighlight("item_lyrics_gemini_api_key", highlightKey),
                         onClick = { showGeminiKeyDialog = true }
                     )
-                    ThemeSelectorItem(
-                        label = stringResource(R.string.settings_gemini_model_title),
-                        description = stringResource(R.string.settings_gemini_model_subtitle),
-                        options = modelOptions,
-                        selectedKey = geminiModel,
-                        onSelectionChanged = settingsViewModel::setGeminiModel,
-                        leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary) }
+                    SettingsItem(
+                        title = stringResource(R.string.settings_gemini_model_title),
+                        subtitle = geminiModel,
+                        leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.secondary) },
+                        modifier = Modifier.settingHighlight("item_gemini_model", highlightKey),
+                        onClick = { showGeminiModelDialog = true }
                     )
                     ThemeSelectorItem(
                         label = stringResource(R.string.settings_gemini_thinking_title),
@@ -549,6 +609,101 @@ fun LyricsSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showGeminiKeyDialog = false }) {
+                    Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        )
+    }
+
+    if (showGeminiModelDialog) {
+        val labelFastest = stringResource(R.string.gemini_model_fastest)
+        val labelBalanced = stringResource(R.string.gemini_model_balanced)
+        val presetModels = remember(labelFastest, labelBalanced) {
+            listOf(
+                "gemini-helium" to "Gemini Helium ($labelFastest)",
+                "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite ($labelFastest)",
+                "gemini-4-hydrogen" to "Gemini 4 Hydrogen ($labelBalanced)",
+                "gemini-3.8-flash" to "Gemini 3.8 Flash ($labelBalanced)",
+                "gemini-3.6-flash" to "Gemini 3.6 Flash",
+                "gemini-flash-lite-latest" to "Gemini Flash Lite Latest",
+                "gemini-flash-latest" to "Gemini Flash Latest",
+                "gemini-4-argon" to "Gemini 4 Argon",
+                "gemini-4-neon" to "Gemini 4 Neon"
+            )
+        }
+        var customModelText by remember(geminiModel) {
+            mutableStateOf(if (presetModels.none { it.first == geminiModel }) geminiModel else "")
+        }
+        var selectedModel by remember(geminiModel) { mutableStateOf(geminiModel) }
+
+        AppAlertDialog(
+            icon = { Icon(Icons.Rounded.AutoAwesome, null) },
+            title = { Text(stringResource(R.string.dialog_gemini_model_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    presetModels.forEach { (modelId, displayName) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    selectedModel = modelId
+                                    customModelText = ""
+                                }
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedModel == modelId && customModelText.isEmpty(),
+                                onClick = {
+                                    selectedModel = modelId
+                                    customModelText = ""
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (selectedModel == modelId && customModelText.isEmpty()) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = customModelText,
+                        onValueChange = {
+                            customModelText = it
+                            if (it.isNotBlank()) selectedModel = it.trim()
+                        },
+                        label = { Text(stringResource(R.string.dialog_gemini_model_custom_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            onDismissRequest = { showGeminiModelDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val finalModel = customModelText.trim().ifEmpty { selectedModel }
+                        if (finalModel.isNotBlank()) {
+                            settingsViewModel.setGeminiModel(finalModel)
+                        }
+                        showGeminiModelDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.confirm), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGeminiModelDialog = false }) {
                     Text(stringResource(R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

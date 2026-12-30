@@ -83,6 +83,13 @@
     <string name="setcat_smart_mix_history_action">Clear history</string>
     <string name="setcat_smart_mix_history_cleared">Smart Mix history cleared</string>
     <string name="setcat_lyrics_management">Lyrics Management</string>
+    <string name="setcat_online_providers_title">Online lyrics sources</string>
+    <string name="provider_desc_lrclib">Open community database (line &amp; synced lyrics)</string>
+    <string name="provider_desc_better_lyrics">Fast word-by-word &amp; Apple-style TTML lyrics</string>
+    <string name="provider_desc_lyricsplus">Community multi-source word &amp; syllable sync</string>
+    <string name="provider_desc_binimum">Mirror catalog for synced &amp; plain lyrics</string>
+    <string name="provider_desc_lrcmux">Synced &amp; enhanced LRC aggregator</string>
+    <string name="provider_desc_paxsenix">Apple Music word-synced TTML catalog</string>
     <string name="setcat_lyrics_source_priority_label">Lyrics Source Priority</string>
     <string name="setcat_lyrics_source_priority_desc">Choose which source to try first when fetching lyrics.</string>
     <string name="setcat_lyrics_embedded_first">Embedded First</string>

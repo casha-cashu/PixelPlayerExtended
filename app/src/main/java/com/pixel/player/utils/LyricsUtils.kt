@@ -835,25 +835,32 @@ internal fun looksLikeTtmlDocument(value: String): Boolean {
 @Composable
 fun ProviderText(
     providerText: String,
-    uri: String,
+    uri: String?,
+    providerName: String = "LRCLIB",
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
     accentColor: Color? = null
 ) {
-    val uriHandler = LocalUriHandler.current
     val linkColor = accentColor ?: MaterialTheme.colorScheme.primary
     val textColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val safeUri = uri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
     val annotatedString = buildAnnotatedString {
         withStyle(style = SpanStyle(color = textColor)) {
             append(providerText)
         }
-        withLink(
-            LinkAnnotation.Url(
-                url = uri,
-                styles = TextLinkStyles(style = SpanStyle(color = linkColor))
-            )
-        ) {
-            append(" LRCLIB")
+        if (safeUri != null) {
+            withLink(
+                LinkAnnotation.Url(
+                    url = safeUri,
+                    styles = TextLinkStyles(style = SpanStyle(color = linkColor))
+                )
+            ) {
+                append(" $providerName")
+            }
+        } else {
+            withStyle(style = SpanStyle(color = linkColor)) {
+                append(" $providerName")
+            }
         }
     }
 

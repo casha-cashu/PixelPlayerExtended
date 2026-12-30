@@ -131,6 +131,8 @@ data class SettingsUiState(
     val lyricsSourcePreference: LyricsSourcePreference = LyricsSourcePreference.EMBEDDED_FIRST,
     val autoScanLrcFiles: Boolean = false,
     val externalLyricsEnabled: Boolean = false,
+    val enabledOnlineLyricsProviders: Set<String> =
+        com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS,
     val externalArtistImagesEnabled: Boolean = false,
     val appRebrandDialogShown: Boolean = false,
     val fullPlayerLoadingTweaks: FullPlayerLoadingTweaks = FullPlayerLoadingTweaks(),
@@ -566,6 +568,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.externalLyricsEnabledFlow.collect { enabled ->
                 _uiState.update { it.copy(externalLyricsEnabled = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.enabledOnlineLyricsProvidersFlow.collect { providers ->
+                _uiState.update { it.copy(enabledOnlineLyricsProviders = providers) }
             }
         }
 
@@ -1123,6 +1131,12 @@ class SettingsViewModel @Inject constructor(
 
     fun setGeminiModel(model: String) {
         viewModelScope.launch { userPreferencesRepository.setGeminiModel(model) }
+    }
+
+    fun setOnlineLyricsProviderEnabled(providerId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setOnlineLyricsProviderEnabled(providerId, enabled)
+        }
     }
 
     fun setGeminiThinkingLevel(level: String) {

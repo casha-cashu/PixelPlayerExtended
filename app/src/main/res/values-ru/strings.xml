@@ -270,4 +270,10 @@
     <string name="cloud_download_saved_offline">Трек сохранён для офлайн-воспроизведения</string>
     <string name="cloud_download_saved_and_exported">Трек сохранён офлайн и экспортирован</string>
     <string name="cloud_download_saved_export_failed">Трек сохранён офлайн, но экспорт не удался</string>
+    <string name="lyrics_more_search_other_lyrics">Найти другой текст</string>
+    <string name="lyrics_online_sources_label">онлайн-источники</string>
+    <string name="dialog_gemini_model_title">Выбор модели Gemini</string>
+    <string name="dialog_gemini_model_custom_hint">Или введите название модели…</string>
+    <string name="gemini_model_fastest">Самая быстрая</string>
+    <string name="gemini_model_balanced">Сбалансированная</string>
 </resources>

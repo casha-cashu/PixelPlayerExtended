@@ -120,7 +120,7 @@ private data class Contributor(
 
 private val ForkMaintainer = Contributor(
     id = "casha-cashu",
-    displayName = "PixelPlayer Extended (@casha-cashu)",
+    displayName = "@casha-cashu",
     roleRes = R.string.about_maintainer_fork_role,
     detailRes = R.string.about_maintainer_fork_detail,
     badgeRes = R.string.about_maintainer_fork_badge,

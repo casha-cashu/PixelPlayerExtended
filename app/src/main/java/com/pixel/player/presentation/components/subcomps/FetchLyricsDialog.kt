@@ -73,6 +73,7 @@ import kotlinx.collections.immutable.ImmutableList
 fun FetchLyricsDialog(
     uiState: LyricsSearchUiState,
     currentSong: Song?,
+    defaultForcePickResults: Boolean = false,
     onConfirm: (Boolean) -> Unit,
     onPickResult: (LyricsSearchResult) -> Unit,
     onManualSearch: (String, String?) -> Unit,
@@ -81,7 +82,9 @@ fun FetchLyricsDialog(
 ) {
     if (uiState is LyricsSearchUiState.Success) return
 
-    var forcePickResults by rememberSaveable { mutableStateOf(false) }
+    var forcePickResults by rememberSaveable(currentSong?.id, defaultForcePickResults) {
+        mutableStateOf(defaultForcePickResults)
+    }
     var showManualSearch by rememberSaveable(uiState is LyricsSearchUiState.Idle) { mutableStateOf(false) }
     // Kept here because the form leaves the dialog while its search runs.
     var manualTitle by rememberSaveable(currentSong?.id) { mutableStateOf(currentSong?.title.orEmpty()) }
@@ -375,9 +378,17 @@ private fun ColumnScope.PickResultContent(
         }
 
         item {
+            val providers = results.map {
+                com.pixel.player.utils.resolveLyricsProviderName(it.lyrics.remoteProvider)
+            }.distinct()
+            val sourcesLabel = providers.joinToString(" · ")
+                .ifBlank { stringResource(R.string.lyrics_online_sources_label) }
+            val singleUri = providers.singleOrNull()
+                ?.let { com.pixel.player.utils.resolveLyricsProviderUri(it) }
             ProviderText(
                 providerText = stringResource(R.string.lyrics_provided_by),
-                uri = stringResource(R.string.lrclib_uri),
+                uri = singleUri,
+                providerName = sourcesLabel,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)
             )

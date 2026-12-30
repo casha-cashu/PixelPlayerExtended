@@ -44,6 +44,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateTo
@@ -322,9 +323,14 @@ private fun linearizedChannel(channel: Int): Double {
 internal fun lyricsSheetCornerRadius(progress: Float): Dp? =
     if (progress > 0f) 32.dp * progress else null
 
-private const val IMMERSIVE_TEXT_SCALE = 1.4f
-private const val TEXT_FADE_OUT_MS = 90
-private const val TEXT_FADE_IN_MS = 220
+private const val IMMERSIVE_TEXT_SCALE = 1.35f
+private const val IMMERSIVE_TRANSITION_MS = 520
+private const val IMMERSIVE_BAR_ENTER_MS = 480
+private const val IMMERSIVE_BAR_EXIT_MS = 440
+private const val IMMERSIVE_REVEAL_FADE_MS = 380
+private const val IMMERSIVE_REVEAL_SLIDE_MS = 440
+private const val IMMERSIVE_REVEAL_DELAY_MS = 120
+private val ImmersiveTransitionEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * What the lyrics area shows, with everything the lines of one song need while the next one fades
@@ -524,10 +530,17 @@ fun LyricsSheet(
         }
     }
 
-    val resolvedAutoscrollSpec = autoscrollAnimationSpec
-        ?: tween(durationMillis = 450, easing = FastOutSlowInEasing)
+    val resolvedAutoscrollSpec = autoscrollAnimationSpec ?: if (useAnimatedLyrics) {
+        spring(
+            stiffness = Spring.StiffnessMediumLow,
+            dampingRatio = Spring.DampingRatioLowBouncy
+        )
+    } else {
+        tween(durationMillis = 450, easing = FastOutSlowInEasing)
+    }
 
     var showFetchLyricsDialog by remember { mutableStateOf(false) }
+    var manualFetchRequested by remember(currentSong?.id) { mutableStateOf(false) }
     var wasResetTriggered by remember { mutableStateOf(false) }
     var showSaveLyricsDialog by remember { mutableStateOf(false) }
     var showSyncControls by remember { mutableStateOf(false) }
@@ -602,26 +615,22 @@ fun LyricsSheet(
         }
     }
 
-    // The text changes size in one step behind a short fade. Growing it frame by frame would
-    // measure and wrap every visible line again in each of them.
-    var textScale by remember { mutableFloatStateOf(1f) }
-    val textAlpha = remember { Animatable(1f) }
-    LaunchedEffect(immersiveMode) {
-        val targetScale = if (immersiveMode) IMMERSIVE_TEXT_SCALE else 1f
-        if (textScale != targetScale) {
-            textAlpha.animateTo(0f, tween(TEXT_FADE_OUT_MS))
-            textScale = targetScale
-        }
-        textAlpha.animateTo(1f, tween(TEXT_FADE_IN_MS))
-    }
-    val scaledTextStyle = remember(sizedLyricsTextStyle, textScale) {
+    val fontScale by animateFloatAsState(
+        targetValue = if (immersiveMode) IMMERSIVE_TEXT_SCALE else 1f,
+        animationSpec = tween(
+            durationMillis = IMMERSIVE_TRANSITION_MS,
+            easing = ImmersiveTransitionEasing
+        ),
+        label = "fontScale"
+    )
+    val scaledTextStyle = remember(sizedLyricsTextStyle, fontScale) {
         sizedLyricsTextStyle.copy(
-            fontSize = sizedLyricsTextStyle.fontSize * textScale,
-            lineHeight = sizedLyricsTextStyle.lineHeight * textScale
+            fontSize = sizedLyricsTextStyle.fontSize * fontScale,
+            lineHeight = sizedLyricsTextStyle.lineHeight * fontScale
         )
     }
-    val scaledTypography = remember(lyricsTypography, textScale) {
-        lyricsTypography.copy(currentExtraSizeSp = lyricsTypography.currentExtraSizeSp * textScale)
+    val scaledTypography = remember(lyricsTypography, fontScale) {
+        lyricsTypography.copy(currentExtraSizeSp = lyricsTypography.currentExtraSizeSp * fontScale)
     }
 
     fun resetImmersiveTimer() {
@@ -629,14 +638,26 @@ fun LyricsSheet(
         immersiveMode = false
     }
 
-    LaunchedEffect(currentSong, lyrics, isLoadingLyrics, isAskingAboutEmbeddedLyrics, isPlayerExpanded) {
+    LaunchedEffect(currentSong, lyrics, isLoadingLyrics, isAskingAboutEmbeddedLyrics, isPlayerExpanded, lyricsSearchUiState) {
+        if (!isPlayerExpanded) {
+            manualFetchRequested = false
+            return@LaunchedEffect
+        }
+        if (showFetchLyricsDialog && lyricsSearchUiState is LyricsSearchUiState.Success) {
+            showFetchLyricsDialog = false
+            manualFetchRequested = false
+            onDismissLyricsSearch()
+            return@LaunchedEffect
+        }
         if (currentSong != null && lyrics == null && !isLoadingLyrics) {
             if (!wasResetTriggered) {
-                showFetchLyricsDialog = isPlayerExpanded && !isAskingAboutEmbeddedLyrics
+                showFetchLyricsDialog = !isAskingAboutEmbeddedLyrics
             }
         } else if (lyrics != null || isLoadingLyrics) {
-            showFetchLyricsDialog = false
-            wasResetTriggered = false
+            if (!manualFetchRequested) {
+                showFetchLyricsDialog = false
+                wasResetTriggered = false
+            }
         }
     }
 
@@ -650,11 +671,18 @@ fun LyricsSheet(
             FetchLyricsDialog(
                 uiState = lyricsSearchUiState,
                 currentSong = currentSong,
-                onConfirm = onSearchLyrics,
-                onPickResult = onPickResult,
+                defaultForcePickResults = manualFetchRequested,
+                onConfirm = { forcePick -> onSearchLyrics(forcePick || manualFetchRequested) },
+                onPickResult = { result ->
+                    showFetchLyricsDialog = false
+                    manualFetchRequested = false
+                    onPickResult(result)
+                    onDismissLyricsSearch()
+                },
                 onManualSearch = onManualSearch,
                 onDismiss = {
                     showFetchLyricsDialog = false
+                    manualFetchRequested = false
                     onDismissLyricsSearch()
                     if (lyrics == null && !isLoadingLyrics) {
                         onBackClick()
@@ -827,8 +855,7 @@ fun LyricsSheet(
                         listState = if (showSyncedLyrics == true) syncedListState else staticListState
                     ),
                     modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = textAlpha.value },
+                        .fillMaxSize(),
                     transitionSpec = {
                         fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) togetherWith
                             fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing)) using null
@@ -948,9 +975,11 @@ fun LyricsSheet(
                                     footer = {
                                         if (shown.lyrics.areFromRemote) {
                                             item(key = "provider_text") {
+                                                val providerName = com.pixel.player.utils.resolveLyricsProviderName(shown.lyrics.remoteProvider)
                                                 ProviderText(
                                                     providerText = context.resources.getString(R.string.lyrics_provided_by),
-                                                    uri = context.resources.getString(R.string.lrclib_uri),
+                                                    uri = com.pixel.player.utils.resolveLyricsProviderUri(providerName),
+                                                    providerName = providerName,
                                                     textAlign = TextAlign.Center,
                                                     accentColor = lyricHighlightColor,
                                                     modifier = Modifier
@@ -1045,8 +1074,18 @@ fun LyricsSheet(
 
             AnimatedVisibility(
                 visible = !immersiveMode,
-                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+                enter = expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = tween(IMMERSIVE_BAR_ENTER_MS, easing = ImmersiveTransitionEasing)
+                ) + fadeIn(
+                    animationSpec = tween(IMMERSIVE_BAR_ENTER_MS, easing = ImmersiveTransitionEasing)
+                ),
+                exit = shrinkVertically(
+                    shrinkTowards = Alignment.Top,
+                    animationSpec = tween(IMMERSIVE_BAR_EXIT_MS, easing = ImmersiveTransitionEasing)
+                ) + fadeOut(
+                    animationSpec = tween(IMMERSIVE_BAR_EXIT_MS, easing = ImmersiveTransitionEasing)
+                )
             ) {
                 Column(
                     modifier = Modifier
@@ -1235,6 +1274,13 @@ fun LyricsSheet(
                         wasResetTriggered = true
                         resetLyricsForCurrentSong()
                     },
+                    onSearchOtherLyrics = {
+                        resetImmersiveTimer()
+                        onDismissLyricsSearch()
+                        manualFetchRequested = true
+                        showFetchLyricsDialog = true
+                        onSearchLyrics(true)
+                    },
                     onToggleSyncControls = {
                         resetImmersiveTimer()
                         showSyncControls = !showSyncControls
@@ -1308,8 +1354,23 @@ fun LyricsSheet(
 
        AnimatedVisibility(
             visible = immersiveMode,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
+            enter = fadeIn(
+                animationSpec = tween(
+                    durationMillis = IMMERSIVE_REVEAL_FADE_MS,
+                    delayMillis = IMMERSIVE_REVEAL_DELAY_MS,
+                    easing = ImmersiveTransitionEasing
+                )
+            ) + slideInVertically(
+                animationSpec = tween(
+                    durationMillis = IMMERSIVE_REVEAL_SLIDE_MS,
+                    easing = ImmersiveTransitionEasing
+                )
+            ) { it / 2 },
+            exit = fadeOut(
+                animationSpec = tween(durationMillis = 220, easing = ImmersiveTransitionEasing)
+            ) + slideOutVertically(
+                animationSpec = tween(durationMillis = 300, easing = ImmersiveTransitionEasing)
+            ) { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp)
@@ -2271,13 +2332,8 @@ internal fun highlightSnapOffsetPx(
     return (clampedCenter - halfItem).roundToInt()
 }
 
-/** An off-screen line's distance is an estimate; more than this off, the scroll aims again. */
-private const val AIM_TOLERANCE_PX = 2f
-
 /**
- * Scrolls [targetIndex] to its place. The distance to a line off screen is only an estimate, so once
- * the line is measured the scroll goes on at its present speed to where the line really is. It also
- * follows a line whose place moves meanwhile.
+ * Scrolls [targetIndex] to its place with an uninterrupted [animationSpec] curve.
  */
 internal suspend fun animateToSnapIndex(
     listState: LazyListState,
@@ -2291,32 +2347,17 @@ internal suspend fun animateToSnapIndex(
     if (distancePx == 0) return
 
     listState.scroll {
-        val scrolled = AnimationState(initialValue = 0f, initialVelocity = initialVelocity)
         var previous = 0f
-        var targetPx = distancePx.toFloat()
-        var spec = animationSpec
-        var isFirstAim = true
-        do {
-            var leftPx = 0
-            scrolled.animateTo(targetPx, spec, sequentialAnimation = !isFirstAim) {
-                val delta = value - previous
-                val consumed = scrollBy(delta)
-                onScroll?.invoke(lastFrameTimeNanos, consumed, velocity)
-                previous = value
-                if (abs(delta - consumed) > 0.5f) {
-                    cancelAnimation()
-                    return@animateTo
-                }
-                val measuredPx = layoutInfo.measuredDistanceToIndexSnap(targetIndex) ?: return@animateTo
-                if (abs(targetPx - value - measuredPx) > AIM_TOLERANCE_PX) {
-                    leftPx = measuredPx
-                    cancelAnimation()
-                }
-            }
-            targetPx = scrolled.value + leftPx
-            spec = landingSpring(leftPx.toFloat(), scrolled.velocity)
-            isFirstAim = false
-        } while (leftPx != 0)
+        AnimationState(initialValue = 0f, initialVelocity = initialVelocity).animateTo(
+            targetValue = distancePx.toFloat(),
+            animationSpec = animationSpec
+        ) {
+            val delta = value - previous
+            val consumed = scrollBy(delta)
+            onScroll?.invoke(lastFrameTimeNanos, consumed, velocity)
+            previous = value
+            if (abs(delta - consumed) > 0.5f) cancelAnimation()
+        }
     }
 }
 

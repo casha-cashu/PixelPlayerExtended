@@ -292,6 +292,12 @@ class LyricsRepositoryImpl @Inject constructor(
     private suspend fun isExternalLyricsEnabled(): Boolean =
         userPreferencesRepository.externalLyricsEnabledFlow.first()
 
+    private suspend fun resolveEnabledOnlineProviders(): Set<String> =
+        runCatching { userPreferencesRepository.enabledOnlineLyricsProvidersFlow.first() }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?: ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS
+
     /**
      * Sends the requests of [strategies] in parallel. The first answer [accept] finds a match in
      * ends the search and cancels the rest; an answer it finds nothing in is just one of them.
@@ -577,19 +583,29 @@ class LyricsRepositoryImpl @Inject constructor(
     /** Looks [song] up on LRCLIB and saves the match. A complete search without one is remembered. */
     private suspend fun searchAutomatically(song: Song, memory: LyricsLookupEntity?, timeoutMs: Long): Lyrics? = try {
         val search = withTimeoutOrNull(timeoutMs) {
+            val enabledProviders = resolveEnabledOnlineProviders()
+            val lrclibEnabled = ExternalLyricsProvidersClient.PROVIDER_ID_LRCLIB in enabledProviders
             val answers = RemoteAnswers()
             suspend fun searchAs(named: Song): RemoteSearch<LyricsSearchResult> = coroutineScope {
-                awaitRateLimit()
+                if (lrclibEnabled) awaitRateLimit()
                 val externalDeferred = async {
                     runCatching {
                         withTimeoutOrNull(minOf(timeoutMs, 5_000L)) {
-                            externalLyricsClient?.searchForSong(song = named, fastAutoMode = true)
+                            externalLyricsClient?.searchForSong(
+                                song = named,
+                                fastAutoMode = true,
+                                enabledProviderIds = enabledProviders
+                            )
                         }.orEmpty()
                     }.getOrDefault(emptyList())
                 }
-                val lrclibSearch = searchInRounds(automaticSearchRounds(named), answers) { responses ->
-                    rankRemoteLyricsMatches(named, responses, RemoteLyricsMatchMode.AUTOMATIC)
-                        .firstNotNullOfOrNull { it.response.toSearchResult()?.takeUnless { found -> memory.rejects(found.rawLyrics) } }
+                val lrclibSearch = if (lrclibEnabled) {
+                    searchInRounds(automaticSearchRounds(named), answers) { responses ->
+                        rankRemoteLyricsMatches(named, responses, RemoteLyricsMatchMode.AUTOMATIC)
+                            .firstNotNullOfOrNull { it.response.toSearchResult()?.takeUnless { found -> memory.rejects(found.rawLyrics) } }
+                    }
+                } else {
+                    RemoteSearch(match = null, failure = null)
                 }
                 val externalResponses = externalDeferred.await()
                 val bestExternal = rankRemoteLyricsMatches(named, externalResponses, RemoteLyricsMatchMode.AUTOMATIC)
@@ -1222,20 +1238,30 @@ class LyricsRepositoryImpl @Inject constructor(
 
     /** The results for [song] under the artist it names, querying LRCLIB and external providers in parallel. */
     private suspend fun searchForUser(song: Song, known: RemoteAnswers): List<LyricsSearchResult> = coroutineScope {
+        val enabledProviders = resolveEnabledOnlineProviders()
+        val lrclibEnabled = ExternalLyricsProvidersClient.PROVIDER_ID_LRCLIB in enabledProviders
         val strategies = readingsToRequest(song)
             .flatMap { userSearchStrategies(it, artistIsKnown = !isUnknownArtist(song.artist)) }
         val externalDeferred = async {
             runCatching {
                 withTimeoutOrNull(ONLINE_FIRST_TIMEOUT_MS) {
-                    externalLyricsClient?.searchForSong(song = song, fastAutoMode = false)
+                    externalLyricsClient?.searchForSong(
+                        song = song,
+                        fastAutoMode = false,
+                        enabledProviderIds = enabledProviders
+                    )
                 }.orEmpty()
             }.getOrDefault(emptyList())
         }
-        val lrclibResults = runCatching {
-            searchForUser(strategies, known) { responses ->
-                rankRemoteLyricsMatches(song, responses, RemoteLyricsMatchMode.CANDIDATE)
-                    .mapNotNull { it.response.toSearchResult() }
+        val lrclibResults = if (lrclibEnabled) {
+            runCatching {
+                searchForUser(strategies, known) { responses ->
+                    rankRemoteLyricsMatches(song, responses, RemoteLyricsMatchMode.CANDIDATE)
+                        .mapNotNull { it.response.toSearchResult() }
+                }
             }
+        } else {
+            Result.success(emptyList())
         }
         val externalResponses = externalDeferred.await()
         val lrclibList = lrclibResults.getOrNull().orEmpty()
@@ -1310,17 +1336,27 @@ class LyricsRepositoryImpl @Inject constructor(
             }
 
             val merged = coroutineScope {
+                val enabledProviders = resolveEnabledOnlineProviders()
+                val lrclibEnabled = ExternalLyricsProvidersClient.PROVIDER_ID_LRCLIB in enabledProviders
                 val externalDeferred = async {
                     runCatching {
                         withTimeoutOrNull(ONLINE_FIRST_TIMEOUT_MS) {
-                            externalLyricsClient?.searchByQuery(title = cleanTitle, artist = cleanArtist)
+                            externalLyricsClient?.searchByQuery(
+                                title = cleanTitle,
+                                artist = cleanArtist,
+                                enabledProviderIds = enabledProviders
+                            )
                         }.orEmpty()
                     }.getOrDefault(emptyList())
                 }
-                val lrclibResult = runCatching {
-                    searchForUser(strategies, RemoteAnswers()) { responses ->
-                        responses.mapNotNull { it.toSearchResult() }
+                val lrclibResult = if (lrclibEnabled) {
+                    runCatching {
+                        searchForUser(strategies, RemoteAnswers()) { responses ->
+                            responses.mapNotNull { it.toSearchResult() }
+                        }
                     }
+                } else {
+                    Result.success(emptyList())
                 }
                 val externalResponses = externalDeferred.await()
                 val lrclibList = lrclibResult.getOrNull().orEmpty()

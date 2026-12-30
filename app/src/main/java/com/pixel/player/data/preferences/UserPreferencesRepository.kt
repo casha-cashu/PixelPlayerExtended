@@ -344,6 +344,7 @@ class UserPreferencesRepository(
         val EMBEDDED_LYRICS_FALLBACK_POLICY = stringPreferencesKey("embedded_lyrics_fallback_policy")
         val AUTO_SCAN_LRC_FILES = booleanPreferencesKey("auto_scan_lrc_files")
         val EXTERNAL_LYRICS_ENABLED = booleanPreferencesKey("external_lyrics_enabled")
+        val ENABLED_ONLINE_LYRICS_PROVIDERS = stringSetPreferencesKey("enabled_online_lyrics_providers")
         val EXTERNAL_ARTIST_IMAGES_ENABLED = booleanPreferencesKey("external_artist_images_enabled")
         val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
         val GEMINI_LYRICS_ENABLED = booleanPreferencesKey("gemini_lyrics_enabled")
@@ -1061,6 +1062,22 @@ class UserPreferencesRepository(
             if (!enabled && preferences[PreferencesKeys.LYRICS_SOURCE_PREFERENCE] == LyricsSourcePreference.API_FIRST.name) {
                 preferences[PreferencesKeys.LYRICS_SOURCE_PREFERENCE] = LyricsSourcePreference.EMBEDDED_FIRST.name
             }
+        }
+    }
+
+    val enabledOnlineLyricsProvidersFlow: Flow<Set<String>> =
+        dataStore.data.map { preferences ->
+            preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS]
+                ?: com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS
+        }.distinctUntilChanged()
+
+    suspend fun setOnlineLyricsProviderEnabled(providerId: String, enabled: Boolean) {
+        dataStore.edit { preferences ->
+            val current = (preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS]
+                ?: com.pixel.player.data.network.lyrics.ExternalLyricsProvidersClient.DEFAULT_ENABLED_PROVIDER_IDS)
+                .toMutableSet()
+            if (enabled) current.add(providerId) else current.remove(providerId)
+            preferences[PreferencesKeys.ENABLED_ONLINE_LYRICS_PROVIDERS] = current
         }
     }
 

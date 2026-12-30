@@ -172,6 +172,13 @@
     <string name="setcat_lyrics_embedded_first">Сначала встроенные</string>
     <string name="setcat_lyrics_local_first">Сначала локальные (.lrc)</string>
     <string name="setcat_lyrics_management">Управление текстами песен</string>
+    <string name="setcat_online_providers_title">Источники онлайн-текстов</string>
+    <string name="provider_desc_lrclib">Открытая база (обычный и построчный синк)</string>
+    <string name="provider_desc_better_lyrics">Быстрый пословный TTML-синк</string>
+    <string name="provider_desc_lyricsplus">Сообщество провайдеров с пословным синком</string>
+    <string name="provider_desc_binimum">Зеркало синхронизированных и обычных текстов</string>
+    <string name="provider_desc_lrcmux">Агрегатор Enhanced LRC</string>
+    <string name="provider_desc_paxsenix">Каталог Apple Music (пословный TTML)</string>
     <string name="setcat_lyrics_online_first">Сначала онлайн</string>
     <string name="setcat_lyrics_screen">Экран текстов песен</string>
     <string name="setcat_lyrics_source_priority_desc">Выберите источник, который будет использоваться первым.</string>

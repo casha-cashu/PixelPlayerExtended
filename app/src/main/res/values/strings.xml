@@ -293,5 +293,11 @@
     <string name="musicbrainz_no_results">No suitable recordings were found.</string>
     <string name="musicbrainz_match_score">Match confidence: %1$d%%</string>
     <string name="musicbrainz_applied">MusicBrainz identifiers saved. Missing year and placeholder names were enriched.</string>
+    <string name="lyrics_more_search_other_lyrics">Search other lyrics</string>
+    <string name="lyrics_online_sources_label">Online providers</string>
+    <string name="dialog_gemini_model_title">Select Gemini Model</string>
+    <string name="dialog_gemini_model_custom_hint">Or enter custom model name…</string>
+    <string name="gemini_model_fastest">Fastest</string>
+    <string name="gemini_model_balanced">Balanced</string>
 
 </resources>

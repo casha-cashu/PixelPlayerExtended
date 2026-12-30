@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,6 +106,7 @@ fun LyricsMoreBottomSheet(
     onTertiaryColor: Color = MaterialTheme.colorScheme.onTertiary,
     /** Starts picking lines for a share card; null hides the row. */
     onShareLyrics: (() -> Unit)? = null,
+    onSearchOtherLyrics: (() -> Unit)? = null,
     isTranslatingWithGemini: Boolean = false,
     onTranslateWithGemini: (() -> Unit)? = null,
     onRegenerateTranslation: (() -> Unit)? = null,
@@ -162,6 +164,16 @@ fun LyricsMoreBottomSheet(
                         label = stringResource(R.string.lyrics_share_as_image),
                         icon = rememberVectorPainter(Icons.Rounded.Share),
                         onClick = { sheetCloser.close(onShareLyrics) },
+                        containerColor = itemBackgroundColor,
+                        contentColor = contentColor,
+                        iconTint = contentColor
+                    )
+                }
+                if (onSearchOtherLyrics != null) {
+                    SegmentedActionItem(
+                        label = stringResource(R.string.lyrics_more_search_other_lyrics),
+                        icon = rememberVectorPainter(Icons.Rounded.Search),
+                        onClick = { sheetCloser.close(onSearchOtherLyrics) },
                         containerColor = itemBackgroundColor,
                         contentColor = contentColor,
                         iconTint = contentColor
