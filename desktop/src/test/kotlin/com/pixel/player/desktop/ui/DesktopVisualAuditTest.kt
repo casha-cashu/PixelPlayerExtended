@@ -143,6 +143,63 @@ class DesktopVisualAuditTest {
         }
     }
 
+    @Test
+    fun fullscreenBlurredWordLyricsFrameTimeIsFast() {
+        val fixture = loadRealOrSyntheticFixture()
+        val posFlow = MutableStateFlow(13_220L)
+        val state = DesktopUiState(
+            tracks = fixture.tracks,
+            albums = fixture.albums,
+            artists = fixture.artists,
+            playlists = fixture.playlists,
+            currentTrack = fixture.currentTrack,
+            currentLyrics = fixture.lyrics,
+            currentRomanizations = List(fixture.lyrics.syncedLines.size) { null },
+            isFullscreenLyrics = true,
+            settings = DesktopSettings(
+                themeMode = ThemeMode.DARK,
+                dynamicPalette = true,
+                lyricsBlurEnabled = true,
+                lyricsBlurStrength = 2.0f,
+                lyricsAlignment = "center"
+            )
+        )
+        val scene = ImageComposeScene(width = 1360, height = 840, density = Density(1f)) {
+            DesktopAppContent(
+                state = state,
+                positionMsFlow = posFlow,
+                isPlaying = true,
+                durationMs = fixture.currentTrack.durationMs,
+                appIcon = null
+            )
+        }
+        try {
+            // Warm up layout, populate BlurredLyricBitmapCache, and let initial palette/focus transitions settle
+            var nano = 0L
+            repeat(40) {
+                nano += 16_000_000L
+                scene.render(nano)
+            }
+            val t0 = System.nanoTime()
+            val hitsBefore = com.pixel.player.desktop.ui.lyrics.getBlurCacheStats().first
+            val missesBefore = com.pixel.player.desktop.ui.lyrics.getBlurCacheStats().second
+            repeat(50) { i ->
+                // Step smoothly across the word "jeans" (13.20s..13.65s)
+                posFlow.value = 13_220L + i * 8L
+                nano += 16_000_000L
+                scene.render(nano)
+            }
+            val elapsedMs = (System.nanoTime() - t0) / 1_000_000.0
+            val avgFrameMs = elapsedMs / 50.0
+            val (hitsAfter, missesAfter) = com.pixel.player.desktop.ui.lyrics.getBlurCacheStats()
+            println("AUDIT_BENCH_FULLSCREEN_BLUR: 50 word-sweep ticks avgFrame=${"%.2f".format(avgFrameMs)}ms | blurHits=${hitsAfter - hitsBefore} blurMisses=${missesAfter - missesBefore}")
+            assertTrue(missesAfter - missesBefore == 0L, "Blurred lyric bitmaps must hit cache during word sweep (misses=${missesAfter - missesBefore})")
+            assertTrue(avgFrameMs < 35.0, "Fullscreen blurred word-sweep regressed in steady-state CPU raster: ${avgFrameMs}ms/frame")
+        } finally {
+            scene.close()
+        }
+    }
+
     @Composable
     private fun CountingLyricRow(
         line: LyricLine,

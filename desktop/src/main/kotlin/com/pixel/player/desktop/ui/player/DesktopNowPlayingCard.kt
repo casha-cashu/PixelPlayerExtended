@@ -67,10 +67,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -337,7 +339,10 @@ fun MobilePlayerBody(
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.content,
                     maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE)
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (isPlaying) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -577,14 +582,15 @@ private fun PlayerTimeAndBadgeRow(
     badge: String?,
     colors: AlbumPlayerColors
 ) {
-    val pos by positionMsFlow.collectAsState()
+    val posState = positionMsFlow.collectAsState()
+    val currentSecond by remember(positionMsFlow) { derivedStateOf { posState.value / 1000L } }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            formatDurationMs(pos),
+            formatDurationMs(currentSecond * 1000L),
             style = MaterialTheme.typography.labelSmall,
             color = colors.content.copy(alpha = 0.80f)
         )
@@ -817,11 +823,20 @@ fun FullscreenPlayerLyricsOverlay(
     onAdjustOffset: (Int) -> Unit,
     onResetLyrics: () -> Unit
 ) {
-    // ONE single uniform opaque surface — ZERO seam/frame around the lyrics pane!
+    // ONE single uniform opaque surface + consume all unconsumed pointer/scroll events so
+    // clicks and wheel scrolls NEVER pass through to the Library behind fullscreen!
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.container)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 24.dp),

@@ -299,7 +299,7 @@ class MpvAudioEngine(
                 if (ended) {
                     onTrackEnded()
                 }
-                val delayMs = if (snap?.isPlaying == true) 40L else 300L
+                val delayMs = if (snap?.isPlaying == true) 100L else 300L
                 delay(delayMs)
             }
         }

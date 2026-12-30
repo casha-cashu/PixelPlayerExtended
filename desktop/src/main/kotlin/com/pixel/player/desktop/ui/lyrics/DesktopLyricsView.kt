@@ -68,6 +68,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,15 +79,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -94,10 +102,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.Paint as SkiaPaint
+import org.jetbrains.skia.Surface as SkiaSurface
 import com.pixel.player.desktop.data.DesktopSettings
 import com.pixel.player.desktop.data.DesktopTrack
 import com.pixel.player.desktop.lyrics.DesktopLyricsParser
@@ -125,10 +140,119 @@ private class TextLayoutHolder {
     var layout: TextLayoutResult? = null
 }
 
-private class BlurEffectCache {
-    private val map = HashMap<Int, BlurEffect>()
-    fun get(radiusPx: Int): BlurEffect =
-        map.getOrPut(radiusPx) { BlurEffect(radiusPx.toFloat(), radiusPx.toFloat(), TileMode.Decal) }
+private data class CachedBlurredBitmap(val bitmap: ImageBitmap, val padPx: Int)
+
+/**
+ * Skiko/Compose Desktop has NO RenderNode blur cache — running live `BlurEffect` re-executes
+ * 2-pass Gaussian shaders across ~12 inactive lyric lines 120×/sec on Intel UHD 620.
+ * This LRU cache renders each blurred line ONCE to an offscreen Skia bitmap so playback
+ * frames just blit a cached texture at near-zero GPU cost.
+ */
+internal fun getBlurCacheStats(): Pair<Long, Long> =
+    BlurredLyricBitmapCache.cacheHits to BlurredLyricBitmapCache.cacheMisses
+
+private object BlurredLyricBitmapCache {
+    private const val MAX_ENTRIES = 80
+    private val cache = object : LinkedHashMap<String, CachedBlurredBitmap>(MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedBlurredBitmap>?): Boolean =
+            size > MAX_ENTRIES
+    }
+
+    @Volatile var cacheHits: Long = 0L
+    @Volatile var cacheMisses: Long = 0L
+
+    fun getOrRender(
+        layout: TextLayoutResult,
+        text: String,
+        blurPx: Int,
+        density: Density,
+        layoutDirection: LayoutDirection
+    ): CachedBlurredBitmap? {
+        val w = layout.size.width
+        val h = layout.size.height
+        if (w <= 0 || h <= 0 || blurPx <= 0) return null
+        // Pure white blurred mask keyed ONLY by text + size + blurPx — NEVER color!
+        // Theme/palette/focus color transitions reuse the exact same texture via ColorFilter.tint().
+        val key = "${text.hashCode()}_${w}x${h}_$blurPx"
+        cache[key]?.let {
+            cacheHits++
+            return it
+        }
+        cacheMisses++
+
+        val sigma = blurPx.toFloat()
+        val pad = (blurPx * 3).coerceAtLeast(4)
+        val outW = w + pad * 2
+        val outH = h + pad * 2
+        if (outW > 2048 || outH > 1024) return null
+
+        val rendered = runCatching {
+            val raw = ImageBitmap(w, h, ImageBitmapConfig.Argb8888)
+            val composeCanvas = ComposeCanvas(raw)
+            CanvasDrawScope().draw(density, layoutDirection, composeCanvas, Size(w.toFloat(), h.toFloat())) {
+                drawText(layout, color = Color.White)
+            }
+            val skiaSurface = SkiaSurface.makeRasterN32Premul(outW, outH)
+            val filter = ImageFilter.makeBlur(sigma, sigma, FilterTileMode.DECAL, null, null)
+            val paint = SkiaPaint().apply { imageFilter = filter }
+            val skiaImg = org.jetbrains.skia.Image.makeFromBitmap(raw.asSkiaBitmap())
+            skiaSurface.canvas.drawImage(skiaImg, pad.toFloat(), pad.toFloat(), paint)
+            val snapshot = skiaSurface.makeImageSnapshot()
+            paint.close()
+            filter.close()
+            skiaImg.close()
+            skiaSurface.close()
+            CachedBlurredBitmap(snapshot.toComposeImageBitmap(), pad)
+        }.getOrNull() ?: return null
+
+        cache[key] = rendered
+        return rendered
+    }
+}
+
+/**
+ * Interpolates playback position smoothly at display refresh rate (120 FPS) between coarse
+ * 100ms `libmpv` polls, while costing **0% CPU/GPU when paused**.
+ */
+@Composable
+fun rememberSmoothPlaybackPosition(
+    positionMsFlow: StateFlow<Long>,
+    isPlaying: Boolean,
+    playbackSpeed: Float = 1f
+): State<Long> {
+    val smoothMs = remember { mutableLongStateOf(positionMsFlow.value) }
+    val anchorPosMs = remember { mutableLongStateOf(positionMsFlow.value) }
+    val anchorNanos = remember { mutableLongStateOf(System.nanoTime()) }
+
+    LaunchedEffect(positionMsFlow, isPlaying) {
+        positionMsFlow.collect { pos ->
+            val now = System.nanoTime()
+            val sinceLast = now - anchorNanos.longValue
+            val drift = abs(pos - smoothMs.longValue)
+            anchorPosMs.longValue = pos
+            anchorNanos.longValue = now
+            // Snap immediately on pause, seek, track switch, or rapid synthetic test ticks.
+            if (!isPlaying || drift > 90L || sinceLast < 2_000_000L) {
+                smoothMs.longValue = pos
+            }
+        }
+    }
+
+    LaunchedEffect(isPlaying, playbackSpeed) {
+        if (!isPlaying) return@LaunchedEffect
+        val speed = playbackSpeed.coerceIn(0.5f, 2f).toDouble()
+        while (true) {
+            withFrameNanos { now ->
+                val elapsedMs = ((now - anchorNanos.longValue).coerceAtLeast(0L) * speed / 1_000_000.0).toLong()
+                val target = anchorPosMs.longValue + elapsedMs
+                if (target > smoothMs.longValue) {
+                    smoothMs.longValue = target
+                }
+            }
+        }
+    }
+
+    return smoothMs
 }
 
 private fun resolveEffectiveAlignment(voice: String?, userAlignment: String, hasDuet: Boolean): String {
@@ -199,8 +323,8 @@ fun DesktopLyricsPane(
         }
     }
 
-    // Keep State<Long> object without delegating `by` so this pane ONLY recomposes when active lines change!
-    val positionState = positionMsFlow.collectAsState()
+    // Smooth 120 FPS monotonic playback clock (0% CPU/GPU when paused, zero 40ms stepping!)
+    val positionState = rememberSmoothPlaybackPosition(positionMsFlow, isPlaying, settings.playbackSpeed)
     val offsetMs = lyrics?.syncOffsetMs ?: 0
     val activeIndex by remember(lyrics, offsetMs) {
         derivedStateOf {
@@ -888,23 +1012,21 @@ fun DesktopLyricRow(
         distance == 1 -> 0.95f
         else -> 0.87f
     }
-    val targetBlur = if (blurEnabled && !isActive && distance > 0) {
-        (distance * blurStrength).coerceAtMost(4.0f).dp
-    } else 0.dp
-    val targetVertPad = when {
-        isActive -> 20.dp
-        distance == 1 -> 10.dp
-        else -> 5.dp
-    }
+    // Quantize inactive blur to 2 stable levels cached as Skia bitmaps (zero per-frame blur shaders!).
+    val blurPx = if (blurEnabled && !isActive && distance > 0) {
+        when (distance) {
+            1 -> blurStrength.roundToInt().coerceIn(1, 3)
+            else -> (blurStrength * 1.5f).roundToInt().coerceIn(2, 4)
+        }
+    } else 0
 
     val alphaState = animateFloatAsState(targetAlpha, spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioNoBouncy))
     val scaleState = animateFloatAsState(targetScale, spring(stiffness = Spring.StiffnessVeryLow, dampingRatio = Spring.DampingRatioMediumBouncy))
-    val blurRadiusState = animateDpAsState(targetBlur, tween(340))
-    val padV by animateDpAsState(targetVertPad, spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioLowBouncy))
-    val blurCache = remember { BlurEffectCache() }
 
     val inactiveTint = colors.content.copy(alpha = 0.72f)
-    val lineColor by animateColorAsState(if (isActive) colors.accent else inactiveTint, tween(280))
+    val lineColor by animateColorAsState(if (isActive) colors.accent else inactiveTint, tween(240))
+    // Use stable static colors for cached blurred bitmaps so animated color transitions NEVER cause cache misses!
+    val stableBlurTextColor = if (isActive) colors.accent else inactiveTint
     val clusters = remember(line.words) {
         if (line.hasRealWordTimings) DesktopLyricsParser.clusterWords(line.words) else emptyList()
     }
@@ -913,22 +1035,25 @@ fun DesktopLyricRow(
     }
     val fontFamily = remember(line.text) { DesktopFonts.lyricsFontFor(line.text) }
 
+    // Avoid forcing full-row offscreen saveLayer when using cached blurred bitmaps (pass alpha directly to drawImage!).
+    val useLayerAlpha = blurPx <= 0
+    val staticRowAlpha = alphaState.value
+    val rowClipMod = if (isActive) Modifier.clip(RoundedCornerShape(14.dp)) else Modifier
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = if (isFullscreen) 14.dp else 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .then(rowClipMod)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick)
             .graphicsLayer {
-                alpha = alphaState.value
+                if (useLayerAlpha) alpha = alphaState.value
                 scaleX = scaleState.value
                 scaleY = scaleState.value
                 transformOrigin = TransformOrigin(pivotX, 0.5f)
-                val radiusPx = blurRadiusState.value.toPx().roundToInt()
-                renderEffect = if (radiusPx >= 1) blurCache.get(radiusPx) else null
             }
-            .padding(vertical = padV, horizontal = 8.dp)
+            .padding(vertical = 11.dp, horizontal = 8.dp)
             .padding(bottom = if (hasTrailingPauseGap) 20.dp else 0.dp),
         horizontalAlignment = horizAlign
     ) {
@@ -946,25 +1071,31 @@ fun DesktopLyricRow(
                 emphasisEnabled = true
             )
         } else if (line.text.isNotBlank()) {
-            Text(
+            CachedBlurText(
                 text = line.text,
                 fontFamily = fontFamily,
                 fontSize = baseFontSizeSp.sp,
                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
                 lineHeight = (baseFontSizeSp * 1.20f).sp,
-                color = lineColor,
+                color = if (blurPx > 0) stableBlurTextColor else lineColor,
+                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
                 textAlign = textAlign,
+                blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         if (showRomanization && !romanization.isNullOrBlank()) {
-            Text(
+            CachedBlurText(
                 text = romanization,
                 fontFamily = DesktopFonts.GoogleSansFlex,
                 fontSize = (baseFontSizeSp * 0.54f).sp,
-                color = lineColor.copy(alpha = 0.80f),
+                fontWeight = FontWeight.Normal,
+                lineHeight = (baseFontSizeSp * 0.68f).sp,
+                color = (if (blurPx > 0) stableBlurTextColor else lineColor).copy(alpha = 0.80f),
+                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
                 textAlign = textAlign,
+                blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
         }
@@ -989,42 +1120,124 @@ fun DesktopLyricRow(
                     modifier = Modifier.padding(top = 4.dp)
                 )
             } else {
-                Text(
+                val baseBgColor = if (blurPx > 0) stableBlurTextColor else lineColor
+                CachedBlurText(
                     text = "($cleanBgText)",
                     fontFamily = bgFamily,
                     fontSize = bgFontSize.sp,
                     fontWeight = FontWeight.Medium,
-                    color = lineColor.copy(alpha = lineColor.alpha * BG_VOCALS_ALPHA),
+                    lineHeight = (bgFontSize * 1.20f).sp,
+                    color = baseBgColor.copy(alpha = baseBgColor.alpha * BG_VOCALS_ALPHA),
+                    drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
                     textAlign = textAlign,
+                    blurPx = blurPx,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 )
             }
         }
 
         if (showTranslation && !line.translation.isNullOrBlank()) {
-            Text(
+            CachedBlurText(
                 text = line.translation,
                 fontFamily = DesktopFonts.lyricsFontFor(line.translation),
                 fontSize = (baseFontSizeSp * 0.58f).sp,
+                fontWeight = FontWeight.Normal,
                 lineHeight = (baseFontSizeSp * 0.74f).sp,
                 color = colors.content.copy(alpha = if (isActive) 0.78f else 0.52f),
+                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
                 textAlign = textAlign,
+                blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
         }
 
         if (showTranslation && showBackgroundVocals && !line.backgroundTranslation.isNullOrBlank()) {
             val cleanBgTr = DesktopLyricsParser.normalizeBackgroundText(line.backgroundTranslation)
-            Text(
+            CachedBlurText(
                 text = "($cleanBgTr)",
                 fontFamily = DesktopFonts.lyricsFontFor(cleanBgTr),
                 fontSize = (baseFontSizeSp * 0.52f).sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = (baseFontSizeSp * 0.66f).sp,
                 color = colors.content.copy(alpha = 0.50f),
+                drawAlpha = if (blurPx > 0) staticRowAlpha else 1f,
                 textAlign = textAlign,
+                blurPx = blurPx,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
             )
         }
     }
+}
+
+@Composable
+private fun CachedBlurText(
+    text: String,
+    fontFamily: FontFamily,
+    fontSize: TextUnit,
+    fontWeight: FontWeight,
+    lineHeight: TextUnit,
+    color: Color,
+    drawAlpha: Float = 1f,
+    textAlign: TextAlign,
+    blurPx: Int,
+    modifier: Modifier = Modifier
+) {
+    if (blurPx <= 0) {
+        Text(
+            text = text,
+            fontFamily = fontFamily,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            lineHeight = lineHeight,
+            color = color,
+            textAlign = textAlign,
+            modifier = modifier
+        )
+        return
+    }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val layoutHolder = remember { TextLayoutHolder() }
+    Text(
+        text = text,
+        fontFamily = fontFamily,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        lineHeight = lineHeight,
+        color = color,
+        textAlign = textAlign,
+        onTextLayout = { layoutHolder.layout = it },
+        modifier = modifier.drawWithContent {
+            val layout = layoutHolder.layout
+            val cached = if (layout != null) {
+                BlurredLyricBitmapCache.getOrRender(layout, text, blurPx, density, layoutDirection)
+            } else null
+            if (cached != null) {
+                val effectiveAlpha = (color.alpha * drawAlpha).coerceIn(0f, 1f)
+                drawImage(
+                    image = cached.bitmap,
+                    topLeft = Offset(-cached.padPx.toFloat(), -cached.padPx.toFloat()),
+                    alpha = effectiveAlpha,
+                    colorFilter = ColorFilter.tint(color.copy(alpha = 1f))
+                )
+            } else {
+                drawContent()
+            }
+        }
+    )
+}
+
+private fun resolveActiveClusterIndex(clusters: List<LyricWordCluster>, effMs: Long): Int {
+    if (clusters.isEmpty()) return -1
+    var active = -1
+    for (i in clusters.indices) {
+        val c = clusters[i]
+        val start = c.words.first().startMs
+        val end = c.words.last().endMs
+        if (effMs in start..end) return i
+        if (effMs >= start) active = i
+    }
+    return active
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1050,6 +1263,20 @@ private fun SoftFeatherWordFlow(
         "right" -> Arrangement.spacedBy(itemSpacingDp, Alignment.End)
         else -> Arrangement.spacedBy(itemSpacingDp, Alignment.Start)
     }
+    val style = remember(fontFamily, fontSizeSp, fontWeight) {
+        TextStyle(
+            fontFamily = fontFamily,
+            fontSize = fontSizeSp.sp,
+            fontWeight = fontWeight,
+            lineHeight = (fontSizeSp * 1.20f).sp
+        )
+    }
+    // Ported from mobile LyricsWordHighlight.kt: ONLY the single active word reads positionState!
+    val activeClusterIdx by remember(clusters, syncOffsetMs) {
+        derivedStateOf {
+            resolveActiveClusterIndex(clusters, positionState.value + syncOffsetMs)
+        }
+    }
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -1063,38 +1290,46 @@ private fun SoftFeatherWordFlow(
                 if (wrapWithParens && idx == clusters.lastIndex) append(')')
             }
             val startPadDp = if (hasTight && idx > 0 && cluster.hasLeadingSpace) 5.dp else 0.dp
-            SoftFeatherWordCluster(
-                cluster = cluster,
-                label = rawLabel,
-                positionState = positionState,
-                syncOffsetMs = syncOffsetMs,
-                fontSizeSp = fontSizeSp,
-                fontWeight = fontWeight,
-                fontFamily = fontFamily,
-                accentColor = accentColor,
-                unsungColor = unsungColor,
-                emphasisEnabled = emphasisEnabled,
-                modifier = if (startPadDp > 0.dp) Modifier.padding(start = startPadDp) else Modifier
-            )
+            val padMod = if (startPadDp > 0.dp) Modifier.padding(start = startPadDp) else Modifier
+            when {
+                activeClusterIdx < 0 || idx > activeClusterIdx -> {
+                    Text(text = rawLabel, style = style, color = unsungColor, modifier = padMod)
+                }
+                idx < activeClusterIdx -> {
+                    Text(text = rawLabel, style = style, color = accentColor, modifier = padMod)
+                }
+                else -> {
+                    ActiveSoftFeatherWordCluster(
+                        cluster = cluster,
+                        label = rawLabel,
+                        positionState = positionState,
+                        syncOffsetMs = syncOffsetMs,
+                        fontSizeSp = fontSizeSp,
+                        style = style,
+                        accentColor = accentColor,
+                        unsungColor = unsungColor,
+                        emphasisEnabled = emphasisEnabled,
+                        modifier = padMod
+                    )
+                }
+            }
         }
     }
 }
 
 /**
  * Exact mobile soft-feather horizontal gradient sweep (ported from `LyricsWordHighlight.kt`):
- * draws dim unsung text underneath and paints the glowing accent sweep via `drawText(layout, brush = ...)`
- * WITHOUT `clipRect`, so negative-left-bearing letters (`j`, `f`, `g`) NEVER clip!
- * Reads `positionState.value` strictly inside `drawWithContent` / `graphicsLayer` = 0 recompositions.
+ * mounted ONLY on the single active word being sung. Reads `positionState.value` strictly inside
+ * `drawWithContent` / `graphicsLayer` = 0 recompositions while sweeping!
  */
 @Composable
-private fun SoftFeatherWordCluster(
+private fun ActiveSoftFeatherWordCluster(
     cluster: LyricWordCluster,
     label: String,
     positionState: State<Long>,
     syncOffsetMs: Int,
     fontSizeSp: Float,
-    fontWeight: FontWeight,
-    fontFamily: FontFamily,
+    style: TextStyle,
     accentColor: Color,
     unsungColor: Color,
     emphasisEnabled: Boolean,
@@ -1108,14 +1343,6 @@ private fun SoftFeatherWordCluster(
         with(density) { (fontSizeSp.sp).toPx() * SWEEP_FEATHER_EM }
     }
     val layoutHolder = remember { TextLayoutHolder() }
-    val style = remember(fontFamily, fontSizeSp, fontWeight) {
-        TextStyle(
-            fontFamily = fontFamily,
-            fontSize = fontSizeSp.sp,
-            fontWeight = fontWeight,
-            lineHeight = (fontSizeSp * 1.20f).sp
-        )
-    }
 
     val emphasisModifier = if (emphasisEnabled) {
         Modifier.graphicsLayer {

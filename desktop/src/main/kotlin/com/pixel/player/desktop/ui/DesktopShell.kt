@@ -258,6 +258,9 @@ fun DesktopAppContent(
                 val contentBottomInset = if (showRightCard) 20.dp else 96.dp
                 val rightCardWidth = if (maxWidth >= 1480.dp) 412.dp else 384.dp
 
+                // Skip rendering hidden underlying workspace during fullscreen so zero duplicate
+                // WavySeekBar / marquee / Library recompositions run behind the overlay!
+                if (!state.isFullscreenLyrics) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     // Clean 7-item scrollable Navigation Rail (never clips at 560dp height!)
                     DesktopNavRail(
@@ -453,6 +456,7 @@ fun DesktopAppContent(
                                 .padding(top = 12.dp, bottom = 12.dp, end = 12.dp)
                         )
                     }
+                }
                 }
 
                 // Seamless full-window Player + Lyrics overlay (`F`)
