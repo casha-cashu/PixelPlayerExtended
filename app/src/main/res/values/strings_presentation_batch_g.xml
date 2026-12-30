@@ -133,7 +133,7 @@
     <string name="device_capabilities_finding_unsupported_title">Tracks that may not play: %1$d</string>
     <string name="device_capabilities_finding_unsupported_body">Formats to review: %1$s.</string>
     <string name="device_capabilities_finding_resample_title">Local tracks that may be resampled: %1$d</string>
-    <string name="device_capabilities_finding_resample_body">The library reaches %1$d Hz, above the current output sample rate.</string>
+    <string name="device_capabilities_finding_resample_body">The library reaches %1$d Hz, above the current output sample rate. Playback works normally — Android automatically resamples these tracks to match the output.</string>
     <string name="device_capabilities_finding_unknown_title">Tracks with unknown metadata: %1$d</string>
     <string name="device_capabilities_finding_unknown_body">A full library rescan can fill missing MIME, bitrate, and sample-rate data.</string>
     <string name="device_capabilities_more_count">+%1$d more</string>

@@ -1629,28 +1629,20 @@ fun SyncedLyricsList(
         }
     }
 
-    // These change how tall the lines are. The list would keep its first visible line in place;
-    // this keeps the sung one there instead.
-    DisposableEffect(lines, textStyle, looks, showTranslation, showRomanization, showBackgroundVocals) {
-        if (!listState.isScrollInProgress) {
-            listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { it.index == follow.restingLine }
-                ?.let { listState.requestScrollToItem(it.index, scrollOffset = -it.offset) }
-        }
-        onDispose { }
-    }
-    // Its place also moves with its own height and with the size of the list, which changes while
-    // the controls hide, the device turns or the window is resized.
-    LaunchedEffect(follow, snapperLayoutInfo) {
-        snapshotFlow {
-            val restingLine = follow.restingLine
-            if (restingLine == LyricsFollow.NO_LINE || listState.isScrollInProgress) {
-                0
-            } else {
-                snapperLayoutInfo.distanceToIndexSnap(restingLine)
-            }
-        }.collect { distancePx ->
-            if (distancePx != 0) listState.dispatchRawDelta(distancePx.toFloat())
+    // Smoothly re-center the active line only when discrete lyric rows are toggled on or off.
+    // Continuous size changes (like the 520ms immersive fontScale animation and animated line
+    // padding) must not trigger requestScrollToItem or dispatchRawDelta snaps, which caused
+    // visible jerks right after scrolling.
+    LaunchedEffect(showTranslation, showRomanization, showBackgroundVocals) {
+        if (!hasAlignedInitialLine || !autoScrollEnabled || follow.isHeld || listState.isScrollInProgress) return@LaunchedEffect
+        if (currentLineIndex !in lines.indices) return@LaunchedEffect
+        follow.bringIn(currentLineIndex) {
+            animateToSnapIndex(
+                listState = listState,
+                layoutInfo = snapperLayoutInfo,
+                targetIndex = currentLineIndex,
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            )
         }
     }
 

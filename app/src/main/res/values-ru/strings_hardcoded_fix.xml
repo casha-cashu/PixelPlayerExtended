@@ -30,11 +30,11 @@
     <string name="streaming_provider_navidrome_subtitle">Подключите Navidrome, gonic, LMS и другие</string>
 
     <string name="about_maintainer_fork_role">Автор форка Extended</string>
-    <string name="about_maintainer_fork_detail">Форк PixelPlayer Extended: пословная синхронизация из 6 источников, певучий ИИ-перевод Gemini (с веб-поиском, ризонингом и аудио) и кэш цветовых палитр.</string>
+    <string name="about_maintainer_fork_detail">Форк PixelPlayer Extended: пословные тексты из 6 источников, певучий ИИ-перевод Gemini (веб-поиск, ризонинг и аудио), гибридный шрифт с кириллицей и адаптивные палитры.</string>
     <string name="about_maintainer_fork_badge">Extended</string>
     <string name="about_role_foss_maintainer">Сопровождающий FOSS-версии</string>
     <string name="about_role_original_maintainer">Автор / сопровождающий не-FOSS версии</string>
-    <string name="about_maintainer_foss_detail">Сопровождает PixelPlayer. GitHub и Telegram: @lostf1sh.</string>
+    <string name="about_maintainer_foss_detail">Сопровождает upstream-версию PixelPlayer FOSS. GitHub и Telegram: @lostf1sh.</string>
     <string name="about_maintainer_original_detail">Автор и сопровождающий оригинальной (не-FOSS) версии PixelPlayer в Google Play.</string>
     <string name="about_badge_original_app">Оригинальное приложение</string>
 

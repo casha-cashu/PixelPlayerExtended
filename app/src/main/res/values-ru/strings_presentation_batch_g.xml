@@ -8,7 +8,7 @@
     <string name="device_capabilities_buffer_frames">%1$d кадров в буфере</string>
     <string name="device_capabilities_finding_clear_body">Треки в вашей медиатеке соответствуют декодерам, доступным на этом устройстве Android.</string>
     <string name="device_capabilities_finding_clear_title">Серьёзных проблем совместимости не обнаружено</string>
-    <string name="device_capabilities_finding_resample_body">В медиатеке есть треки с частотой до %1$d Гц, что выше текущей частоты вывода.</string>
+    <string name="device_capabilities_finding_resample_body">В медиатеке есть треки с частотой до %1$d Гц (выше текущего вывода). Это не ошибка — Android автоматически передискретизирует их при воспроизведении.</string>
     <string name="device_capabilities_finding_resample_title">Локальные треки, которые могут передискретизироваться: %1$d</string>
     <string name="device_capabilities_finding_unknown_body">Полное повторное сканирование медиатеки может заполнить отсутствующие данные MIME-типа, битрейта и частоты дискретизации.</string>
     <string name="device_capabilities_finding_unknown_title">Треки с неизвестными метаданными: %1$d</string>

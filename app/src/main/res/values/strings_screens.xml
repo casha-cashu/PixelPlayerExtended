@@ -201,12 +201,12 @@
     <string name="no_genres_available">No genres available.</string>
 
     <string name="about_app_name" translatable="false">PixelPlayer Extended</string>
-    <string name="about_tagline">Local-first music, self-hosted streaming, and Material 3 craft in one FOSS player.</string>
+    <string name="about_tagline">Extended FOSS fork of PixelPlayer with 6-source word-synced lyrics, Gemini AI translation, and Material 3 Expressive.</string>
     <string name="about_version_format">Version v%1$s</string>
     <string name="about_contributions_format">%1$d contrib.</string>
     <string name="screen_about">About</string>
     <string name="about_maintainer_title">Maintainers</string>
-    <string name="about_maintainer_subtitle">FOSS and original/non-FOSS maintainership.</string>
+    <string name="about_maintainer_subtitle">Extended fork, upstream FOSS base, and original PixelPlayer authors.</string>
     <string name="about_project_title">Project</string>
     <string name="about_project_subtitle">Source, releases, and community entry points.</string>
     <string name="about_link_source_title">Source code</string>
@@ -237,8 +237,8 @@
     <string name="about_signal_community_first">Community-first</string>
     <string name="about_signal_material3">Material 3 expressive</string>
     <string name="about_support_eyebrow">GitHub Sponsors</string>
-    <string name="about_support_title">Support PixelPlayer Extended</string>
-    <string name="about_support_body">Help keep the FOSS edition maintained, reviewed, and tested for real Android devices.</string>
+    <string name="about_support_title">Support upstream PixelPlayer OSS</string>
+    <string name="about_support_body">PixelPlayer Extended is built on @lostf1sh\'s FOSS codebase. Sponsoring upstream helps keep the core player maintained and tested.</string>
     <string name="about_support_chip_foss">FOSS maintenance</string>
     <string name="about_support_chip_ci">CI and releases</string>
     <string name="about_support_chip_streaming">Self-hosted music</string>
